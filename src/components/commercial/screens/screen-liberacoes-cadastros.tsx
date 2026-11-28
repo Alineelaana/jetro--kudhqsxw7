@@ -15,17 +15,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useBrand } from '@/hooks/use-brand'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { CheckCircle2, ClipboardList, RefreshCw, ShieldQuestion, XCircle } from 'lucide-react'
 
 type AvatarCadastro = {
   id: string
-  rca_codigo?: string
+  rca_id?: string
   rca_nome?: string
-  partner_type?: string
-  nome_razao_social?: string
-  fantasia?: string
-  documento?: string
+  tipo_documento?: string
+  razao_social?: string
+  nome_fantasia?: string
+  cnpj_cpf?: string
   ie?: string
   email?: string
   telefone?: string
@@ -48,22 +48,40 @@ const STATUS_TABS = [
   { value: 'recusado', label: 'Recusadas' },
 ] as const
 
-function buildPartnerPayload(cd: AvatarCadastro) {
+// Campos REAIS da coleção partners (schema do Huram). O payload espelha o que
+// o hook avatarfv_cadastros_actions.js grava na aprovação via rota v2.
+function buildPartnerPayload(cd: AvatarCadastro, empresaId: string) {
+  const isPJ = String(cd.tipo_documento || 'cnpj').toLowerCase() === 'cnpj'
+  const doc = String(cd.cnpj_cpf || '')
   return {
-    nome: cd.nome_razao_social || '',
-    fantasia: cd.fantasia || '',
-    tipo: cd.partner_type || 'Cliente',
-    documento: cd.documento || '',
-    ie: cd.ie || '',
+    partner_type: 'cliente',
+    person_type: isPJ ? 'PJ' : 'PF',
+    active: true,
+    blocked: false,
+    cliente: true,
+    canal_comercial: 'avatarfv',
+    ...(isPJ
+      ? {
+          company_name: cd.razao_social || '',
+          trade_name: cd.nome_fantasia || '',
+          cnpj: doc,
+          state_registration: cd.ie || '',
+        }
+      : { full_name: cd.razao_social || '', cpf: doc }),
     email: cd.email || '',
-    telefone: cd.telefone || '',
+    phone: cd.telefone || '',
     cep: cd.cep || '',
-    endereco: cd.endereco || '',
-    numero: cd.numero || '',
-    bairro: cd.bairro || '',
-    cidade: cd.cidade || '',
-    uf: cd.uf || '',
-    ativo: true,
+    address: cd.endereco || '',
+    address_number: cd.numero || '',
+    address_district: cd.bairro || '',
+    address_city: cd.cidade || '',
+    address_state: cd.uf || '',
+    observations: (cd as any).observacoes || '',
+    empresa_id: empresaId,
+    filial_id: (cd as any).filial_id || '',
+    rca_codigo: cd.rca_id || '',
+    rca_nome: cd.rca_nome || '',
+    solicitacao_origem_id: cd.id,
   }
 }
 
@@ -123,7 +141,9 @@ export function ScreenLiberacoesCadastrosAvatar() {
     try {
       let partnerId = cd.partner_id || ''
       if (!partnerId) {
-        const partner = await pb.collection('partners').create(buildPartnerPayload(cd))
+        const partner = await pb
+          .collection('partners')
+          .create(buildPartnerPayload(cd, empresaAtivaId || ''))
         partnerId = partner.id
       }
       await pb.collection('avatar_cadastros').update(cd.id, {
@@ -133,7 +153,7 @@ export function ScreenLiberacoesCadastrosAvatar() {
       })
       toast({
         title: 'Cadastro aprovado',
-        description: `${cd.nome_razao_social || 'Cadastro'} liberado no Huram.`,
+        description: `${cd.razao_social || 'Cadastro'} liberado no Huram.`,
       })
       await carregar()
     } catch (err: any) {
@@ -170,7 +190,7 @@ export function ScreenLiberacoesCadastrosAvatar() {
       })
       toast({
         title: 'Cadastro recusado',
-        description: `${recusaTarget.nome_razao_social || 'Cadastro'} foi recusado.`,
+        description: `${recusaTarget.razao_social || 'Cadastro'} foi recusado.`,
       })
       setRecusaTarget(null)
       await carregar()
@@ -209,19 +229,21 @@ export function ScreenLiberacoesCadastrosAvatar() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-bold text-sm leading-tight">
-                    {cd.nome_razao_social || '(sem razão social)'}
+                    {cd.razao_social || '(sem razão social)'}
                   </p>
-                  {cd.fantasia && <p className="text-xs text-muted-foreground">{cd.fantasia}</p>}
+                  {cd.nome_fantasia && (
+                    <p className="text-xs text-muted-foreground">{cd.nome_fantasia}</p>
+                  )}
                 </div>
                 <Badge variant="outline" className="text-[10px] font-bold shrink-0">
-                  {cd.partner_type || 'Cliente'}
+                  {String(cd.tipo_documento || 'cnpj').toUpperCase()}
                 </Badge>
               </div>
               <div className="text-xs text-muted-foreground space-y-0.5">
-                <p>Documento: {cd.documento || '—'}</p>
+                <p>Documento: {cd.cnpj_cpf || '—'}</p>
                 <p>
                   {cd.cidade || '—'}
-                  {cd.uf ? ` / ${cd.uf}` : ''} · RCA: {cd.rca_nome || cd.rca_codigo || '—'}
+                  {cd.uf ? ` / ${cd.uf}` : ''} · RCA: {cd.rca_nome || cd.rca_id || '—'}
                 </p>
                 {cd.status === 'recusado' && cd.motivo_recusa && (
                   <p className="text-rose-600 font-medium">Motivo: {cd.motivo_recusa}</p>
@@ -318,8 +340,8 @@ export function ScreenLiberacoesCadastrosAvatar() {
             <DialogTitle>Recusar cadastro</DialogTitle>
             <DialogDescription>
               Informe o motivo da recusa de{' '}
-              <span className="font-semibold">{recusaTarget?.nome_razao_social || 'cadastro'}</span>
-              . O motivo é obrigatório.
+              <span className="font-semibold">{recusaTarget?.razao_social || 'cadastro'}</span>. O
+              motivo é obrigatório.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

@@ -618,7 +618,60 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Saldo insuficiente: recusa 409 com saldo disponível e valor solicitado.\n- Pendência de liberação comercial: 409 pending_commercial_release com o id da solicitação.\n- Falhas de integração marcadas no movimento (integration_status=falha) via /flex/report-issue, com reprocessamento/conciliação pelo extrato; só concluída com confirmação do outro sistema.',
+        '- Saldo insuficiente: recusa 409 com saldo disponível e valor solicitado.\n- Pendência de liberação comercial: 409 pending_commercial_release com o id da solicitação.\n- Falhas de integração marcada no movimento (integration_status=falha) via /flex/report-issue, com reprocessamento/conciliação pelo extrato; só concluída com confirmação do outro sistema.',
+    },
+  },
+  '/admin/comercial/liberacoes-cadastros': {
+    route: '/admin/comercial/liberacoes-cadastros',
+    title: 'Liberações de Cadastros Avatar FV',
+    moduleGroup: 'Comercial',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-11-28',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Fila de liberação dos cadastros de clientes enviados pelos RCAs pelo aplicativo Avatar FV. O comercial do Huram revisa cada solicitação e decide: aprovar (cria o parceiro/cliente oficial no Huram) ou recusar (com motivo obrigatório).',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Três abas com contagem em tempo real: Pendentes, Aprovadas e Recusadas.\n- Cards de cadastro com razão social, fantasia, tipo de parceiro, documento (CPF/CNPJ), cidade/UF e RCA de origem (nome ou código).\n- Aprovar: cria o parceiro/cliente na coleção `partners` do Huram com os dados do cadastro e marca o registro como aprovado, gravando o partner_id no cadastro do Avatar FV.\n- Recusar: diálogo com motivo obrigatório (bloqueia confirmação sem texto); grava status recusado e o motivo.\n- Botão "Atualizar" para recarregar a fila; cadastros recusados exibem o motivo; aprovados exibem o partner_id criado.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- A fila nasce vazia (sem dados de exemplo); os registros entram quando o RCA envia o cadastro pelo Avatar FV via integração servidor-para-servidor.\n- Aprovar cria o parceiro apenas uma vez: se o cadastro já tem partner_id, o status é atualizado sem criar duplicado.\n- Recusa exige motivo preenchido; sem motivo a confirmação é bloqueada com aviso.\n- Cadastros sem status reconhecido são tratados como pendentes.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O RCA cadastra o cliente no Avatar FV; o cadastro chega à coleção `avatar_cadastros` com status pendente.\n2. O comercial abre esta tela pelo menu Comercial e revisa os cards da aba Pendentes.\n3. Ao aprovar, o parceiro/cliente é criado no Huram (`partners`) e o cadastro recebe o partner_id e status aprovado.\n4. Ao recusar, o motivo é obrigatório e fica registrado no card da aba Recusadas.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `avatar_cadastros` (fila de cadastros do Avatar FV, com created/updated autodate) e `partners` (parceiros/clientes oficiais do Huram).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Avatar FV (app de força de vendas em outro backend): envia os cadastros pela API v2 (`/backend/v2/erp/*`, header X-Avatar-Token, hooks avatarfv_api_v2.js).\n- Cadastro Oficial de Clientes (`/admin/comercial/clientes`): o parceiro criado aqui entra na carteira de clientes oficial.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Acesso pela permissão comercial `canViewSales(role)` (SUP, COMERCIAL, DIRETORIA).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente `ScreenLiberacoesCadastrosAvatar` (src/components/commercial/screens/screen-liberacoes-cadastros.tsx).\n- Hooks backend: `avatarfv_api_v2.js` e `avatarfv_cadastros_actions.js`.\n- Hooks front-end: `useBrand`, `useToast`, client `pb`.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao carregar a fila exibe toast de erro com a mensagem do backend.\n- Falha na aprovação (ex.: parceiro duplicado ou erro de rede) exibe toast explicativo e mantém o cadastro pendente.\n- Recusa sem motivo é bloqueada com toast antes de qualquer gravação.',
     },
   },
 }
