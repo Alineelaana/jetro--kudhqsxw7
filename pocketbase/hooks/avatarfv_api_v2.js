@@ -278,45 +278,41 @@ routerAdd(
       return e.json(400, { error: 'rca_id é obrigatório' })
     }
 
-    // Fonte primária: comissão analítica já apurada no ERP (coleções da
-    // evolução de comissão analítica, migração 0254). Se não houver linhas
-    // apuradas, cai para dados brutos dos pedidos (itens × comissão do produto).
+    // Fonte real do ERP: commission_apurations (migrações 0106/0254/0255 —
+    // apuração analítica de comissão; o campo de vendedor é vendedor_id,
+    // e o valor vem de base_value/commission_value com situacao).
     let rows = []
-    const colTentativas = ['commission_apurations', 'commissions_analytic', 'commissions']
-    for (let i = 0; i < colTentativas.length; i++) {
-      try {
-        let f = "rca_id = '" + rcaId.replace(/'/g, "''") + "'"
-        if (dataDe !== '') f += " && created >= '" + dataDe + " 00:00:00'"
-        if (dataAte !== '') f += " && created <= '" + dataAte + " 23:59:59'"
-        rows = e.app.findRecordsByFilter(colTentativas[i], f, '-created', 500, 0)
-        break
-      } catch (err) {
-        rows = []
-      }
+    let fonteApuracao = 'commission_apurations'
+    try {
+      let f = "vendedor_id = '" + rcaId.replace(/'/g, "''") + "'"
+      if (dataDe !== '') f += " && created >= '" + dataDe + " 00:00:00'"
+      if (dataAte !== '') f += " && created <= '" + dataAte + " 23:59:59'"
+      rows = e.app.findRecordsByFilter('commission_apurations', f, '-created', 500, 0)
+    } catch (err) {
+      rows = []
     }
 
     const itens = []
     for (const r of rows) {
+      const baseV = Number(r.getString('base_value') || 0)
+      const comV = Number(r.getString('commission_value') || 0)
       itens.push({
-        pedido_numero: r.getString('order_number') || r.getString('numero_pedido') || '',
-        produto_codigo: r.getString('product_code') || r.getString('produto_codigo') || '',
-        produto_descricao: r.getString('product_name') || r.getString('produto_nome') || '',
-        quantidade: Number(r.getString('quantity') || r.getString('quantidade') || 0),
-        valor_venda: Number(r.getString('sale_value') || r.getString('valor_venda') || 0),
-        percentual_comissao: Number(
-          r.getString('commission_percent') || r.getString('percentual_comissao') || 0,
-        ),
-        valor_comissao: Number(
-          r.getString('commission_value') || r.getString('valor_comissao') || 0,
-        ),
-        situacao: r.getString('situacao') || r.getString('status') || '',
-        data: r.getString('created') || '',
+        pedido_numero: '',
+        competencia: r.getString('competencia') || '',
+        produto_codigo: '',
+        produto_descricao: r.getString('rule_name') || '',
+        quantidade: 0,
+        valor_venda: baseV,
+        percentual_comissao: baseV > 0 ? (comV * 100) / baseV : 0,
+        valor_comissao: comV,
+        situacao: r.getString('situacao') || '',
+        data: r.getString('payment_date') || r.getString('created') || '',
       })
     }
     if (itens.length > 0) {
       return e.json(200, {
         ok: true,
-        fonte: 'apuracao',
+        fonte: fonteApuracao,
         total: itens.length,
         comissoes: itens,
       })
@@ -397,45 +393,35 @@ routerAdd(
       return e.json(400, { error: 'rca_id é obrigatório' })
     }
 
-    const colTentativas = ['performance_goals', 'metas', 'sales_goals', 'goals']
-    for (let i = 0; i < colTentativas.length; i++) {
-      try {
-        let f = "rca_id = '" + rcaId.replace(/'/g, "''") + "'"
-        if (periodo !== '') {
-          f +=
-            " && (periodo = '" +
-            periodo.replace(/'/g, "''") +
-            "' || period = '" +
-            periodo.replace(/'/g, "''") +
-            "')"
-        }
-        const rows = e.app.findRecordsByFilter(colTentativas[i], f, '-created', 100, 0)
-        const metas = []
-        for (const m of rows) {
-          metas.push({
-            id: m.id,
-            rca_id: m.getString('rca_id') || '',
-            periodo: m.getString('periodo') || m.getString('period') || '',
-            tipo: m.getString('tipo') || m.getString('goal_type') || '',
-            valor_meta: Number(m.getString('valor_meta') || m.getString('target_value') || 0),
-            valor_realizado: Number(
-              m.getString('valor_realizado') || m.getString('achieved_value') || 0,
-            ),
-            descricao: m.getString('descricao') || m.getString('description') || '',
-          })
-        }
-        return e.json(200, { ok: true, fonte: colTentativas[i], total: metas.length, metas: metas })
-      } catch (err) {
-        /* tenta a próxima coleção */
+    // Fonte real do ERP: sales_goals (migração 0106 — metas por hierarquia,
+    // inclusive hierarchy_level='rca'; campos rca, competencia, goal_type,
+    // target_value, realized_value, status, start_date/end_date).
+    let rows = []
+    try {
+      let f = "rca = '" + rcaId.replace(/'/g, "''") + "'"
+      if (periodo !== '') {
+        f += " && competencia = '" + periodo.replace(/'/g, "''") + "'"
       }
+      rows = e.app.findRecordsByFilter('sales_goals', f, '-created', 100, 0)
+    } catch (err) {
+      rows = []
     }
-    return e.json(200, {
-      ok: true,
-      fonte: 'nenhuma',
-      total: 0,
-      observacao: 'Sem coleção de metas de RCA no ERP hoje',
-      metas: [],
-    })
+    const metas = []
+    for (const m of rows) {
+      metas.push({
+        id: m.id,
+        rca_id: m.getString('rca') || '',
+        periodo: m.getString('competencia') || '',
+        tipo: m.getString('goal_type') || '',
+        valor_meta: Number(m.getString('target_value') || 0),
+        valor_realizado: Number(m.getString('realized_value') || 0),
+        descricao: m.getString('name') || m.getString('description') || '',
+        status: m.getString('status') || '',
+        data_inicial: m.getString('start_date') || '',
+        data_final: m.getString('end_date') || '',
+      })
+    }
+    return e.json(200, { ok: true, fonte: 'sales_goals', total: metas.length, metas: metas })
   },
   (e) => {
     e.next()
