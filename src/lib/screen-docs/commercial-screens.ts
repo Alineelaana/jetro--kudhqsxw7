@@ -656,7 +656,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     integrations: {
       title: 'Integrações',
       content:
-        '- Avatar FV (app de força de vendas em outro backend): envia os cadastros pela API v2 (`/backend/v2/erp/*`, header X-Avatar-Token, hooks avatarfv_api_v2.js).\n- Cadastro Oficial de Clientes (`/admin/comercial/clientes`): o parceiro criado aqui entra na carteira de clientes oficial.',
+        '- Avatar FV (app de força de vendas em outro backend): envia os cadastros pela API v2 (`/backend/v1/erp/cadastros` POST/GET, header X-Avatar-Token, hooks avatarfv_api_v2.js; aprovação/recusa também disponíveis por rota em avatarfv_cadastros_actions.js).\n- Cadastro Oficial de Clientes (`/admin/comercial/clientes`): o parceiro criado aqui entra na carteira de clientes oficial.',
     },
     permissions: {
       title: 'Permissões',
