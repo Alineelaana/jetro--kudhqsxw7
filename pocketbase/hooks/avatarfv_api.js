@@ -121,7 +121,14 @@ routerAdd(
         }
         if (Array.isArray(fotos) && fotos.length > 0) fotoArquivo = String(fotos[0] || '')
       }
-      const fotoUrl = fotoArquivo === '' ? '' : '/api/files/products/' + p.id + '/' + fotoArquivo
+      // URL absoluta: o AvatarFV roda em OUTRO backend e exibe a foto direto
+      // no app — /api/files/... relativa não renderizaria lá. Host da request
+      // (atrás do proxy é o domínio público do Huram) + caminho do arquivo,
+      // mesmo padrão do getProductPhotoUrl do front.
+      const host = String(e.requestInfo().headers['host'] || '')
+      const base = host !== '' ? 'https://' + host : ''
+      const fotoUrl =
+        fotoArquivo === '' ? '' : base + '/api/files/products/' + p.id + '/' + fotoArquivo
       result.push({
         id: p.id,
         codigo_interno: code,
