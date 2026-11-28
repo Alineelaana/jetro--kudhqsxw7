@@ -109,6 +109,19 @@ routerAdd(
     for (const p of prods) {
       const code = String(p.getString('code') || '')
       const comissao = p.getString('commission') || ''
+      // Foto do produto: main_photo (principal) ou primeira de photos —
+      // mesma URL usada pelo front (getProductPhotoUrl em src/services/products.ts).
+      let fotoArquivo = String(p.getString('main_photo') || '')
+      if (fotoArquivo === '') {
+        let fotos = []
+        try {
+          fotos = p.get('photos') || []
+        } catch (err) {
+          fotos = []
+        }
+        if (Array.isArray(fotos) && fotos.length > 0) fotoArquivo = String(fotos[0] || '')
+      }
+      const fotoUrl = fotoArquivo === '' ? '' : '/api/files/products/' + p.id + '/' + fotoArquivo
       result.push({
         id: p.id,
         codigo_interno: code,
@@ -121,6 +134,8 @@ routerAdd(
         estoque_atual: p.getFloat('stock'),
         descricao_detalhada: p.getString('description_complementar') || '',
         comissao: comissao === '' ? null : Number(comissao),
+        foto_url: fotoUrl,
+        foto_arquivo: fotoArquivo,
         precos_por_tabela: priceMap[code] || [],
         lotes: [], // sem coleção de lotes por validade no schema atual
         promocoes: [], // sem coleção de promoções dedicada no ERP hoje

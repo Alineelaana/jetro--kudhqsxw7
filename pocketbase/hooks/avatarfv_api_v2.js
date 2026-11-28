@@ -109,20 +109,14 @@ routerAdd(
     const empresaId = String(q.empresa_id || '')
     const clienteId = String(q.cliente_id || '')
 
-    // Condições de pagamento do Huram: payment_conditions quando existir;
-    // fallback: derivado das regras json da coleção de tabelas não cobre
-    // condições — então tenta coleções prováveis sem quebrar.
-    const tentativas = ['payment_conditions', 'payment_terms', 'condicoes_pagamento']
+    // Condições de pagamento REAIS do Huram: coleção condicoes_pagamento
+    // (campos: code, name, parcelas number, intervalo, entrada, active).
     let rows = []
-    let colName = ''
-    for (let i = 0; i < tentativas.length; i++) {
-      try {
-        rows = e.app.findRecordsByFilter(tentativas[i], '', '-created', 500, 0)
-        colName = tentativas[i]
-        break
-      } catch (err) {
-        rows = []
-      }
+    const colName = 'condicoes_pagamento'
+    try {
+      rows = e.app.findRecordsByFilter('condicoes_pagamento', 'active = true', '-created', 500, 0)
+    } catch (err) {
+      rows = []
     }
 
     const result = []
@@ -131,38 +125,21 @@ routerAdd(
       const c = rows[i]
       const emp = String(c.getString('empresa') || c.getString('empresa_id') || '')
       if (empresaId !== '' && emp !== '' && emp !== empresaId) continue
-      let parcelas = []
-      try {
-        const pj = c.get('parcelas') || c.get('installments') || []
-        if (Array.isArray(pj)) parcelas = pj
-      } catch (err) {
-        parcelas = []
-      }
-      const ativo = c.getBool('active') || c.getBool('ativo') || true
+      const ativo = c.getBool('active')
       if (!ativo) continue
       result.push({
         id: c.id,
         codigo: c.getString('code') || '',
-        nome: c.getString('nome') || c.getString('name') || c.getString('description') || '',
-        forma_pagamento: c.getString('forma_pagamento') || c.getString('payment_method') || '',
-        quantidade_parcelas: c.getInt('quantidade_parcelas') || parcelas.length || 1,
-        parcelas: parcelas,
-        prazo_dias: c.getString('prazo_dias') || '',
-        desconto_percent: Number(
-          c.getString('desconto_percent') || c.getString('discount_percent') || 0,
-        ),
-        juros_percent: Number(c.getString('juros_percent') || 0),
+        nome: c.getString('name') || '',
+        forma_pagamento: '',
+        quantidade_parcelas: c.getInt('parcelas') || 1,
+        parcelas: [],
+        prazo_dias: c.getString('intervalo') || '',
+        entrada: c.getBool('entrada'),
+        desconto_percent: 0,
+        juros_percent: 0,
         empresa: emp,
-        observacoes: c.getString('observacoes') || '',
-      })
-    }
-    if (colName === '') {
-      return e.json(200, {
-        ok: true,
-        total: 0,
-        fonte: 'nenhuma',
-        observacao: 'Sem coleção de condições de pagamento no ERP hoje',
-        condicoes_pagamento: [],
+        observacoes: '',
       })
     }
     return e.json(200, {
