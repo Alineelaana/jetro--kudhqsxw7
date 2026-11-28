@@ -748,6 +748,10 @@ const App = () => (
                                     element={<Commercial />}
                                   />
                                   <Route
+                                    path="/admin/comercial/liberacoes-cadastros"
+                                    element={<Commercial />}
+                                  />
+                                  <Route
                                     path="/admin/comercial/pedidos-faturamento"
                                     element={<Commercial />}
                                   />

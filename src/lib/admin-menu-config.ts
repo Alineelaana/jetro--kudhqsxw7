@@ -323,6 +323,10 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/comercial/crm',
           },
           {
+            label: 'Liberações de Cadastros Avatar FV',
+            route: '/admin/comercial/liberacoes-cadastros',
+          },
+          {
             label: 'Pedido de Compra',
             route: '/admin/compras/pedidos',
           },

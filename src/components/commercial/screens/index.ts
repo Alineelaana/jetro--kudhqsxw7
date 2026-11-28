@@ -1,4 +1,5 @@
 export { ScreenCentralComercial } from './screen-central-comercial'
+export { ScreenLiberacoesCadastrosAvatar } from './screen-liberacoes-cadastros'
 export { ScreenClientes } from './screen-clientes'
 export { ScreenComissoes } from './screen-comissoes'
 export { ScreenContratosDevolucoes } from './screen-contratos-devolucoes'

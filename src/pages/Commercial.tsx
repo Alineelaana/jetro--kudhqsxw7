@@ -13,6 +13,7 @@ import {
   ScreenContratosDevolucoes,
   ScreenCRM,
   ScreenCotacoes,
+  ScreenLiberacoesCadastrosAvatar,
   ScreenPedidosFaturamento,
   ScreenRelatoriosComerciais,
   ScreenRemuneracaoVariavel,
@@ -99,6 +100,14 @@ export function Commercial() {
     pathname === '/admin/comercial/cotador'
   ) {
     return <ScreenCotacoes />
+  }
+
+  // 6b. Liberações de Cadastros Avatar FV
+  if (
+    pathname === '/admin/comercial/liberacoes-cadastros' ||
+    pathname.startsWith('/admin/comercial/liberacoes-cadastros/')
+  ) {
+    return <ScreenLiberacoesCadastrosAvatar />
   }
 
   // 7. Pedidos e Faturamento
