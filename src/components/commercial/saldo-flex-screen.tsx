@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Coins, FileText, Filter, Info, Lock, Printer, Wallet } from 'lucide-react'
+import { Coins, FileText, Filter, Info, Printer, Wallet } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
@@ -529,55 +529,41 @@ export function SaldoFlexScreen() {
           </Button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 text-sm font-semibold">
-            Flex acumula
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    tabIndex={0}
-                    aria-label="Com Flex acumula ativado, o crédito FLEX não utilizado pelo RCA acumula para o período seguinte"
-                    className="inline-flex"
-                  >
-                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Com o acúmulo ativado, o crédito FLEX não utilizado pelo RCA acumula para o
-                  período seguinte. Gravação por empresa (empresas.flex_acumula).
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+      {isSup && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-sm font-semibold">
+              Flex acumula
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      aria-label="Com Flex acumula ativado, o crédito FLEX não utilizado pelo RCA acumula para o período seguinte"
+                      className="inline-flex"
+                    >
+                      <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Com o acúmulo ativado, o crédito FLEX não utilizado pelo RCA acumula para o
+                    período seguinte. Gravação por empresa (empresas.flex_acumula).
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Configuração por empresa. Alteração exclusiva de usuário SUP.
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Configuração por empresa. Alteração exclusiva de usuário SUP.
-          </p>
-        </div>
-        {isSup ? (
           <Switch
             checked={flexAcumula}
             onCheckedChange={saveFlexAcumula}
             disabled={flexSaving || !activeEmpresaId || !flexConfigLoaded}
             aria-label="Flex acumula"
           />
-        ) : (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="flex items-center gap-2">
-                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Switch checked={flexAcumula} disabled tabIndex={-1} />
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>
-                Opção visível para consulta, mas somente usuário SUP pode alterá-la.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
-      </div>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
         Saldo comercial do representante (conta do RCA): venda acima do preço-base gera crédito,
         usável como desconto em item de outro pedido, inclusive de outro cliente elegível.
