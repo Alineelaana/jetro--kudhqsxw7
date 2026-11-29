@@ -72,13 +72,20 @@ function releaseTypeOfDivergence(d: {
     const direct = rt as ReleaseType
     if (
       (
-        ['bonificacao', 'consumo_proprio', 'desconto_acima', 'restricao_financeira'] as string[]
+        [
+          'bonificacao',
+          'consumo_proprio',
+          'desconto_acima',
+          'restricao_financeira',
+          'flex',
+        ] as string[]
       ).includes(rt)
     ) {
       return direct
     }
   }
   const desc = String(d.rule_description || '').toLowerCase()
+  if (desc.includes('flex')) return 'flex'
   if (desc.includes('bonifica')) return 'bonificacao'
   if (desc.includes('consumo próprio') || desc.includes('consumo proprio')) return 'consumo_proprio'
   if (desc.includes('desconto')) return 'desconto_acima'

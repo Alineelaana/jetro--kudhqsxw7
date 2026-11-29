@@ -52,8 +52,12 @@ export interface CreateUserData {
   pode_desconto_acima?: boolean
   /** Marca "Liberador": usuário pode liberar pedidos na Análise Comercial (só SUP edita). */
   liberador?: boolean
-  /** Tipos de liberação autorizados (json): bonificacao, consumo_proprio, desconto_acima, restricao_financeira. */
+  /** Tipos de liberação autorizados (json): bonificacao, consumo_proprio, desconto_acima, restricao_financeira, flex. */
   liberador_tipos?: string
+  /** Flag "Autorizado a digitar pedidos" (só SUP edita). Sem a flag, só digita as naturezas autorizadas. */
+  autorizado_digitar_pedidos?: boolean
+  /** Naturezas autorizadas (json): venda, bonificacao, consumo_proprio, compra, devolucao. */
+  naturezas_autorizadas?: string
 }
 
 export async function getUsers() {
@@ -141,6 +145,16 @@ export async function createUser(data: CreateUserData): Promise<void> {
   if (data.cargo !== undefined) recordData.cargo = data.cargo
   if (data.pode_desconto_acima !== undefined) {
     recordData.pode_desconto_acima = !!data.pode_desconto_acima
+  }
+  if (data.autorizado_digitar_pedidos !== undefined) {
+    recordData.autorizado_digitar_pedidos = !!data.autorizado_digitar_pedidos
+    // Sem a flag ativa, zera as naturezas autorizadas
+    if (!data.autorizado_digitar_pedidos) {
+      recordData.naturezas_autorizadas = '[]'
+    }
+  }
+  if (data.naturezas_autorizadas !== undefined) {
+    recordData.naturezas_autorizadas = data.naturezas_autorizadas
   }
   if (data.liberador !== undefined) {
     recordData.liberador = !!data.liberador

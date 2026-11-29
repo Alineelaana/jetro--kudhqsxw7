@@ -12,6 +12,7 @@ export const RELEASE_TYPES = [
   'consumo_proprio',
   'desconto_acima',
   'restricao_financeira',
+  'flex',
 ] as const
 
 export type ReleaseType = (typeof RELEASE_TYPES)[number]
@@ -21,6 +22,7 @@ export const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
   consumo_proprio: 'Pedidos de consumo próprio',
   desconto_acima: 'Pedidos com desconto acima do permitido nos itens',
   restricao_financeira: 'Pedidos com restrição financeira',
+  flex: 'Pedidos com FLEX acima de 10% do item',
 }
 
 /** Tipos marcados no usuário (campo json pode vir string, array ou vazio). */
