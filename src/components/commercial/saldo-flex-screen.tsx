@@ -123,11 +123,14 @@ export function SaldoFlexScreen() {
   const [reportFormat, setReportFormat] = useState<'pdf' | 'excel' | 'csv'>('pdf')
   const [reportLoading, setReportLoading] = useState(false)
 
-  // Flag "Flex acumula" da empresa (empresas.flex_acumula, migração 0383):
+  // Flag "Flex acumula" e limite percentual de FLEX por item da empresa
+  // (empresas.flex_acumula / empresas.flex_percent_limite, migrações 0383/0386):
   // leitura para qualquer autenticado, gravação SOMENTE SUP (guard 403 no hook).
   const [flexAcumula, setFlexAcumula] = useState(false)
+  const [flexLimite, setFlexLimite] = useState('10')
   const [flexConfigLoaded, setFlexConfigLoaded] = useState(false)
   const [flexSaving, setFlexSaving] = useState(false)
+  const [flexLimiteSaving, setFlexLimiteSaving] = useState(false)
 
   const isRca = authRole === 'RCA' || authRole === 'rca'
   const canAdjust = !isRca && authRole !== ''
@@ -279,18 +282,22 @@ export function SaldoFlexScreen() {
     void loadAll()
   }, [loadAll])
 
-  // Carrega o estado atual da flag via GET /backend/v1/erp/flex-config
+  // Carrega flag e limite via GET /backend/v1/erp/flex-config
   useEffect(() => {
     if (!activeEmpresaId) return
     let cancelled = false
     setFlexConfigLoaded(false)
-    pb.send<{ ok?: boolean; empresa_id?: string; flex_acumula?: boolean }>(
-      '/backend/v1/erp/flex-config?empresa_id=' + encodeURIComponent(activeEmpresaId),
-      {},
-    )
+    pb.send<{
+      ok?: boolean
+      empresa_id?: string
+      flex_acumula?: boolean
+      flex_percent_limite?: number
+    }>('/backend/v1/erp/flex-config?empresa_id=' + encodeURIComponent(activeEmpresaId), {})
       .then((res) => {
         if (cancelled) return
         setFlexAcumula(Boolean(res.flex_acumula))
+        const lim = Number(res.flex_percent_limite)
+        setFlexLimite(String(isNaN(lim) || lim <= 0 ? 10 : lim))
         setFlexConfigLoaded(true)
       })
       .catch(() => {
@@ -322,6 +329,47 @@ export function SaldoFlexScreen() {
       })
     } finally {
       setFlexSaving(false)
+    }
+  }
+
+  // Salva o limite percentual de FLEX por item via POST /flex-config (só SUP
+  // passa no guard). pb.send SEMPRE com 2 argumentos.
+  const saveFlexLimite = async () => {
+    if (!activeEmpresaId) return
+    const parsed = Number(flexLimite.replace(',', '.'))
+    if (isNaN(parsed) || parsed <= 0 || parsed > 100) {
+      toast({
+        title: 'Limite de FLEX inválido',
+        description: 'Informe um percentual entre 0,01 e 100.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const previous = flexLimite
+    setFlexLimiteSaving(true)
+    try {
+      await pb.send('/backend/v1/erp/flex-config', {
+        method: 'POST',
+        body: {
+          empresa_id: activeEmpresaId,
+          flex_acumula: flexAcumula,
+          flex_percent_limite: parsed,
+        },
+      })
+      setFlexLimite(String(parsed))
+      toast({
+        title: 'Limite de FLEX atualizado',
+        description: 'Limite por item: ' + parsed + '%.',
+      })
+    } catch (err) {
+      setFlexLimite(previous)
+      toast({
+        title: 'Erro ao salvar o limite de FLEX',
+        description: String(err),
+        variant: 'destructive',
+      })
+    } finally {
+      setFlexLimiteSaving(false)
     }
   }
 
@@ -530,38 +578,92 @@ export function SaldoFlexScreen() {
         </div>
       </div>
       {isSup && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5 text-sm font-semibold">
-              Flex acumula
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      tabIndex={0}
-                      aria-label="Com Flex acumula ativado, o crédito FLEX não utilizado pelo RCA acumula para o período seguinte"
-                      className="inline-flex"
-                    >
-                      <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Com o acúmulo ativado, o crédito FLEX não utilizado pelo RCA acumula para o
-                    período seguinte. Gravação por empresa (empresas.flex_acumula).
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+        <div className="space-y-3 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-sm font-semibold">
+                Flex acumula
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        aria-label="Com Flex acumula ativado, o crédito FLEX não utilizado pelo RCA acumula para o período seguinte"
+                        className="inline-flex"
+                      >
+                        <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Com o acúmulo ativado, o crédito FLEX não utilizado pelo RCA acumula para o
+                      período seguinte. Gravação por empresa (empresas.flex_acumula).
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Configuração por empresa. Alteração exclusiva de usuário SUP.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Configuração por empresa. Alteração exclusiva de usuário SUP.
-            </p>
+            <Switch
+              checked={flexAcumula}
+              onCheckedChange={saveFlexAcumula}
+              disabled={flexSaving || !activeEmpresaId || !flexConfigLoaded}
+              aria-label="Flex acumula"
+            />
           </div>
-          <Switch
-            checked={flexAcumula}
-            onCheckedChange={saveFlexAcumula}
-            disabled={flexSaving || !activeEmpresaId || !flexConfigLoaded}
-            aria-label="Flex acumula"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-sm font-semibold">
+                <Label htmlFor="flex-percent-limite" className="text-sm font-semibold">
+                  Limite de FLEX por item (%)
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        aria-label="Valor máximo de FLEX aplicável a cada item, em porcentagem do valor do item, pra cima ou pra baixo"
+                        className="inline-flex"
+                      >
+                        <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Valor máximo de FLEX aplicável a cada item, em porcentagem do valor do item
+                      (pra cima ou pra baixo). Gravação por empresa (empresas.flex_percent_limite).
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Limite por item do pedido. Alteração exclusiva de usuário SUP.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                id="flex-percent-limite"
+                type="number"
+                inputMode="decimal"
+                min={0.01}
+                max={100}
+                step={0.5}
+                className="w-28"
+                value={flexLimite}
+                onChange={(e) => setFlexLimite(e.target.value)}
+                disabled={flexLimiteSaving || !activeEmpresaId || !flexConfigLoaded}
+                aria-label="Limite de FLEX por item (%)"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void saveFlexLimite()}
+                disabled={flexLimiteSaving || !activeEmpresaId || !flexConfigLoaded}
+              >
+                Salvar limite
+              </Button>
+            </div>
+          </div>
         </div>
       )}
       <p className="text-sm text-muted-foreground">
