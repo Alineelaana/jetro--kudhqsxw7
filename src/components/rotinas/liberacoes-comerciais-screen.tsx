@@ -38,7 +38,13 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
 import { cn } from '@/lib/utils'
+import {
+  canReleaseType,
+  type ReleaseType,
+  RELEASE_TYPE_LABELS,
+} from '@/lib/commercial-release-config'
 import {
   decideDivergence,
   listDivergences,
@@ -51,6 +57,33 @@ import {
 import { exportReleaseReportToExcel } from '@/services/commercial-approvals-report'
 
 type TabKey = 'pendente' | 'aprovada' | 'recusada' | 'todas'
+
+// Mapeia o rule_type da divergência para o tipo de liberador do usuário
+// (users.liberador_tipos). Bonificação é detectada pela descrição da regra
+// quando a divergência vem da digitação de um pedido de bonificação.
+function releaseTypeOfDivergence(d: {
+  rule_type?: string
+  rule_description?: string
+}): ReleaseType {
+  const rt = String(d.rule_type || '')
+    .trim()
+    .toLowerCase()
+  if (rt) {
+    const direct = rt as ReleaseType
+    if (
+      (
+        ['bonificacao', 'consumo_proprio', 'desconto_acima', 'restricao_financeira'] as string[]
+      ).includes(rt)
+    ) {
+      return direct
+    }
+  }
+  const desc = String(d.rule_description || '').toLowerCase()
+  if (desc.includes('bonifica')) return 'bonificacao'
+  if (desc.includes('consumo próprio') || desc.includes('consumo proprio')) return 'consumo_proprio'
+  if (desc.includes('desconto')) return 'desconto_acima'
+  return 'restricao_financeira'
+}
 
 const TAB_LABELS: Record<TabKey, string> = {
   pendente: 'Pendentes',
@@ -87,6 +120,7 @@ function fmtDateTime(value?: string | null): string {
 export function CommercialReleasesScreen() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { user } = useAuth()
   const { toast: uiToast } = useToast()
 
   const [tab, setTab] = useState<TabKey>('pendente')
