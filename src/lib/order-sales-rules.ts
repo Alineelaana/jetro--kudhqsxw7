@@ -14,6 +14,10 @@ export interface SalesOrderValidationResult {
   warnings: string[]
   requiresApproval: boolean
   approvalReasons: string[]
+  /** Algum item tem desconto acima da alçada do vendedor (só possível quando pode_desconto_acima). */
+  discountAboveLimit: boolean
+  /** Pedido deve gravar como pendente de análise comercial (desconto acima com autorização). */
+  commercialAnalysisPending: boolean
 }
 
 export interface SalesItemRuleInput {
@@ -120,6 +124,8 @@ export function validateSalesOrder(params: {
   isTermPayment?: boolean
   systemMaxDiscountPercent?: number
   systemMinMarginPercent?: number
+  /** users.pode_desconto_acima do vendedor — autoriza desconto acima do limite (vira pendência de análise). */
+  sellerCanDiscountAbove?: boolean
 }): SalesOrderValidationResult {
   const errors: string[] = []
   const warnings: string[] = []
@@ -159,6 +165,8 @@ export function validateSalesOrder(params: {
   // 2. Verificações por Item
   const defaultMaxDiscount = params.systemMaxDiscountPercent ?? 15
   const defaultMinMargin = params.systemMinMarginPercent ?? 12
+  const sellerCanDiscountAbove = !!params.sellerCanDiscountAbove
+  let discountAboveLimit = false
 
   items.forEach((it, idx) => {
     const lineNum = idx + 1
@@ -185,12 +193,22 @@ export function validateSalesOrder(params: {
     if (it.table_price > 0 && it.unit_price < it.table_price) {
       const discountPct = ((it.table_price - it.unit_price) / it.table_price) * 100
       if (discountPct > maxDiscPercent) {
-        warnings.push(
-          `Item ${lineNum} (${it.product}): Desconto aplicado de ${discountPct.toFixed(1)}% supera a alçada permitida de ${maxDiscPercent}%.`,
-        )
-        approvalReasons.push(
-          `Item ${lineNum}: Desconto ${discountPct.toFixed(1)}% acima do limite de ${maxDiscPercent}%`,
-        )
+        if (sellerCanDiscountAbove) {
+          // Vendedor autorizado (users.pode_desconto_acima): o pedido grava, porém
+          // pendente de análise comercial — quem tem autonomia decide.
+          discountAboveLimit = true
+          warnings.push(
+            `Item ${lineNum} (${it.product}): Desconto de ${discountPct.toFixed(1)}% acima da alçada de ${maxDiscPercent}% — pedido pendente de análise comercial.`,
+          )
+          approvalReasons.push(
+            `Item ${lineNum}: Desconto ${discountPct.toFixed(1)}% acima do limite de ${maxDiscPercent}% — aguardando análise comercial`,
+          )
+        } else {
+          // Vendedor sem autorização: o pedido NÃO pode ser salvo com esse desconto.
+          errors.push(
+            `Item ${lineNum} (${it.product}): Desconto de ${discountPct.toFixed(1)}% supera a alçada permitida de ${maxDiscPercent}%. Vendedor sem autorização para desconto acima do permitido.`,
+          )
+        }
       }
     }
 
@@ -221,5 +239,7 @@ export function validateSalesOrder(params: {
     warnings,
     requiresApproval: approvalReasons.length > 0,
     approvalReasons,
+    discountAboveLimit,
+    commercialAnalysisPending: discountAboveLimit && sellerCanDiscountAbove,
   }
 }
