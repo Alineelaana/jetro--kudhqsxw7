@@ -8,12 +8,12 @@
  * CNPJ raiz (8 primeiros dígitos do CNPJ).
  */
 
-import type { SalesOrder } from '@/lib/sales-types'
+import type { SalesOrderRecord } from '@/lib/sales-types'
 
 export interface BonificacaoLinkCheck {
   valid: boolean
   message: string
-  linkedOrder?: SalesOrder
+  linkedOrder?: SalesOrderRecord
 }
 
 export function onlyDigits(s: string | undefined | null): string {
@@ -54,8 +54,13 @@ export function sameDay(dateA: string | Date, dateB: string | Date): boolean {
   return keyA !== '' && keyA === keyB
 }
 
-function orderDateKey(o: SalesOrder): string {
-  const candidates = [o.order_date, o.created, o.created_at, (o as { date?: string }).date]
+function orderDateKey(o: SalesOrderRecord): string {
+  const candidates = [
+    (o as { order_date?: string }).order_date,
+    o.created,
+    (o as { created_at?: string }).created_at,
+    (o as { date?: string }).date,
+  ]
   for (const c of candidates) {
     if (c && String(c).trim()) return String(c)
   }
@@ -69,7 +74,7 @@ export function checkBonificacaoLink(params: {
   bonifClientCnpj: string
   bonifClientRede?: string
   /** Todos os pedidos de venda (o chamador já deve ter filtrado por empresa). */
-  salesOrders: SalesOrder[]
+  salesOrders: SalesOrderRecord[]
   /** Número do pedido de venda informado pelo usuário. */
   linkedOrderNumber: string
   /** Data de emissão da bonificação (default: hoje). */
