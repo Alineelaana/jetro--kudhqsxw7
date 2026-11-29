@@ -16,7 +16,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useBrand } from '@/hooks/use-brand'
 import pb from '@/lib/pocketbase/client'
-import { CheckCircle2, ClipboardList, RefreshCw, ShieldQuestion, XCircle } from 'lucide-react'
+import { LiberacoesAnaliseDialog } from './liberacoes-analise-dialog'
+import {
+  CheckCircle2,
+  ClipboardList,
+  FileSearch,
+  RefreshCw,
+  ShieldQuestion,
+  XCircle,
+} from 'lucide-react'
 
 type AvatarCadastro = {
   id: string
@@ -94,6 +102,7 @@ export function ScreenLiberacoesCadastrosAvatar() {
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [recusaTarget, setRecusaTarget] = useState<AvatarCadastro | null>(null)
   const [motivo, setMotivo] = useState('')
+  const [analiseTarget, setAnaliseTarget] = useState<AvatarCadastro | null>(null)
 
   const empresaAtualNome =
     empresasDisponiveis?.find((e: any) => e.id === empresaAtivaId)?.nome_fantasia ||
@@ -136,6 +145,43 @@ export function ScreenLiberacoesCadastrosAvatar() {
     return mapa
   }, [rows])
 
+  const aprovarComAjustes = async (cd: AvatarCadastro, ajustes: Partial<AvatarCadastro>) => {
+    setProcessingId(cd.id)
+    try {
+      // Cadastro com os dados ajustados na análise — é dele que nasce o parceiro.
+      const ajustado = { ...cd, ...ajustes } as AvatarCadastro
+      let partnerId = cd.partner_id || ''
+      if (!partnerId) {
+        const partner = await pb
+          .collection('partners')
+          .create(buildPartnerPayload(ajustado, empresaAtivaId || ''))
+        partnerId = partner.id
+      }
+      // Grava os ajustes de volta no avatar_cadastros, para a ficha refletir
+      // exatamente o que foi liberado.
+      await pb.collection('avatar_cadastros').update(cd.id, {
+        ...ajustes,
+        status: 'aprovado',
+        partner_id: partnerId,
+        motivo_recusa: '',
+      })
+      toast({
+        title: 'Cadastro aprovado',
+        description: `${ajustado.razao_social || 'Cadastro'} liberado no Huram com os dados ajustados.`,
+      })
+      setAnaliseTarget(null)
+      await carregar()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao aprovar cadastro',
+        description: err?.message || 'Falha ao criar o parceiro no Huram.',
+        variant: 'destructive',
+      })
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
   const aprovar = async (cd: AvatarCadastro) => {
     setProcessingId(cd.id)
     try {
@@ -172,9 +218,8 @@ export function ScreenLiberacoesCadastrosAvatar() {
     setRecusaTarget(cd)
   }
 
-  const confirmarRecusa = async () => {
-    if (!recusaTarget) return
-    if (!motivo.trim()) {
+  const recusar = async (cd: AvatarCadastro, motivoInformado: string) => {
+    if (!motivoInformado.trim()) {
       toast({
         title: 'Motivo obrigatório',
         description: 'Informe o motivo da recusa antes de confirmar.',
@@ -182,17 +227,18 @@ export function ScreenLiberacoesCadastrosAvatar() {
       })
       return
     }
-    setProcessingId(recusaTarget.id)
+    setProcessingId(cd.id)
     try {
-      await pb.collection('avatar_cadastros').update(recusaTarget.id, {
+      await pb.collection('avatar_cadastros').update(cd.id, {
         status: 'recusado',
-        motivo_recusa: motivo.trim(),
+        motivo_recusa: motivoInformado.trim(),
       })
       toast({
         title: 'Cadastro recusado',
-        description: `${recusaTarget.razao_social || 'Cadastro'} foi recusado.`,
+        description: `${cd.razao_social || 'Cadastro'} foi recusado.`,
       })
       setRecusaTarget(null)
+      setAnaliseTarget(null)
       await carregar()
     } catch (err: any) {
       toast({
@@ -203,6 +249,11 @@ export function ScreenLiberacoesCadastrosAvatar() {
     } finally {
       setProcessingId(null)
     }
+  }
+
+  const confirmarRecusa = async () => {
+    if (!recusaTarget) return
+    await recusar(recusaTarget, motivo)
   }
 
   const renderLista = (lista: AvatarCadastro[]) => {
@@ -256,6 +307,16 @@ export function ScreenLiberacoesCadastrosAvatar() {
                 <div className="flex gap-2 pt-1">
                   <Button
                     size="sm"
+                    variant="outline"
+                    title="Abrir a ficha completa do cadastro para conferir e ajustar"
+                    className="flex-1"
+                    disabled={processingId === cd.id}
+                    onClick={() => setAnaliseTarget(cd)}
+                  >
+                    <FileSearch className="w-3.5 h-3.5 mr-1" /> Analisar
+                  </Button>
+                  <Button
+                    size="sm"
                     className="flex-1 bg-[#005B2E] hover:bg-[#005B2E]/90 text-white"
                     disabled={processingId === cd.id}
                     onClick={() => aprovar(cd)}
@@ -306,7 +367,8 @@ export function ScreenLiberacoesCadastrosAvatar() {
             </div>
             <p className="text-xs text-muted-foreground">
               Cadastros enviados pelos RCAs no Avatar FV aguardando liberação no Comercial do Huram.
-              Aprovar cria o parceiro; recusar exige motivo.
+              Analisar abre a ficha completa para conferir e ajustar; aprovar cria o parceiro;
+              recusar exige motivo.
             </p>
           </div>
         </div>
@@ -367,6 +429,14 @@ export function ScreenLiberacoesCadastrosAvatar() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LiberacoesAnaliseDialog
+        cadastro={analiseTarget}
+        processing={processingId === analiseTarget?.id}
+        onAprovar={(ajustes) => analiseTarget && aprovarComAjustes(analiseTarget, ajustes)}
+        onRecusar={(motivoAnalise) => analiseTarget && recusar(analiseTarget, motivoAnalise)}
+        onOpenChange={(open) => !open && setAnaliseTarget(null)}
+      />
     </div>
   )
 }

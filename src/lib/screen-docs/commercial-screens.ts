@@ -625,28 +625,28 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/comercial/liberacoes-cadastros',
     title: 'Liberações de Cadastros Avatar FV',
     moduleGroup: 'Comercial',
-    docVersion: '1.0.0',
-    lastUpdated: '2026-11-28',
+    docVersion: '1.1.0',
+    lastUpdated: '2026-11-29',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
       content:
-        'Fila de liberação dos cadastros de clientes enviados pelos RCAs pelo aplicativo Avatar FV. O comercial do Huram revisa cada solicitação e decide: aprovar (cria o parceiro/cliente oficial no Huram) ou recusar (com motivo obrigatório).',
+        'Fila de liberação dos cadastros de clientes enviados pelos RCAs pelo aplicativo Avatar FV. O comercial do Huram analisa a ficha completa de cada solicitação (dados gerais, endereço e fiscal/tributários), podendo ajustar o que for preciso antes de decidir: aprovar (cria o parceiro/cliente oficial no Huram com os dados ajustados) ou recusar (com motivo obrigatório).',
     },
     features: {
       title: 'Funcionalidades',
       content:
-        '- Três abas com contagem em tempo real: Pendentes, Aprovadas e Recusadas.\n- Cards de cadastro com razão social, fantasia, tipo de parceiro, documento (CPF/CNPJ), cidade/UF e RCA de origem (nome ou código).\n- Aprovar: cria o parceiro/cliente na coleção `partners` do Huram com os dados do cadastro e marca o registro como aprovado, gravando o partner_id no cadastro do Avatar FV.\n- Recusar: diálogo com motivo obrigatório (bloqueia confirmação sem texto); grava status recusado e o motivo.\n- Botão "Atualizar" para recarregar a fila; cadastros recusados exibem o motivo; aprovados exibem o partner_id criado.',
+        '- Três abas com contagem em tempo real: Pendentes, Aprovadas e Recusadas.\n- Cards de cadastro com razão social, fantasia, tipo de parceiro, documento (CPF/CNPJ), cidade/UF e RCA de origem (nome ou código).\n- Botão "Analisar" em cada card pendente (ao lado de Aprovar e Recusar): abre a ficha completa do cadastro enviado pelo RCA, organizada em Dados Gerais (razão social/nome, fantasia, tipo de documento, CNPJ/CPF, e-mail, telefone), Endereço (CEP, logradouro, número, bairro, cidade, UF) e Dados Fiscais e Tributários (inscrição estadual, observações), além do cabeçalho com RCA, empresa/filial e data de envio.\n- Análise editável: todos os campos listados são ajustáveis pelo comercial; a aprovação dentro da análise grava os dados ajustados no parceiro criado e de volta no registro `avatar_cadastros` (a ficha reflete exatamente o que foi liberado).\n- Aprovar (no card ou na análise): cria o parceiro/cliente na coleção `partners` do Huram e marca o registro como aprovado, gravando o partner_id no cadastro do Avatar FV.\n- Recusar (no card ou na análise): motivo obrigatório (bloqueia confirmação sem texto); grava status recusado e o motivo.\n- Botão "Atualizar" para recarregar a fila; cadastros recusados exibem o motivo; aprovados exibem o partner_id criado.',
     },
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- A fila nasce vazia (sem dados de exemplo); os registros entram quando o RCA envia o cadastro pelo Avatar FV via integração servidor-para-servidor.\n- Aprovar cria o parceiro apenas uma vez: se o cadastro já tem partner_id, o status é atualizado sem criar duplicado.\n- Recusa exige motivo preenchido; sem motivo a confirmação é bloqueada com aviso.\n- Cadastros sem status reconhecido são tratados como pendentes.',
+        '- A fila nasce vazia (sem dados de exemplo); os registros entram quando o RCA envia o cadastro pelo Avatar FV via integração servidor-para-servidor.\n- Aprovar cria o parceiro apenas uma vez: se o cadastro já tem partner_id, o status é atualizado sem criar duplicado.\n- Na análise, a aprovação exige razão social e documento (CNPJ/CPF) preenchidos; sem isso o botão de aprovar fica desabilitado.\n- Aprovar dentro da análise grava os dados ajustados: o parceiro nasce com o que o comercial conferiu, e os mesmos ajustes são persistidos em `avatar_cadastros`.\n- Recusa exige motivo preenchido; sem motivo a confirmação é bloqueada com aviso (no card e dentro da análise).\n- Sair da análise sem decidir ("Fechar sem decidir" ou Escape) mantém o cadastro pendente e intacto — nenhum campo é gravado.\n- Campos como regime tributário e CNAE não fazem parte do registro enviado pelo Avatar FV; quando existirem no futuro do parceiro, completam-se no Cadastro Oficial de Clientes.\n- Cadastros sem status reconhecido são tratados como pendentes.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        '1. O RCA cadastra o cliente no Avatar FV; o cadastro chega à coleção `avatar_cadastros` com status pendente.\n2. O comercial abre esta tela pelo menu Comercial e revisa os cards da aba Pendentes.\n3. Ao aprovar, o parceiro/cliente é criado no Huram (`partners`) e o cadastro recebe o partner_id e status aprovado.\n4. Ao recusar, o motivo é obrigatório e fica registrado no card da aba Recusadas.',
+        '1. O RCA cadastra o cliente no Avatar FV; o cadastro chega à coleção `avatar_cadastros` com status pendente.\n2. O comercial abre esta tela pelo menu Comercial e revisa os cards da aba Pendentes.\n3. Em "Analisar", confere a ficha completa (dados gerais, endereço e fiscal/tributários) e ajusta o que for preciso; as alterações ficam apenas no formulário até a decisão.\n4. Ao aprovar na análise, o parceiro/cliente é criado no Huram (`partners`) COM os dados ajustados, o cadastro recebe os ajustes + partner_id + status aprovado, e o diálogo fecha.\n5. Ao recusar na análise, o motivo é obrigatório e o cadastro vai para a aba Recusadas com o motivo registrado.\n6. Aprovar/Recusar direto no card continua disponível, sem passar pela ficha.',
     },
     dataSource: {
       title: 'Origem dos Dados',
@@ -666,12 +666,12 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componente `ScreenLiberacoesCadastrosAvatar` (src/components/commercial/screens/screen-liberacoes-cadastros.tsx).\n- Hooks backend: `avatarfv_api_v2.js` e `avatarfv_cadastros_actions.js`.\n- Hooks front-end: `useBrand`, `useToast`, client `pb`.',
+        '- Componentes `ScreenLiberacoesCadastrosAvatar` (src/components/commercial/screens/screen-liberacoes-cadastros.tsx) e `LiberacoesAnaliseDialog` (src/components/commercial/screens/liberacoes-analise-dialog.tsx).\n- Hooks backend: `avatarfv_api_v2.js` e `avatarfv_cadastros_actions.js`.\n- Hooks front-end: `useBrand`, `useToast`, client `pb`.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Falha ao carregar a fila exibe toast de erro com a mensagem do backend.\n- Falha na aprovação (ex.: parceiro duplicado ou erro de rede) exibe toast explicativo e mantém o cadastro pendente.\n- Recusa sem motivo é bloqueada com toast antes de qualquer gravação.',
+        '- Falha ao carregar a fila exibe toast de erro com a mensagem do backend.\n- Falha na aprovação (ex.: parceiro duplicado ou erro de rede) exibe toast explicativo e mantém o cadastro pendente (com ou sem análise).\n- Aprovação na análise sem razão social ou documento preenchidos fica bloqueada no próprio diálogo.\n- Recusa sem motivo é bloqueada com toast antes de qualquer gravação (no card e dentro da análise).',
     },
   },
 }
