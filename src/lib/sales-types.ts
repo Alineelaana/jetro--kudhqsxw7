@@ -97,6 +97,11 @@ export interface SalesOrderRecord {
   client_id?: string
   client_name?: string
   customer_cnpj?: string
+  order_date?: string
+  operation_type?: string
+  rede_clientes_id?: string
+  bonificacao?: boolean
+  linked_order_number?: string
   customer_city?: string
   customer_district?: string
   customer_address?: string

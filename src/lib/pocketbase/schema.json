@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T18:23:26.304Z",
+  "generatedAt": "2026-11-29T18:53:48.524Z",
   "collections": [
     {
       "name": "users",
@@ -172,6 +172,18 @@
         {
           "name": "pode_desconto_acima",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "liberador",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "liberador_tipos",
+          "type": "json",
           "required": false,
           "system": false
         }
@@ -7273,6 +7285,18 @@
         },
         {
           "name": "restricao_liberado_at",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bonificacao_pedido_venda",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bonificacao_vinculo_validado",
           "type": "text",
           "required": false,
           "system": false

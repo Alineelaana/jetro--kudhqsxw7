@@ -47,6 +47,12 @@ import { submitOrderForApproval } from '@/services/order-approvals'
 import { getProducts } from '@/services/products'
 import pb from '@/lib/pocketbase/client'
 import { COMMERCIAL_ANALYSIS_PENDING_REASON } from '@/lib/commercial-discount-config'
+import { BONIFICACAO_PENDING_REASON } from '@/lib/commercial-release-config'
+import {
+  checkBonificacaoLink,
+  sameNetwork,
+  type BonificacaoLinkCheck,
+} from '@/lib/bonificacao-rules'
 
 import { FREIGHT_TYPES, type SalesOrder, type SalesOrderItem } from '@/lib/sales-types'
 import {
@@ -215,6 +221,9 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
           status: order.status || 'Rascunho',
           channel: (order as unknown as { channel?: string }).channel || 'Direto',
           customer_cnpj: (order as unknown as { customer_cnpj?: string }).customer_cnpj || '',
+          bonificacao: (order as unknown as { bonificacao?: boolean }).bonificacao ? 'true' : '',
+          linked_order_number:
+            (order as unknown as { linked_order_number?: string }).linked_order_number || '',
           customer_ie: (order as unknown as { customer_ie?: string }).customer_ie || '',
           customer_email: (order as unknown as { customer_email?: string }).customer_email || '',
           customer_phone: (order as unknown as { customer_phone?: string }).customer_phone || '',
@@ -240,6 +249,8 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
           other_expenses: '0',
           status: 'Rascunho',
           channel: 'Direto',
+          bonificacao: '',
+          linked_order_number: '',
         })
         setItems([{ ...emptyItem }])
         setSelectedPartner(null)
@@ -400,6 +411,69 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
     )
   }
 
+  // Estado de validação do vínculo da bonificação com o pedido de venda
+  const [bonifLinkResult, setBonifLinkResult] = useState<BonificacaoLinkCheck | null>(null)
+  const [linkValidating, setLinkValidating] = useState(false)
+
+  // Tipo de operação é bonificação? (aceita grafias comuns)
+  const isBonificacao = useMemo(() => {
+    const t = (form.operation_type || '').trim().toLowerCase()
+    return t === 'bonificacao' || t.includes('bonifica')
+  }, [form.operation_type])
+
+  // Valida o vínculo da bonificação (pedido de venda existe, mesmo dia, mesma rede)
+  const validateBonificacaoLink = async (): Promise<boolean> => {
+    if (!isBonificacao) return true
+    setLinkValidating(true)
+    try {
+      const numero = (form.linked_order_number || '').trim()
+      if (!numero) {
+        setBonifLinkResult({
+          valid: false,
+          message:
+            'Informe o número do pedido de venda vinculado para continuar digitando a bonificação.',
+        })
+        toast.error(
+          'Bonificação exige o número do pedido de venda vinculado. A digitação está bloqueada.',
+        )
+        return false
+      }
+      // Busca TODOS os pedidos de venda e valida por número/dia/rede
+      let todos: SalesOrder[] = []
+      try {
+        todos = (await pb.collection('sales_orders').getFullList({
+          filter: 'order_type = "venda" || order_type = "" || order_type = "venda_mercadoria"',
+        })) as unknown as SalesOrder[]
+      } catch {
+        todos = (await pb.collection('sales_orders').getFullList({})) as unknown as SalesOrder[]
+      }
+      const redeCliente = String(
+        (selectedPartner as Record<string, unknown> | null)?.rede_clientes_id || '',
+      )
+      const check = checkBonificacaoLink({
+        bonifClientCnpj: form.customer_cnpj || '',
+        bonifClientRede: redeCliente,
+        salesOrders: todos,
+        linkedOrderNumber: numero,
+      })
+      setBonifLinkResult(check)
+      if (!check.valid) {
+        toast.error(check.message)
+        return false
+      }
+      toast.success(check.message)
+      return true
+    } catch {
+      setBonifLinkResult({
+        valid: false,
+        message: 'Não foi possível validar o pedido de venda vinculado. Tente novamente.',
+      })
+      return false
+    } finally {
+      setLinkValidating(false)
+    }
+  }
+
   // Executa validação de regras de venda
   const runValidation = () => {
     const partnerCredit: SalesPartnerCreditInfo | null = selectedPartner
@@ -478,6 +552,20 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
         )
         targetStatus = 'Aguardando Aprovação'
       }
+      // BONIFICAÇÃO: exige vínculo com pedido de venda válido (mesmo dia, mesma
+      // rede). Inválido → impede salvar. Válido → nasce pendente de análise
+      // comercial, bloqueado no faturamento até a liberação.
+      if (isBonificacao) {
+        const linkOk = await validateBonificacaoLink()
+        if (!linkOk) {
+          toast.error('Bonificação bloqueada: vínculo com pedido de venda inválido.')
+          setSaving(false)
+          return
+        }
+        targetStatus = 'Aguardando Aprovação'
+        commercialPending = true
+      }
+
       // Desconto acima da alçada com vendedor autorizado (marca): grava como
       // pendente de análise comercial — não pode ser faturado antes da liberação.
       if (val.commercialAnalysisPending) {
@@ -518,8 +606,12 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
           : ((order as unknown as Record<string, unknown> | null)?.restricao_comercial as
               | string
               | undefined) || '',
+        bonificacao: isBonificacao,
+        linked_order_number: isBonificacao ? (form.linked_order_number || '').trim() : '',
         restricao_motivo: commercialPending
-          ? COMMERCIAL_ANALYSIS_PENDING_REASON
+          ? isBonificacao
+            ? BONIFICACAO_PENDING_REASON
+            : COMMERCIAL_ANALYSIS_PENDING_REASON
           : ((order as unknown as Record<string, unknown> | null)?.restricao_motivo as
               | string
               | undefined) || '',
@@ -540,7 +632,9 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
             user: userName,
             date: new Date().toISOString(),
             note: commercialPending
-              ? COMMERCIAL_ANALYSIS_PENDING_REASON
+              ? isBonificacao
+                ? BONIFICACAO_PENDING_REASON
+                : COMMERCIAL_ANALYSIS_PENDING_REASON
               : approvalReasonsList.length > 0
                 ? `Motivos de alçada: ${approvalReasonsList.join('; ')}`
                 : '',
@@ -577,7 +671,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
               approvalReasonsList.length > 0
                 ? approvalReasonsList
                 : commercialPending
-                  ? [COMMERCIAL_ANALYSIS_PENDING_REASON]
+                  ? [
+                      isBonificacao
+                        ? BONIFICACAO_PENDING_REASON
+                        : COMMERCIAL_ANALYSIS_PENDING_REASON,
+                    ]
                   : ['Alçada comercial / desconto / crédito'],
           })
         } catch {
@@ -857,11 +955,59 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
               </div>
               <div>
                 <Label className="text-xs font-semibold">Tipo de Operação</Label>
-                <Input
+                <Select
                   value={form.operation_type || 'Venda Mercadoria'}
-                  onChange={(e) => setForm({ ...form, operation_type: e.target.value })}
-                  className="mt-1"
-                />
+                  onValueChange={(val) => setForm({ ...form, operation_type: val })}
+                >
+                  <SelectTrigger className="mt-1 h-9 text-xs">
+                    <SelectValue placeholder="Selecione o tipo de operação..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Venda Padrão">Venda Padrão</SelectItem>
+                    <SelectItem value="Bonificação">Bonificação</SelectItem>
+                    <SelectItem value="Consumo Próprio">Consumo Próprio</SelectItem>
+                    <SelectItem value="Bonificação / Consumo Interno">
+                      Bonificação / Consumo Interno
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {isBonificacao && (
+                  <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 space-y-1.5">
+                    <Label htmlFor="linked-order-number" className="text-xs font-semibold">
+                      Número do pedido de venda vinculado <span className="text-red-600">*</span>
+                    </Label>
+                    <Input
+                      id="linked-order-number"
+                      value={form.linked_order_number || ''}
+                      onChange={(e) => {
+                        setForm({ ...form, linked_order_number: e.target.value })
+                        if (bonifLinkResult) setBonifLinkResult(null)
+                      }}
+                      placeholder="Ex.: 000123"
+                      className="h-8 text-xs"
+                      disabled={linkValidating}
+                    />
+                    {linkValidating && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Validando pedido de venda vinculado...
+                      </p>
+                    )}
+                    {bonifLinkResult && !linkValidating && (
+                      <p
+                        className={`text-[11px] ${bonifLinkResult.valid ? 'text-emerald-700' : 'text-red-700 font-semibold'}`}
+                      >
+                        {bonifLinkResult.message}
+                      </p>
+                    )}
+                    {!bonifLinkResult && !linkValidating && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Regra: a bonificação precisa de um pedido de venda digitado HOJE para o
+                        mesmo cliente ou cliente da mesma rede (matriz/filial). Sem vínculo válido,
+                        o pedido não é salvo.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </TabsContent>

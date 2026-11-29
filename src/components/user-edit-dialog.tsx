@@ -34,7 +34,13 @@ import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/hooks/use-toast'
 import { isGranRomanoEmpresa } from '@/lib/commercial-discount-config'
-import { Loader2, Upload, KeyRound, Percent } from 'lucide-react'
+import {
+  RELEASE_TYPES,
+  RELEASE_TYPE_LABELS,
+  parseLiberadorTipos,
+  type ReleaseType,
+} from '@/lib/commercial-release-config'
+import { Loader2, Upload, KeyRound, Percent, ShieldCheck } from 'lucide-react'
 
 interface UserEditDialogProps {
   open: boolean
@@ -59,6 +65,8 @@ interface UserEditDialogProps {
     force_password_change?: boolean
     must_change_password?: boolean
     pode_desconto_acima?: boolean
+    liberador?: boolean
+    liberador_tipos?: unknown
   } | null
   onSuccess: () => void
   onError?: (err: Error) => void
@@ -112,6 +120,8 @@ export function UserEditDialog({
   const [inactivityTimeout, setInactivityTimeout] = useState('480')
   const [forcePasswordChange, setForcePasswordChange] = useState(false)
   const [podeDescontoAcima, setPodeDescontoAcima] = useState(false)
+  const [liberador, setLiberador] = useState(false)
+  const [liberadorTipos, setLiberadorTipos] = useState<ReleaseType[]>([])
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([])
   const [filiais, setFiliais] = useState<FilialRecord[]>([])
   const [perfis, setPerfis] = useState<PerfilPermissaoRecord[]>([])
@@ -168,6 +178,8 @@ export function UserEditDialog({
         user.force_password_change === true || user.must_change_password === true,
       )
       setPodeDescontoAcima(user.pode_desconto_acima === true)
+      setLiberador(user.liberador === true)
+      setLiberadorTipos(parseLiberadorTipos(user.liberador_tipos))
 
       if (user.perfil_id) {
         setPerfilId(user.perfil_id)
@@ -221,6 +233,15 @@ export function UserEditDialog({
   const targetIsGranRomano = isGranRomanoEmpresa(targetEmpresasList)
   const showDiscountToggle = !!currentUserIsSup && targetIsGranRomano
   const discountToggleEditable = showDiscountToggle && !isSelfEdit
+
+  // Flag "Liberador": visível/editável SOMENTE para usuário SUP, mesmo padrão
+  // do toggle de desconto acima (guard no servidor reflete a mesma regra).
+  const showLiberadorToggle = currentUserIsSup
+  const liberadorEditable = showLiberadorToggle && !isSelfEdit
+
+  const toggleLiberadorTipo = (t: ReleaseType) => {
+    setLiberadorTipos((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]))
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -283,6 +304,8 @@ export function UserEditDialog({
         inactivity_timeout_minutes: parsedTimeout,
         force_password_change: forcePasswordChange,
         pode_desconto_acima: showDiscountToggle ? podeDescontoAcima : undefined,
+        liberador: showLiberadorToggle ? liberador : undefined,
+        liberador_tipos: showLiberadorToggle ? JSON.stringify(liberadorTipos) : undefined,
       })
 
       // Auditoria de alteração na flag de redefinição de senha
@@ -323,6 +346,30 @@ export function UserEditDialog({
           previous_value: { pode_desconto_acima: previousDesconto },
           new_value: { pode_desconto_acima: podeDescontoAcima },
         })
+      }
+
+      // Auditoria da marca "Liberador" (quem pode liberar pedidos na Análise
+      // Comercial) e dos tipos de liberação marcados
+      const previousLiberador = user.liberador === true
+      const previousTipos = parseLiberadorTipos(user.liberador_tipos)
+      const tiposMudaram =
+        previousTipos.length !== liberadorTipos.length ||
+        liberadorTipos.some((t) => !previousTipos.includes(t))
+      if (showLiberadorToggle && (previousLiberador !== liberador || tiposMudaram)) {
+        try {
+          await registerAuditLog({
+            action: liberador ? 'user_liberador_enabled' : 'user_liberador_disabled',
+            module: 'usuarios',
+            target_collection: 'users',
+            target_id: user.id,
+            target_summary: `Marca 'Liberador' ${liberador ? 'ativada' : 'desativada'} para o usuário ${user.name || user.email} — tipos: ${liberadorTipos.join(', ') || 'nenhum'}`,
+            criticidade: 'Alta',
+            previous_value: { liberador: previousLiberador, tipos: previousTipos },
+            new_value: { liberador, tipos: liberadorTipos },
+          })
+        } catch {
+          /* auditoria não impede a gravação */
+        }
       }
 
       toast({
@@ -684,6 +731,70 @@ export function UserEditDialog({
               {targetIsGranRomano && isSelfEdit && (
                 <p className="text-[11px] text-amber-700 dark:text-amber-400">
                   Somente um administrador pode alterar esta marca — o vendedor não pode autorizar a
+                  si mesmo.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Opção: Liberador (quem pode liberar pedidos na Análise Comercial) */}
+          {showLiberadorToggle && (
+            <div className="rounded-xl border border-[#005B2E]/60 bg-[#005B2E]/5 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label
+                    htmlFor="edit-liberador"
+                    className="text-sm font-bold text-foreground flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-[#005B2E]" />
+                    <span>Liberador</span>
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Quando ativado, este usuário pode liberar pedidos pendentes na tela{' '}
+                    <strong>Liberações Comerciais</strong> — apenas nos tipos marcados abaixo.
+                  </p>
+                </div>
+                <Switch
+                  id="edit-liberador"
+                  checked={liberador}
+                  onCheckedChange={(checked) => {
+                    setLiberador(checked)
+                    if (!checked) setLiberadorTipos([])
+                  }}
+                  disabled={!liberadorEditable}
+                  className="data-[state=checked]:bg-[#005B2E]"
+                />
+              </div>
+              {liberador && (
+                <div className="rounded-lg border border-border/60 bg-background/70 p-2.5 space-y-1.5">
+                  <Label className="text-xs font-semibold">
+                    Tipos de liberação (marque um ou mais)
+                  </Label>
+                  {RELEASE_TYPES.map((t) => (
+                    <label
+                      key={t}
+                      className="flex items-center gap-2 text-xs cursor-pointer rounded-md px-1.5 py-1 hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={liberadorTipos.includes(t)}
+                        onChange={() => toggleLiberadorTipo(t)}
+                        disabled={!liberadorEditable}
+                        className="rounded border-border text-[#005B2E] focus:ring-[#005B2E]"
+                      />
+                      <span>{RELEASE_TYPE_LABELS[t]}</span>
+                    </label>
+                  ))}
+                  {liberadorTipos.length === 0 && (
+                    <p className="text-[11px] text-amber-700">
+                      Nenhum tipo marcado — o usuário ainda não poderá liberar nenhum pedido.
+                    </p>
+                  )}
+                </div>
+              )}
+              {showLiberadorToggle && isSelfEdit && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Somente um administrador pode alterar esta marca — o usuário não pode autorizar a
                   si mesmo.
                 </p>
               )}

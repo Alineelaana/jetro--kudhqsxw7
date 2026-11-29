@@ -138,6 +138,16 @@ export async function createUser(data: CreateUserData): Promise<void> {
   if (data.pode_desconto_acima !== undefined) {
     recordData.pode_desconto_acima = !!data.pode_desconto_acima
   }
+  if (data.liberador !== undefined) {
+    recordData.liberador = !!data.liberador
+    // Sem a marca ativa, zera os tipos autorizados
+    if (!data.liberador) {
+      recordData.liberador_tipos = '[]'
+    }
+  }
+  if (data.liberador_tipos !== undefined) {
+    recordData.liberador_tipos = data.liberador_tipos
+  }
 
   let createdRecord: any
   try {
@@ -298,6 +308,10 @@ export interface UpdateUserData {
   force_password_change?: boolean
   /** Autoriza o vendedor a vender com desconto acima do permitido (regra Gran Romano). */
   pode_desconto_acima?: boolean
+  /** Marca "Liberador": usuário pode liberar pedidos na Análise Comercial (só SUP edita). */
+  liberador?: boolean
+  /** Tipos de liberação autorizados (json): bonificacao, consumo_proprio, desconto_acima, restricao_financeira. */
+  liberador_tipos?: string
 }
 
 export class UserUpdateError extends Error {
@@ -406,6 +420,16 @@ export async function updateUser(userId: string, data: UpdateUserData): Promise<
   if (data.cargo !== undefined) recordData.cargo = data.cargo
   if (data.pode_desconto_acima !== undefined) {
     recordData.pode_desconto_acima = !!data.pode_desconto_acima
+  }
+  if (data.liberador !== undefined) {
+    recordData.liberador = !!data.liberador
+    // Sem a marca ativa, zera os tipos autorizados
+    if (!data.liberador) {
+      recordData.liberador_tipos = '[]'
+    }
+  }
+  if (data.liberador_tipos !== undefined) {
+    recordData.liberador_tipos = data.liberador_tipos
   }
 
   try {
