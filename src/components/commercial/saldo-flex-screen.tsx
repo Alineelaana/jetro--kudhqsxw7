@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Coins, FileText, Filter, Printer, Wallet } from 'lucide-react'
+import { Coins, FileText, Filter, Info, Lock, Printer, Wallet } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
@@ -123,8 +123,16 @@ export function SaldoFlexScreen() {
   const [reportFormat, setReportFormat] = useState<'pdf' | 'excel' | 'csv'>('pdf')
   const [reportLoading, setReportLoading] = useState(false)
 
+  // Flag "Flex acumula" da empresa (empresas.flex_acumula, migração 0383):
+  // leitura para qualquer autenticado, gravação SOMENTE SUP (guard 403 no hook).
+  const [flexAcumula, setFlexAcumula] = useState(false)
+  const [flexConfigLoaded, setFlexConfigLoaded] = useState(false)
+  const [flexSaving, setFlexSaving] = useState(false)
+
   const isRca = authRole === 'RCA' || authRole === 'rca'
   const canAdjust = !isRca && authRole !== ''
+  const isSup = authRole === 'SUP'
+  const activeEmpresaId = empresaId || companies[0]?.id || ''
 
   const filters: FlexFilters = useMemo(
     () => ({
@@ -270,6 +278,52 @@ export function SaldoFlexScreen() {
   useEffect(() => {
     void loadAll()
   }, [loadAll])
+
+  // Carrega o estado atual da flag via GET /backend/v1/erp/flex-config
+  useEffect(() => {
+    if (!activeEmpresaId) return
+    let cancelled = false
+    setFlexConfigLoaded(false)
+    pb.send<{ ok?: boolean; empresa_id?: string; flex_acumula?: boolean }>(
+      '/backend/v1/erp/flex-config?empresa_id=' + encodeURIComponent(activeEmpresaId),
+      {},
+    )
+      .then((res) => {
+        if (cancelled) return
+        setFlexAcumula(Boolean(res.flex_acumula))
+        setFlexConfigLoaded(true)
+      })
+      .catch(() => {
+        if (!cancelled) setFlexConfigLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeEmpresaId])
+
+  // Salva a flag via POST /backend/v1/erp/flex-config (só SUP passa no guard)
+  const saveFlexAcumula = async (checked: boolean) => {
+    if (!activeEmpresaId) return
+    const previous = flexAcumula
+    setFlexAcumula(checked)
+    setFlexSaving(true)
+    try {
+      await pb.send('/backend/v1/erp/flex-config', {
+        method: 'POST',
+        body: { empresa_id: activeEmpresaId, flex_acumula: checked },
+      })
+      toast({ title: checked ? 'Flex acumula ativado' : 'Flex acumula desativado' })
+    } catch (err) {
+      setFlexAcumula(previous)
+      toast({
+        title: 'Erro ao salvar Flex acumula',
+        description: String(err),
+        variant: 'destructive',
+      })
+    } finally {
+      setFlexSaving(false)
+    }
+  }
 
   const panelRows: PanelRow[] = useMemo(() => {
     const rows = isRca ? accounts.filter((a) => a.rca_id === authUserId) : accounts
@@ -474,6 +528,55 @@ export function SaldoFlexScreen() {
             <Printer className="mr-2 h-4 w-4" /> Gerar relatório
           </Button>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 text-sm font-semibold">
+            Flex acumula
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    tabIndex={0}
+                    aria-label="Com Flex acumula ativado, o crédito FLEX não utilizado pelo RCA acumula para o período seguinte"
+                    className="inline-flex"
+                  >
+                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Com o acúmulo ativado, o crédito FLEX não utilizado pelo RCA acumula para o
+                  período seguinte. Gravação por empresa (empresas.flex_acumula).
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Configuração por empresa. Alteração exclusiva de usuário SUP.
+          </p>
+        </div>
+        {isSup ? (
+          <Switch
+            checked={flexAcumula}
+            onCheckedChange={saveFlexAcumula}
+            disabled={flexSaving || !activeEmpresaId || !flexConfigLoaded}
+            aria-label="Flex acumula"
+          />
+        ) : (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                  <Switch checked={flexAcumula} disabled tabIndex={-1} />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                Opção visível para consulta, mas somente usuário SUP pode alterá-la.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
       </div>
       <p className="text-sm text-muted-foreground">
         Saldo comercial do representante (conta do RCA): venda acima do preço-base gera crédito,
