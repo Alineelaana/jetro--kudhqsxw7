@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T15:32:01.729Z",
+  "generatedAt": "2026-11-29T15:44:36.747Z",
   "collections": [
     {
       "name": "users",
@@ -165,6 +165,12 @@
         },
         {
           "name": "must_change_password",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pode_desconto_acima",
           "type": "bool",
           "required": false,
           "system": false
@@ -7243,6 +7249,30 @@
         },
         {
           "name": "nfe_numero",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "restricao_comercial",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "restricao_motivo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "restricao_liberado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "restricao_liberado_at",
           "type": "text",
           "required": false,
           "system": false
