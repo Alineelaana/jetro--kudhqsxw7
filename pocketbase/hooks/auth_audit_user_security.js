@@ -39,6 +39,8 @@ onRecordUpdateRequest((e) => {
     'codigo',
     'force_password_change',
     'must_change_password',
+    // Alçada comercial: só SUP libera (decisão Jetro — AvatarFV não autoriza)
+    'pode_desconto_acima',
   ]
 
   // Campos de MFA tratados EXCLUSIVAMENTE pelos fluxos próprios (/mfa/setup, /mfa/verify, /mfa/disable)
@@ -101,6 +103,7 @@ onRecordUpdateRequest((e) => {
     'mfa_enabled',
     'codigo',
     'inactivity_timeout_minutes',
+    'pode_desconto_acima',
   ]
 
   var changes = []

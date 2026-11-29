@@ -92,7 +92,7 @@ export function UserEditDialog({
   onSuccess,
   onError,
 }: UserEditDialogProps) {
-  const { user: currentUser } = useAuth()
+  const { user: currentUser, userRole } = useAuth()
   const [name, setName] = useState('')
   const [loginField, setLoginField] = useState('')
   const [role, setRole] = useState('PADRAO')
@@ -212,11 +212,11 @@ export function UserEditDialog({
   const isSelfEdit = !!(user && currentUser?.id && user.id === currentUser.id)
 
   // Toggle de desconto acima do permitido: visível/editável SOMENTE para
-  // administrador (SUP) e apenas quando o usuário pertence ao grupo Gran Romano.
-  const currentUserIsSup =
-    String(currentUser?.perfil_acesso || '').toUpperCase() === 'SUP' ||
-    String(currentUser?.role || '').toUpperCase() === 'SUP' ||
-    String(currentUser?.email || '').toLowerCase() === 'alineelaana@gmail.com'
+  // usuário SUP (nível irrestrito, userRole calculado pelo use-auth a partir
+  // do Perfil de Acesso) e apenas quando o usuário pertence ao grupo Gran
+  // Romano. Admin comum NÃO vê nem altera; a integração Avatar FV não tem
+  // alçada sobre este campo (guard no servidor reflete a mesma regra).
+  const currentUserIsSup = String(userRole || '').toUpperCase() === 'SUP'
   const targetEmpresasList = empresasIds.length > 0 ? empresasIds : empresaId ? [empresaId] : []
   const targetIsGranRomano = isGranRomanoEmpresa(targetEmpresasList)
   const showDiscountToggle = !!currentUserIsSup && targetIsGranRomano
