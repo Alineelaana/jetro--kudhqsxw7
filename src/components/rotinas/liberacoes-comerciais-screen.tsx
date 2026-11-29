@@ -328,6 +328,11 @@ export function CommercialReleasesScreen() {
     request: CommercialReleaseRequest,
   ) => {
     const isOpen = !!expanded[divergence.id]
+    // Gate por tipo de liberador (v0.0.803): SUP decide tudo; demais precisam
+    // de liberador = true e o tipo da divergência em liberador_tipos.
+    const tipo = releaseTypeOfDivergence(divergence)
+    const isSup = String((user?.role as string) || '').toUpperCase() === 'SUP'
+    const podeDecidir = isSup || canReleaseType(user, tipo)
     return (
       <div key={divergence.id} className="border rounded-md mb-2 bg-white dark:bg-card">
         <div className="grid grid-cols-[36px_1fr_120px_120px_150px_110px_140px] md:grid-cols-[36px_1fr_120px_120px_150px_110px_140px_auto] gap-2 items-center px-2 py-2 text-sm">
@@ -363,7 +368,7 @@ export function CommercialReleasesScreen() {
           </Badge>
           <span className="truncate text-muted-foreground">{divergence.decided_by || '—'}</span>
           <div className="flex items-center gap-2 justify-end">
-            {divergence.status === 'pendente' && (
+            {divergence.status === 'pendente' && podeDecidir && (
               <>
                 <Button
                   size="sm"
@@ -393,6 +398,15 @@ export function CommercialReleasesScreen() {
                   <span className="ml-1">Recusar</span>
                 </Button>
               </>
+            )}
+            {divergence.status === 'pendente' && !podeDecidir && (
+              <span
+                className="flex items-center gap-1 text-xs text-muted-foreground max-w-[240px] text-right"
+                title={`Análise restrita a liberadores do tipo ${RELEASE_TYPE_LABELS[tipo]}`}
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>Análise restrita a liberadores do tipo {RELEASE_TYPE_LABELS[tipo]}</span>
+              </span>
             )}
           </div>
         </div>
