@@ -909,6 +909,25 @@ routerAdd(
     rec.set('total_value', String(total))
     rec.set('sales_channel', 'avatarfv')
     rec.set('operation_type', 'pedido_fv')
+    if (ehBonificacao) {
+      // Vínculo validado acima (venda real, mesmo cliente/rede, mesmo dia):
+      // grava a bonificação já pendente de análise comercial.
+      rec.set('bonificacao_pedido_venda', bonifPedidoVenda)
+      rec.set(
+        'bonificacao_vinculo_validado',
+        'venda ' +
+          bonifPedidoVenda +
+          ' (cliente/rede e mesmo dia validados em ' +
+          new Date().toISOString().slice(0, 10) +
+          ')',
+      )
+      rec.set('operation_type', 'bonificacao')
+      pendenteAnalise = true
+      restricaoMotivo =
+        'Pendente de análise comercial (bonificação): vínculo com pedido de venda nº ' +
+        bonifPedidoVenda +
+        ' validado (mesmo cliente/rede, mesmo dia).'
+    }
     if (pendenteAnalise) {
       rec.set('restricao_comercial', 'pendente_analise')
       rec.set('restricao_motivo', restricaoMotivo)
@@ -935,6 +954,9 @@ routerAdd(
       order_stage: rec.getString('order_stage'),
       restricao_comercial: rec.getString('restricao_comercial') || '',
       restricao_motivo: rec.getString('restricao_motivo') || '',
+      operation_type: rec.getString('operation_type') || '',
+      bonificacao_pedido_venda: rec.getString('bonificacao_pedido_venda') || '',
+      bonificacao_vinculo_validado: rec.getString('bonificacao_vinculo_validado') || '',
       order_id: rec.id,
     })
   },

@@ -259,8 +259,20 @@ export default function InvoicingPage() {
     )
   }, [notasEmitidas, search])
 
+  // Bloqueio: pendência de análise comercial (desconto acima do permitido ou
+  // bonificação) não abre nem fatura — decide na tela Liberações Comerciais.
+  const pedidoPendenteAnalise = (order: SalesOrderRecord): boolean =>
+    String((order as unknown as Record<string, unknown>).restricao_comercial || '') ===
+      'pendente_analise' || String(order.status || '').toLowerCase() === 'aguardando aprovação'
+
   // Abre diálogo de faturamento pré-preenchendo dados do pedido selecionado
   const handleOpenInvoiceDialog = (order: SalesOrderRecord) => {
+    if (pedidoPendenteAnalise(order)) {
+      toast.error(
+        `Pedido ${order.order_number} pendente de análise comercial — não pode ser faturado até a liberação (tela Liberações Comerciais).`,
+      )
+      return
+    }
     setSelectedOrderId(order.id)
     setCarrierName(order.carrier_name || '')
     setVolumes(order.items && order.items.length > 0 ? String(order.items.length) : '1')
@@ -275,11 +287,7 @@ export default function InvoicingPage() {
     if (!selectedOrder) return
     // Bloqueio: pendência de análise comercial (desconto acima do permitido ou
     // bonificação) não pode ser faturada até a liberação comercial.
-    const restricaoPend =
-      String((selectedOrder as unknown as Record<string, unknown>).restricao_comercial || '') ===
-        'pendente_analise' ||
-      String(selectedOrder.status || '').toLowerCase() === 'aguardando aprovação'
-    if (restricaoPend) {
+    if (pedidoPendenteAnalise(selectedOrder)) {
       toast.error(
         `Pedido ${selectedOrder.order_number} pendente de análise comercial — não pode ser faturado até a liberação (tela Liberações Comerciais).`,
       )
