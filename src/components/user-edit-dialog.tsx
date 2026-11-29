@@ -40,7 +40,7 @@ import {
   parseLiberadorTipos,
   type ReleaseType,
 } from '@/lib/commercial-release-config'
-import { Loader2, Upload, KeyRound, Percent, ShieldCheck } from 'lucide-react'
+import { Loader2, Upload, KeyRound, Percent, ShieldCheck, ClipboardList } from 'lucide-react'
 
 interface UserEditDialogProps {
   open: boolean
@@ -67,6 +67,8 @@ interface UserEditDialogProps {
     pode_desconto_acima?: boolean
     liberador?: boolean
     liberador_tipos?: unknown
+    autorizado_digitar_pedidos?: boolean
+    naturezas_autorizadas?: unknown
   } | null
   onSuccess: () => void
   onError?: (err: Error) => void
@@ -91,6 +93,33 @@ function validateCPF(cpf: string): boolean {
 function formatCPF(cpf: string): string {
   const c = cpf.replace(/\D/g, '').slice(0, 11)
   return c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+}
+
+// Naturezas de pedido (mesmo conjunto validado pelo backend no POST /pedidos):
+// por padrão o usuário só digita VENDA; cada exceção é autorizada aqui, por SUP.
+const ORDER_NATUREZAS = ['bonificacao', 'consumo_proprio', 'compra', 'devolucao'] as const
+type OrderNatureza = (typeof ORDER_NATUREZAS)[number]
+const ORDER_NATUREZA_LABELS: Record<OrderNatureza, string> = {
+  bonificacao: 'Bonificação',
+  consumo_proprio: 'Consumo Próprio',
+  compra: 'Compra',
+  devolucao: 'Devolução',
+}
+
+function parseNaturezasAutorizadas(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((n) => String(n))
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed.map((n: unknown) => String(n))
+    } catch {
+      return raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }
+  }
+  return []
 }
 
 export function UserEditDialog({
@@ -122,6 +151,8 @@ export function UserEditDialog({
   const [podeDescontoAcima, setPodeDescontoAcima] = useState(false)
   const [liberador, setLiberador] = useState(false)
   const [liberadorTipos, setLiberadorTipos] = useState<ReleaseType[]>([])
+  const [autorizadoDigitar, setAutorizadoDigitar] = useState(false)
+  const [naturezasAutorizadas, setNaturezasAutorizadas] = useState<string[]>([])
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([])
   const [filiais, setFiliais] = useState<FilialRecord[]>([])
   const [perfis, setPerfis] = useState<PerfilPermissaoRecord[]>([])
@@ -180,6 +211,8 @@ export function UserEditDialog({
       setPodeDescontoAcima(user.pode_desconto_acima === true)
       setLiberador(user.liberador === true)
       setLiberadorTipos(parseLiberadorTipos(user.liberador_tipos))
+      setAutorizadoDigitar(user.autorizado_digitar_pedidos === true)
+      setNaturezasAutorizadas(parseNaturezasAutorizadas(user.naturezas_autorizadas))
 
       if (user.perfil_id) {
         setPerfilId(user.perfil_id)
@@ -239,8 +272,20 @@ export function UserEditDialog({
   const showLiberadorToggle = currentUserIsSup
   const liberadorEditable = showLiberadorToggle && !isSelfEdit
 
+  // Flag "Autorizado a digitar pedidos" + naturezas: visível/editável SOMENTE
+  // para usuário SUP (mesmo padrão do Liberador; guard no servidor reflete a
+  // mesma regra — 403 para qualquer outro perfil).
+  const showNaturezasBlock = currentUserIsSup
+  const naturezasEditable = showNaturezasBlock && !isSelfEdit
+
   const toggleLiberadorTipo = (t: ReleaseType) => {
     setLiberadorTipos((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]))
+  }
+
+  const toggleNatureza = (n: OrderNatureza) => {
+    setNaturezasAutorizadas((prev) =>
+      prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n],
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -306,6 +351,10 @@ export function UserEditDialog({
         pode_desconto_acima: showDiscountToggle ? podeDescontoAcima : undefined,
         liberador: showLiberadorToggle ? liberador : undefined,
         liberador_tipos: showLiberadorToggle ? JSON.stringify(liberadorTipos) : undefined,
+        autorizado_digitar_pedidos: showNaturezasBlock ? autorizadoDigitar : undefined,
+        naturezas_autorizadas: showNaturezasBlock
+          ? JSON.stringify(naturezasAutorizadas)
+          : undefined,
       })
 
       // Auditoria de alteração na flag de redefinição de senha
@@ -366,6 +415,41 @@ export function UserEditDialog({
             criticidade: 'Alta',
             previous_value: { liberador: previousLiberador, tipos: previousTipos },
             new_value: { liberador, tipos: liberadorTipos },
+          })
+        } catch {
+          /* auditoria não impede a gravação */
+        }
+      }
+
+      // Auditoria da autorização de digitação (flag + naturezas de pedido)
+      const previousAutorizado = user.autorizado_digitar_pedidos === true
+      const previousNats = parseNaturezasAutorizadas(user.naturezas_autorizadas)
+      const natsMudaram =
+        previousNats.length !== naturezasAutorizadas.length ||
+        naturezasAutorizadas.some((n) => !previousNats.includes(n))
+      if (showNaturezasBlock && (previousAutorizado !== autorizadoDigitar || natsMudaram)) {
+        try {
+          await registerAuditLog({
+            action: autorizadoDigitar
+              ? 'user_autorizado_digitar_enabled'
+              : 'user_autorizado_digitar_disabled',
+            module: 'usuarios',
+            target_collection: 'users',
+            target_id: user.id,
+            target_summary: `Autorização de digitação de pedidos ${
+              autorizadoDigitar ? 'ativada' : 'desativada'
+            } para o usuário ${user.name || user.email} — naturezas: ${
+              naturezasAutorizadas.join(', ') || 'nenhuma'
+            }`,
+            criticidade: 'Alta',
+            previous_value: {
+              autorizado_digitar_pedidos: previousAutorizado,
+              naturezas: previousNats,
+            },
+            new_value: {
+              autorizado_digitar_pedidos: autorizadoDigitar,
+              naturezas: naturezasAutorizadas,
+            },
           })
         } catch {
           /* auditoria não impede a gravação */
@@ -793,6 +877,71 @@ export function UserEditDialog({
                 </div>
               )}
               {showLiberadorToggle && isSelfEdit && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Somente um administrador pode alterar esta marca — o usuário não pode autorizar a
+                  si mesmo.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Opção: Autorizado a digitar pedidos + naturezas (exclusivo SUP) */}
+          {showNaturezasBlock && (
+            <div className="rounded-xl border border-sky-500/60 bg-sky-500/5 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label
+                    htmlFor="edit-autorizado-digitar"
+                    className="text-sm font-bold text-foreground flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ClipboardList className="w-4 h-4 text-sky-600" />
+                    <span>Autorizado a digitar pedidos</span>
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Por padrão, todo usuário/representante/vendedor só digita pedidos de{' '}
+                    <strong>venda</strong>. Ao ativar, marque abaixo as naturezas de pedido que este
+                    usuário poderá digitar (bonificação, consumo próprio, compra, devolução).
+                  </p>
+                </div>
+                <Switch
+                  id="edit-autorizado-digitar"
+                  checked={autorizadoDigitar}
+                  onCheckedChange={(checked) => {
+                    setAutorizadoDigitar(checked)
+                    if (!checked) setNaturezasAutorizadas([])
+                  }}
+                  disabled={!naturezasEditable}
+                  className="data-[state=checked]:bg-sky-600"
+                />
+              </div>
+              {autorizadoDigitar && (
+                <div className="rounded-lg border border-border/60 bg-background/70 p-2.5 space-y-1.5">
+                  <Label className="text-xs font-semibold">
+                    Naturezas de pedido autorizadas (marque uma ou mais)
+                  </Label>
+                  {ORDER_NATUREZAS.map((n) => (
+                    <label
+                      key={n}
+                      className="flex items-center gap-2 text-xs cursor-pointer rounded-md px-1.5 py-1 hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={naturezasAutorizadas.includes(n)}
+                        onChange={() => toggleNatureza(n)}
+                        disabled={!naturezasEditable}
+                        className="rounded border-border text-sky-600 focus:ring-sky-600"
+                      />
+                      <span>{ORDER_NATUREZA_LABELS[n]}</span>
+                    </label>
+                  ))}
+                  {naturezasAutorizadas.length === 0 && (
+                    <p className="text-[11px] text-amber-700">
+                      Nenhuma natureza marcada — o usuário poderá digitar apenas pedidos de venda.
+                    </p>
+                  )}
+                </div>
+              )}
+              {showNaturezasBlock && isSelfEdit && (
                 <p className="text-[11px] text-amber-700 dark:text-amber-400">
                   Somente um administrador pode alterar esta marca — o usuário não pode autorizar a
                   si mesmo.

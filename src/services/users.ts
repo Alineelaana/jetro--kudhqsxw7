@@ -330,6 +330,10 @@ export interface UpdateUserData {
   liberador?: boolean
   /** Tipos de liberação autorizados (json): bonificacao, consumo_proprio, desconto_acima, restricao_financeira. */
   liberador_tipos?: string
+  /** Exceção: usuário pode digitar pedidos fora de "venda" (só SUP edita). */
+  autorizado_digitar_pedidos?: boolean
+  /** Naturezas autorizadas (json): bonificacao, consumo_proprio, compra, devolucao. */
+  naturezas_autorizadas?: string
 }
 
 export class UserUpdateError extends Error {
@@ -448,6 +452,16 @@ export async function updateUser(userId: string, data: UpdateUserData): Promise<
   }
   if (data.liberador_tipos !== undefined) {
     recordData.liberador_tipos = data.liberador_tipos
+  }
+  if (data.autorizado_digitar_pedidos !== undefined) {
+    recordData.autorizado_digitar_pedidos = !!data.autorizado_digitar_pedidos
+    // Sem a exceção ativa, zera as naturezas autorizadas
+    if (!data.autorizado_digitar_pedidos) {
+      recordData.naturezas_autorizadas = '[]'
+    }
+  }
+  if (data.naturezas_autorizadas !== undefined) {
+    recordData.naturezas_autorizadas = data.naturezas_autorizadas
   }
 
   try {
