@@ -28,6 +28,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { STATUS_COLORS, type SalesOrder } from '@/lib/sales-types'
+import { normalizeSalesOrderStatus } from '@/lib/order-sales-rules'
 import { JetroTable, type JetroColumnDef } from '@/components/jetro-table'
 import { Search, Loader2, FileText, Check, Truck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -74,6 +75,20 @@ export function InvoicingPanel() {
 
   const handleInvoice = async () => {
     if (!confirmOrder) return
+    // Bloqueio de faturamento: pedido pendente de análise comercial (regra
+    // Gran Romano — desconto acima do limite) não pode ser faturado antes da
+    // liberação comercial.
+    const pendingAnalysis =
+      String((confirmOrder as unknown as Record<string, unknown>).restricao_comercial || '') ===
+        'pendente_analise' ||
+      normalizeSalesOrderStatus(confirmOrder.status) === 'Aguardando Aprovação'
+    if (pendingAnalysis) {
+      toast.error(
+        `Pedido ${confirmOrder.order_number} pendente de análise comercial (desconto acima do permitido) — não pode ser faturado até a liberação.`,
+      )
+      setConfirmOpen(false)
+      return
+    }
     setInvoicing(true)
     try {
       const userName = (user?.name as string) || 'Sistema'

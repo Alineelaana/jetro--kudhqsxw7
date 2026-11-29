@@ -45,6 +45,8 @@ import {
 } from '@/services/sales'
 import { submitOrderForApproval } from '@/services/order-approvals'
 import { getProducts } from '@/services/products'
+import pb from '@/lib/pocketbase/client'
+import { COMMERCIAL_ANALYSIS_PENDING_REASON } from '@/lib/commercial-discount-config'
 
 import { FREIGHT_TYPES, type SalesOrder, type SalesOrderItem } from '@/lib/sales-types'
 import {
@@ -118,6 +120,49 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   // Estado do formulário
   const [form, setForm] = useState<Record<string, string>>({})
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }])
+
+  // Flag users.pode_desconto_acima do vendedor do pedido (regra Gran Romano):
+  // com a marca, desconto acima do limite grava o pedido pendente de análise
+  // comercial; sem a marca, o motor bloqueia o item.
+  const [sellerCanAbove, setSellerCanAbove] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    const sellerName = (form.salesperson_name || '').trim()
+    if (!sellerName) {
+      setSellerCanAbove(false)
+      return
+    }
+    const loadSellerFlag = async () => {
+      try {
+        let flag = false
+        const vend = salespeople.find((v) => String(v.name || '') === sellerName)
+        const respUser = vend ? String(vend.responsible_user || '') : ''
+        if (respUser) {
+          try {
+            const u = await pb.collection('users').getOne(respUser)
+            flag = Boolean((u as Record<string, unknown>).pode_desconto_acima)
+          } catch {
+            /* vendedor sem usuário vinculado */
+          }
+        }
+        if (!flag) {
+          const safe = sellerName.replace(/"/g, '')
+          const list = await pb.collection('users').getList(1, 1, {
+            filter: `name = "${safe}" && pode_desconto_acima = true`,
+          })
+          flag = list.items.length > 0
+        }
+        if (!cancelled) setSellerCanAbove(flag)
+      } catch {
+        if (!cancelled) setSellerCanAbove(false)
+      }
+    }
+    loadSellerFlag()
+    return () => {
+      cancelled = true
+    }
+  }, [form.salesperson_name, salespeople])
   const [selectedPartner, setSelectedPartner] = useState<Record<string, unknown> | null>(null)
   const [validationErrors, setValidationErrors] = useState<string[]>([])
   const [validationWarnings, setValidationWarnings] = useState<string[]>([])
@@ -395,6 +440,7 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
       isTermPayment: isTerm,
       systemMaxDiscountPercent: maxDiscountParam,
       systemMinMarginPercent: minMarginParam,
+      sellerCanDiscountAbove: sellerCanAbove,
     })
 
     setValidationErrors(result.errors)
@@ -417,8 +463,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   // Ações de persistência com transição segura
   const handleSaveOrder = async (targetStatus: string) => {
     // Se for validar ou confirmar, executa o motor primeiro
+    let commercialPending = false
+    let approvalReasonsList = approvalReasons
     if (targetStatus === 'Confirmado' || targetStatus === 'Aguardando Aprovação') {
       const val = runValidation()
+      approvalReasonsList = val.approvalReasons
       if (!val.valid && targetStatus === 'Confirmado') {
         toast.error('Corrija os erros listados antes de prosseguir.')
         return
@@ -427,6 +476,17 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
         toast.error(
           'Este pedido requer aprovação gerencial devido a desconto/margem/crédito. Enviando para a Central de Aprovações.',
         )
+        targetStatus = 'Aguardando Aprovação'
+      }
+      // Desconto acima da alçada com vendedor autorizado (marca): grava como
+      // pendente de análise comercial — não pode ser faturado antes da liberação.
+      if (val.commercialAnalysisPending) {
+        commercialPending = true
+        if (targetStatus !== 'Aguardando Aprovação') {
+          toast.warning(
+            'Pedido com desconto acima do permitido — gravado como pendente de análise comercial.',
+          )
+        }
         targetStatus = 'Aguardando Aprovação'
       }
     }
@@ -453,14 +513,37 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
         credit_evaluated: true,
         items: items.filter((it) => it.product.trim()),
         responsible_user: userName,
+        restricao_comercial: commercialPending
+          ? 'pendente_analise'
+          : ((order as unknown as Record<string, unknown> | null)?.restricao_comercial as
+              | string
+              | undefined) || '',
+        restricao_motivo: commercialPending
+          ? COMMERCIAL_ANALYSIS_PENDING_REASON
+          : ((order as unknown as Record<string, unknown> | null)?.restricao_motivo as
+              | string
+              | undefined) || '',
+        restricao_liberado_por: commercialPending
+          ? ''
+          : ((order as unknown as Record<string, unknown> | null)?.restricao_liberado_por as
+              | string
+              | undefined) || '',
+        restricao_liberado_at: commercialPending
+          ? ''
+          : ((order as unknown as Record<string, unknown> | null)?.restricao_liberado_at as
+              | string
+              | undefined) || '',
         history: [
           ...(order?.history || []),
           {
             action: `Transição para ${targetStatus}`,
             user: userName,
             date: new Date().toISOString(),
-            note:
-              approvalReasons.length > 0 ? `Motivos de alçada: ${approvalReasons.join('; ')}` : '',
+            note: commercialPending
+              ? COMMERCIAL_ANALYSIS_PENDING_REASON
+              : approvalReasonsList.length > 0
+                ? `Motivos de alçada: ${approvalReasonsList.join('; ')}`
+                : '',
           },
         ],
       }
@@ -491,9 +574,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
             order_id: savedId,
             order_type: 'venda',
             approval_reasons:
-              approvalReasons.length > 0
-                ? approvalReasons
-                : ['Alçada comercial / desconto / crédito'],
+              approvalReasonsList.length > 0
+                ? approvalReasonsList
+                : commercialPending
+                  ? [COMMERCIAL_ANALYSIS_PENDING_REASON]
+                  : ['Alçada comercial / desconto / crédito'],
           })
         } catch {
           /* intentionally ignored */
