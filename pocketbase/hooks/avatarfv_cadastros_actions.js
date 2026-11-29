@@ -63,6 +63,41 @@ routerAdd(
     }
     const rcaId = String(body.rca_id || cad.getString('rca_id') || '')
 
+    // --- Isolamento por empresa (multitenancy): a empresa do cadastro tem de
+    // estar nas empresas autorizadas do RCA (users: empresa_id = padrão,
+    // empresas_ids = autorizadas). Divergência → 403, sem alterar o registro.
+    if (rcaId !== '') {
+      let rcaUser = null
+      try {
+        rcaUser = e.app.findRecordById('users', rcaId)
+      } catch (err) {
+        rcaUser = null
+      }
+      if (!rcaUser) {
+        return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+      }
+      let autorizadas = []
+      const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+      if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+      try {
+        const extras = rcaUser.get('empresas_ids') || []
+        if (Array.isArray(extras)) {
+          for (let i = 0; i < extras.length; i++) {
+            const eid = String(extras[i] || '')
+            if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+          }
+        }
+      } catch (err) {
+        /* mantém apenas a empresa_id do RCA */
+      }
+      if (autorizadas.length === 0) {
+        return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+      }
+      if (autorizadas.indexOf(empresaId) === -1) {
+        return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+      }
+    }
+
     // Idempotência reforçada: se já existe parceiro com o mesmo documento na
     // empresa, vincula em vez de duplicar.
     const doc = String(cad.getString('cnpj_cpf') || '')
@@ -255,6 +290,44 @@ routerAdd(
     const statusAtual = String(cad.getString('status') || '')
     if (statusAtual === 'aprovado') {
       return e.json(400, { error: 'Cadastro já aprovado — não pode ser recusado.' })
+    }
+
+    // --- Isolamento por empresa (multitenancy): só recusa cadastro cujo RCA
+    // tem a empresa do cadastro na lista de empresas autorizadas (users:
+    // empresa_id = padrão, empresas_ids = autorizadas). Divergência → 403,
+    // sem alterar o registro.
+    const rcaIdRecusa = String(cad.getString('rca_id') || '')
+    if (rcaIdRecusa !== '') {
+      let rcaUser = null
+      try {
+        rcaUser = e.app.findRecordById('users', rcaIdRecusa)
+      } catch (err) {
+        rcaUser = null
+      }
+      if (!rcaUser) {
+        return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaIdRecusa })
+      }
+      let autorizadas = []
+      const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+      if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+      try {
+        const extras = rcaUser.get('empresas_ids') || []
+        if (Array.isArray(extras)) {
+          for (let i = 0; i < extras.length; i++) {
+            const eid = String(extras[i] || '')
+            if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+          }
+        }
+      } catch (err) {
+        /* mantém apenas a empresa_id do RCA */
+      }
+      if (autorizadas.length === 0) {
+        return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+      }
+      const empresaCadastro = String(cad.getString('empresa_id') || '')
+      if (empresaCadastro !== '' && autorizadas.indexOf(empresaCadastro) === -1) {
+        return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+      }
     }
     if (statusAtual === 'recusado') {
       return e.json(200, {

@@ -383,6 +383,52 @@ routerAdd(
     }
     const clientId = String(e.request.pathValue('id') || '')
 
+    // --- Isolamento por empresa: cliente de empresa fora da lista autorizada
+    // do RCA responde 404 "não encontrado" (não revela existência nem dados).
+    let cliente = null
+    try {
+      cliente = e.app.findRecordById('partners', clientId)
+    } catch (err) {
+      cliente = null
+    }
+    if (!cliente || String(cliente.getString('partner_type') || '') !== 'cliente') {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    const rcaDoCliente = String(cliente.getString('rca_id') || '')
+    if (rcaDoCliente === '') {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    let rcaUserFin = null
+    try {
+      rcaUserFin = e.app.findRecordById('users', rcaDoCliente)
+    } catch (err) {
+      rcaUserFin = null
+    }
+    if (!rcaUserFin) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    let autorizadasFin = []
+    const empPadraoFin = String(rcaUserFin.getString('empresa_id') || '')
+    if (empPadraoFin !== '') autorizadasFin.push(empPadraoFin)
+    try {
+      const extrasFin = rcaUserFin.get('empresas_ids') || []
+      if (Array.isArray(extrasFin)) {
+        for (let i = 0; i < extrasFin.length; i++) {
+          const eid = String(extrasFin[i] || '')
+          if (eid !== '' && autorizadasFin.indexOf(eid) === -1) autorizadasFin.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadasFin.length === 0) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    const empCliente = String(cliente.getString('empresa_id') || '')
+    if (empCliente !== '' && autorizadasFin.indexOf(empCliente) === -1) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+
     let rows = []
     try {
       rows = e.app.findRecordsByFilter(
@@ -453,6 +499,52 @@ routerAdd(
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
     }
     const clientId = String(e.request.pathValue('id') || '')
+
+    // --- Isolamento por empresa: cliente de empresa fora da lista autorizada
+    // do RCA responde 404 "não encontrado" (não revela existência nem dados).
+    let clienteSug = null
+    try {
+      clienteSug = e.app.findRecordById('partners', clientId)
+    } catch (err) {
+      clienteSug = null
+    }
+    if (!clienteSug || String(clienteSug.getString('partner_type') || '') !== 'cliente') {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    const rcaDoCliente = String(clienteSug.getString('rca_id') || '')
+    if (rcaDoCliente === '') {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    let rcaUserSug = null
+    try {
+      rcaUserSug = e.app.findRecordById('users', rcaDoCliente)
+    } catch (err) {
+      rcaUserSug = null
+    }
+    if (!rcaUserSug) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    let autorizadasSug = []
+    const empPadraoSug = String(rcaUserSug.getString('empresa_id') || '')
+    if (empPadraoSug !== '') autorizadasSug.push(empPadraoSug)
+    try {
+      const extrasSug = rcaUserSug.get('empresas_ids') || []
+      if (Array.isArray(extrasSug)) {
+        for (let i = 0; i < extrasSug.length; i++) {
+          const eid = String(extrasSug[i] || '')
+          if (eid !== '' && autorizadasSug.indexOf(eid) === -1) autorizadasSug.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadasSug.length === 0) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
+    const empCliente = String(clienteSug.getString('empresa_id') || '')
+    if (empCliente !== '' && autorizadasSug.indexOf(empCliente) === -1) {
+      return e.json(404, { error: 'Cliente não encontrado', id: clientId })
+    }
 
     // Sugestões: itens mais comprados em pedidos anteriores do cliente
     let orders = []
@@ -576,6 +668,20 @@ routerAdd(
         error:
           'empresa_id não resolvida: vendedor sem empresa padrão e pedido sem empresa indicada',
       })
+    }
+    // Cliente do pedido também tem de ser de empresa autorizada do RCA —
+    // pedido não pode se espalhar para empresa fora da lista do vendedor.
+    let clientePedido = null
+    try {
+      clientePedido = e.app.findRecordById('partners', clienteId)
+    } catch (err) {
+      clientePedido = null
+    }
+    if (clientePedido) {
+      const empClientePedido = String(clientePedido.getString('empresa_id') || '')
+      if (empClientePedido !== '' && autorizadas.indexOf(empClientePedido) === -1) {
+        return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+      }
     }
 
     // Idempotência: reenvio com o mesmo numero_pedido (integration_order_number)

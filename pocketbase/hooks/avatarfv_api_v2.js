@@ -16,6 +16,12 @@
 // Vocabulário de status de pedido pedido pelo usuário (rota de status está no
 // avatarfv_api.js, ajustada lá): pendente_liberacao, rejeitado, liberado,
 // faturado, pedido_corte.
+//
+// ISOLAMENTO POR EMPRESA (multitenancy) — mesmo padrão do avatarfv_api.js:
+// as rotas derivam as empresas autorizadas do rca_id (users: empresa_id =
+// padrão, empresas_ids = autorizadas), aceitam a empresa indicada só se
+// estiver na lista e filtram tabelas/condições/pedidos/comissões/metas/
+// cadastros por ela. Produtos são GLOBAIS (decisão do usuário).
 
 routerAdd(
   'GET',
@@ -30,6 +36,45 @@ routerAdd(
     const empresaId = String(q.empresa_id || '')
     const clienteId = String(q.cliente_id || '')
     const somenteLiberadas = String(q.somente_liberadas || '') === 'true'
+    const rcaId = String(q.rca_id || '')
+    if (rcaId === '') {
+      return e.json(400, { error: 'rca_id é obrigatório (empresas autorizadas do vendedor)' })
+    }
+
+    // --- Isolamento por empresa (multitenancy): empresas autorizadas do RCA
+    // (usuário do Huram: empresa_id = padrão, empresas_ids = autorizadas).
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    // empresa_id divergente enviada pelo app é IGNORADA (não é fonte de
+    // verdade): só restringe se estiver na lista autorizada.
+    let autorizadasEfetivas = autorizadas
+    if (empresaId !== '' && autorizadas.indexOf(empresaId) !== -1) {
+      autorizadasEfetivas = [empresaId]
+    }
 
     let filter = "status = 'ativa' && active = true"
     let rows = []
@@ -39,11 +84,12 @@ routerAdd(
       rows = []
     }
 
-    // Filtragem por empresa em memória (campo empresa é texto livre)
+    // Filtragem por empresa em memória (campo empresa é texto livre): só
+    // passam tabelas das empresas autorizadas (mais as globais sem empresa).
     let tabelaRows = []
     for (let i = 0; i < rows.length; i++) {
       const emp = String(rows[i].getString('empresa') || '')
-      if (empresaId !== '' && emp !== '' && emp !== empresaId) continue
+      if (emp !== '' && autorizadasEfetivas.indexOf(emp) === -1) continue
       tabelaRows.push(rows[i])
     }
 
@@ -108,6 +154,43 @@ routerAdd(
     const q = e.requestInfo().query || {}
     const empresaId = String(q.empresa_id || '')
     const clienteId = String(q.cliente_id || '')
+    const rcaId = String(q.rca_id || '')
+    if (rcaId === '') {
+      return e.json(400, { error: 'rca_id é obrigatório (empresas autorizadas do vendedor)' })
+    }
+
+    // --- Isolamento por empresa (multitenancy): mesmas regras do v1 —
+    // empresas autorizadas derivam do usuário do RCA no Huram.
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    let autorizadasEfetivas = autorizadas
+    if (empresaId !== '' && autorizadas.indexOf(empresaId) !== -1) {
+      autorizadasEfetivas = [empresaId]
+    }
 
     // Condições de pagamento REAIS do Huram: coleção condicoes_pagamento
     // (campos: code, name, parcelas number, intervalo, entrada, active).
@@ -124,7 +207,7 @@ routerAdd(
     for (let i = 0; i < rows.length; i++) {
       const c = rows[i]
       const emp = String(c.getString('empresa') || c.getString('empresa_id') || '')
-      if (empresaId !== '' && emp !== '' && emp !== empresaId) continue
+      if (emp !== '' && autorizadasEfetivas.indexOf(emp) === -1) continue
       const ativo = c.getBool('active')
       if (!ativo) continue
       result.push({
@@ -254,7 +337,43 @@ routerAdd(
         atualizado_em: o.getString('updated') || '',
       })
     }
-    return e.json(200, { ok: true, total: result.length, pedidos: result })
+    // Isolamento: só pedidos de empresas autorizadas do RCA (empresa_id do
+    // pedido é texto; em branco = legado interno → mantém, está na carteira).
+    let autorizadas = []
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    if (empresaId !== '' && autorizadas.indexOf(empresaId) === -1) {
+      return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+    }
+    const filtrados = result.filter(function (o) {
+      const emp = String(o.empresa_id || '')
+      if (empresaId !== '') return emp === '' || emp === empresaId
+      return emp === '' || autorizadas.indexOf(emp) !== -1
+    })
+    return e.json(200, { ok: true, total: filtrados.length, pedidos: filtrados })
   },
   (e) => {
     e.next()
@@ -290,6 +409,45 @@ routerAdd(
       rows = e.app.findRecordsByFilter('commission_apurations', f, '-created', 500, 0)
     } catch (err) {
       rows = []
+    }
+    // Apurações só das empresas autorizadas (campo empresa é texto; em branco
+    // = legado sem empresa → mantém, pertence ao vendedor).
+    rows = rows.filter(function (r) {
+      const emp = String(r.getString('empresa') || '')
+      if (empresaQ !== '') return emp === '' || emp === empresaQ
+      return emp === '' || autorizadas.indexOf(emp) !== -1
+    })
+
+    // --- Isolamento por empresa: só apurações de uma empresa autorizada do RCA
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    const empresaQ = String(q.empresa_id || '')
+    if (empresaQ !== '' && autorizadas.indexOf(empresaQ) === -1) {
+      return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
     }
 
     const itens = []
@@ -328,6 +486,11 @@ routerAdd(
     } catch (err) {
       orders = []
     }
+    // Pedidos-bruto só de empresas autorizadas do RCA.
+    orders = orders.filter(function (o) {
+      const emp = String(o.getString('empresa_id') || '')
+      return emp === '' || autorizadas.indexOf(emp) !== -1
+    })
     const comissaoPorCodigo = {}
     try {
       const prods = e.app.findRecordsByFilter('products', 'active = true', '', 500, 0)
@@ -396,6 +559,38 @@ routerAdd(
     // Fonte real do ERP: sales_goals (migração 0106 — metas por hierarquia,
     // inclusive hierarchy_level='rca'; campos rca, competencia, goal_type,
     // target_value, realized_value, status, start_date/end_date).
+    // --- Isolamento por empresa: só metas de uma empresa autorizada do RCA.
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    const empresaQ = String(q.empresa_id || '')
+    if (empresaQ !== '' && autorizadas.indexOf(empresaQ) === -1) {
+      return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+    }
+
     let rows = []
     try {
       let f = "rca = '" + rcaId.replace(/'/g, "''") + "'"
@@ -406,6 +601,13 @@ routerAdd(
     } catch (err) {
       rows = []
     }
+    // Metas só das empresas autorizadas (campo empresa é texto; em branco =
+    // legado sem empresa → mantém, pertence ao vendedor).
+    rows = rows.filter(function (m) {
+      const emp = String(m.getString('empresa') || '')
+      if (empresaQ !== '') return emp === '' || emp === empresaQ
+      return emp === '' || autorizadas.indexOf(emp) !== -1
+    })
     const metas = []
     for (const m of rows) {
       metas.push({
@@ -448,6 +650,44 @@ routerAdd(
       return e.json(400, { error: 'razao_social é obrigatória' })
     }
 
+    // --- Isolamento por empresa (multitenancy): o cadastro entra SOMENTE numa
+    // empresa autorizada do RCA (empresa_id informada ∈ empresas_ids, senão a
+    // empresa padrão do RCA). Empresa fora da lista → 403.
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    let empresaDestino = String(body.empresa_id || '')
+    if (empresaDestino !== '') {
+      if (autorizadas.indexOf(empresaDestino) === -1) {
+        return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+      }
+    } else {
+      empresaDestino = rcaEmpresaId
+    }
+
     // Idempotência: mesmo documento + mesmo RCA pendente não entra duas vezes.
     if (cnpjCpf !== '') {
       let dup = null
@@ -475,7 +715,7 @@ routerAdd(
 
     const col = e.app.findCollectionByNameOrId('avatar_cadastros')
     const rec = new Record(col)
-    rec.set('empresa_id', String(body.empresa_id || ''))
+    rec.set('empresa_id', empresaDestino)
     rec.set('filial_id', String(body.filial_id || ''))
     rec.set('rca_id', rcaId)
     rec.set('rca_nome', String(body.rca_nome || ''))
@@ -527,6 +767,42 @@ routerAdd(
     const rcaId = String(q.rca_id || '')
     const status = String(q.status || 'pendente')
 
+    // --- Isolamento por empresa: rca_id é obrigatório e a fila devolve só
+    // cadastros de empresas autorizadas do RCA.
+    if (rcaId === '') {
+      return e.json(400, { error: 'rca_id é obrigatório (empresas autorizadas do vendedor)' })
+    }
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    const empresaQ = String(q.empresa_id || '')
+    if (empresaQ !== '' && autorizadas.indexOf(empresaQ) === -1) {
+      return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+    }
+
     let filter = ''
     if (status !== '' && status !== 'todas') {
       filter = "status = '" + status.replace(/'/g, "''") + "'"
@@ -542,6 +818,14 @@ routerAdd(
     }
     const result = []
     for (const r of rows) {
+      // Só cadastros de empresas autorizadas do RCA (empresa_id texto; em
+      // branco = legado → mantém, pertence ao RCA do filtro).
+      const emp = String(r.getString('empresa_id') || '')
+      if (empresaQ !== '') {
+        if (emp !== '' && emp !== empresaQ) continue
+      } else if (emp !== '' && autorizadas.indexOf(emp) === -1) {
+        continue
+      }
       result.push({
         id: r.id,
         rca_id: r.getString('rca_id') || '',
