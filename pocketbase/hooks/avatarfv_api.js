@@ -615,6 +615,8 @@ routerAdd(
     const forma = String(body.forma_pagamento || '')
     const observacoes = String(body.observacoes || '')
     const itens = body.itens || []
+    let pendenteAnalise = false
+    let restricaoMotivo = ''
 
     if (numeroPedido === '') {
       return e.json(400, { error: 'numero_pedido é obrigatório (idempotência)' })
@@ -669,6 +671,75 @@ routerAdd(
           'empresa_id não resolvida: vendedor sem empresa padrão e pedido sem empresa indicada',
       })
     }
+    // --- Controle de desconto comercial (regra especial Gran Romano) ---
+    // Vale SÓ para as 3 empresas Gran Romano. Para cada item compara o
+    // desconto percentual informado com o limite do sistema (system_parameters,
+    // módulo Vendas, key max_discount). Sem a flag pode_desconto_acima e com
+    // desconto acima do limite: 422 e NADA é gravado. Com a flag: grava o
+    // pedido pendente de análise comercial (status Aguardando Aprovação).
+    const GR_EMPRESAS = ['t4wx2m5n5jucy9z', 'y44jlxfap2sdcyq', '0gaubzi9jasu4ci']
+    const isGranRomano = GR_EMPRESAS.indexOf(empresaFinal) !== -1
+    if (isGranRomano && Array.isArray(itens) && itens.length > 0) {
+      // Limite default: system_parameters (módulo Vendas, key max_discount).
+      let limiteDesconto = 0
+      try {
+        const sysParam = e.app.findFirstRecordByFilter(
+          'system_parameters',
+          "module = 'Vendas' && key = 'max_discount'",
+        )
+        if (sysParam) {
+          limiteDesconto = sysParam.getFloat('value')
+        }
+      } catch (err) {
+        limiteDesconto = 0
+      }
+      if (isNaN(limiteDesconto) || limiteDesconto <= 0) limiteDesconto = 5
+
+      const podeAcima = rcaUser.getBool('pode_desconto_acima')
+      const itensEstourados = []
+      for (let i = 0; i < itens.length; i++) {
+        const it = itens[i] || {}
+        const descontoPct = Number(it.desconto_percent || it.desconto_percentual || 0)
+        const precoTabela = Number(it.preco_tabela || it.preco_unitario || it.unit_price || 0)
+        const precoInformado = Number(it.preco || it.preco_unitario || it.unit_price || 0)
+        let descontoCalculado = descontoPct
+        if (descontoCalculado <= 0 && precoTabela > 0 && precoInformado < precoTabela) {
+          descontoCalculado = ((precoTabela - precoInformado) / precoTabela) * 100
+        }
+        descontoCalculado = Math.round(descontoCalculado * 100) / 100
+        if (descontoCalculado > limiteDesconto) {
+          itensEstourados.push({
+            item: i + 1,
+            produto: String(it.descricao || it.product_name || it.produto_id || ''),
+            desconto: descontoCalculado,
+            limite: limiteDesconto,
+          })
+        }
+      }
+
+      if (itensEstourados.length > 0) {
+        if (!podeAcima) {
+          // Sem a marca: recusa o pedido inteiro, NADA é gravado.
+          return e.json(422, {
+            error:
+              'Desconto acima do limite permitido (' +
+              limiteDesconto +
+              '%) para o usuário. Pedido recusado. Solicite liberação comercial ao gestor.',
+            detalhes: itensEstourados,
+          })
+        }
+        // Com a marca: grava pendente de análise comercial.
+        pendenteAnalise = true
+        restricaoMotivo =
+          'Pendente de análise comercial (desconto acima do permitido): ' +
+          itensEstourados
+            .map(function (d) {
+              return d.produto + ' (' + d.desconto + '%)'
+            })
+            .join(', ')
+      }
+    }
+
     // Cliente do pedido também tem de ser de empresa autorizada do RCA —
     // pedido não pode se espalhar para empresa fora da lista do vendedor.
     let clientePedido = null
@@ -737,6 +808,12 @@ routerAdd(
     rec.set('total_value', String(total))
     rec.set('sales_channel', 'avatarfv')
     rec.set('operation_type', 'pedido_fv')
+    if (pendenteAnalise) {
+      rec.set('restricao_comercial', 'pendente_analise')
+      rec.set('restricao_motivo', restricaoMotivo)
+      rec.set('status', 'Aguardando Aprovação')
+      rec.set('order_stage', 'cotacao')
+    }
     rec.set('history', [
       {
         acao: 'pedido_recebido_avatarfv',
@@ -755,6 +832,8 @@ routerAdd(
       integration_order_number: rec.getString('integration_order_number'),
       status: rec.getString('status'),
       order_stage: rec.getString('order_stage'),
+      restricao_comercial: rec.getString('restricao_comercial') || '',
+      restricao_motivo: rec.getString('restricao_motivo') || '',
       order_id: rec.id,
     })
   },

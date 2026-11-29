@@ -43,8 +43,8 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     route: '/admin/vendas/pedidos',
     title: 'Pedido de Venda',
     moduleGroup: 'Comercial',
-    docVersion: '2.4.0',
-    lastUpdated: '2026-11-28',
+    docVersion: '2.5.0',
+    lastUpdated: '2026-11-29',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -59,7 +59,7 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Pré-seleção da Empresa Emissora: O wizard inicializa o campo com a empresa ativa no contexto da sessão/seletor global caso ela esteja ativa e no escopo de acesso do usuário. Caso não haja empresa selecionada no contexto, o campo aguarda seleção pelo operador.\n- Vínculo Dinâmico dos Cadastros: A alteração ou inicialização da empresa emissora ajusta o vendedor e a tabela de preços compatíveis automaticamente.\n- Numeração Imutável: O número sequencial do pedido é atribuído exclusivamente pelo endpoint transacional `/backend/v1/sales-numbers/next` (somente numérico sequencial, sem prefixo, 6 dígitos, ex.: 000007), impedindo edição manual ou duplicidade por concorrência.\n- Vendedores Unificados: Seleção comercial agrega tanto representantes autônomos (RCAs da coleção representantes) quanto vendedores internos da empresa faturadora.\n- Motor Fiscal e Natureza Automática: Operação fiscal CGO combinada com as UFs da empresa emissora e do cliente determina automaticamente o CFOP (ex: 5102 interno / 6102 interestadual) e a natureza da operação de forma travada.\n- Prazos e Condições pela Tabela: Formas de pagamento e parcelamentos permitidos são lidos dinamicamente da tabela de preços selecionada; a média de prazo exibida é calculada de forma ponderada pelas parcelas.\n- Trava Estrita de Estoque: Nenhum produto pode ser inserido ou confirmado com quantidade superior ao estoque disponível físico menos reservas ativas; na finalização ocorre revalidação mandatória contra concorrência.\n- Trava Estrita de Desconto: O desconto por item não pode ultrapassar a margem percentual autorizada na tabela de preços/cadastro do item.\n- Ciclo Operacional: Novos pedidos são criados confirmados, com reservas ativas e faturamento_status = "pendente_faturamento", preservando o ciclo sem gerar títulos nem NF automaticamente antes da etapa de faturamento.',
+        '- Pré-seleção da Empresa Emissora: O wizard inicializa o campo com a empresa ativa no contexto da sessão/seletor global caso ela esteja ativa e no escopo de acesso do usuário. Caso não haja empresa selecionada no contexto, o campo aguarda seleção pelo operador.\n- Vínculo Dinâmico dos Cadastros: A alteração ou inicialização da empresa emissora ajusta o vendedor e a tabela de preços compatíveis automaticamente.\n- Numeração Imutável: O número sequencial do pedido é atribuído exclusivamente pelo endpoint transacional `/backend/v1/sales-numbers/next` (somente numérico sequencial, sem prefixo, 6 dígitos, ex.: 000007), impedindo edição manual ou duplicidade por concorrência.\n- Vendedores Unificados: Seleção comercial agrega tanto representantes autônomos (RCAs da coleção representantes) quanto vendedores internos da empresa faturadora.\n- Motor Fiscal e Natureza Automática: Operação fiscal CGO combinada com as UFs da empresa emissora e do cliente determina automaticamente o CFOP (ex: 5102 interno / 6102 interestadual) e a natureza da operação de forma travada.\n- Prazos e Condições pela Tabela: Formas de pagamento e parcelamentos permitidos são lidos dinamicamente da tabela de preços selecionada; a média de prazo exibida é calculada de forma ponderada pelas parcelas.\n- Trava Estrita de Estoque: Nenhum produto pode ser inserido ou confirmado com quantidade superior ao estoque disponível físico menos reservas ativas; na finalização ocorre revalidação mandatória contra concorrência.\n- Trava Estrita de Desconto: O desconto por item não pode ultrapassar a margem percentual autorizada na tabela de preços/cadastro do item (limite geral do parâmetro max_discount do módulo Vendas).\n- Controle de Desconto Comercial (empresas Gran Romano — t4wx2m5n5jucy9z, y44jlxfap2sdcyq, 0gaubzi9jasu4ci): o vendedor sem a marca "Pode vender com desconto acima do permitido" (users.pode_desconto_acima) NÃO consegue salvar pedido com desconto acima do limite (erro de validação no editor; via API AvatarFV o POST /pedidos é recusado com HTTP 422, sem gravar pedido). O vendedor COM a marca pode salvar, mas o pedido é gravado obrigatoriamente com restricao_comercial = "pendente_analise", restricao_motivo "Pendente de análise comercial (desconto acima do permitido)" e status "Aguardando Aprovação", ficando impedido de seguir para faturamento até a liberação comercial (tela Liberações).\n- Ciclo Operacional: Novos pedidos são criados confirmados, com reservas ativas e faturamento_status = "pendente_faturamento", preservando o ciclo sem gerar títulos nem NF automaticamente antes da etapa de faturamento.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
@@ -89,7 +89,7 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Validação obrigatória dos campos de cabeçalho antes de liberar o avanço para produtos.\n- Bloqueio imediato na interface para desconto superior ao teto autorizado.\n- Bloqueio imediato para quantidade zerada, negativa ou superior ao estoque disponível líquido.\n- Revalidação atômica e concorrente de estoque no momento da gravação com recusa explicativa em toast caso outro operador tenha reservado o saldo.',
+        '- Validação obrigatória dos campos de cabeçalho antes de liberar o avanço para produtos.\n- Bloqueio imediato na interface para desconto superior ao teto autorizado.\n- Para vendedor com a marca users.pode_desconto_acima, o desconto acima do teto não bloqueia a gravação: o pedido é enviado para pendência de análise comercial (status "Aguardando Aprovação", restricao_comercial = "pendente_analise") e exibido com aviso "Pedido com desconto acima do permitido — gravado como pendente de análise comercial.".\n- Bloqueio imediato para quantidade zerada, negativa ou superior ao estoque disponível líquido.\n- Revalidação atômica e concorrente de estoque no momento da gravação com recusa explicativa em toast caso outro operador tenha reservado o saldo.',
     },
   },
 
@@ -100,8 +100,8 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     route: '/admin/vendas/faturamento',
     title: 'Central de Faturamento',
     moduleGroup: 'Comercial',
-    docVersion: '1.5.0',
-    lastUpdated: '2026-11-18',
+    docVersion: '1.6.0',
+    lastUpdated: '2026-11-29',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -116,7 +116,7 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Apenas pedidos previamente liberados na esteira operacional podem ser faturados.\n- O faturamento busca a parametrização em `fiscal_focus_nfe_config` da empresa para definir a série e ambiente efetivos da nota, nunca fixando série 1 quando houver série configurada.\n- O faturamento cria obrigatoriamente a NF referenciando o pedido de origem (sales_order_id e order_number no registro fiscal).\n- Títulos a receber são criados automaticamente a partir das condições de pagamento do pedido e a provisão é liquidada.\n- O estoque é baixado em definitivo, consumindo a reserva efetuada na etapa de confirmação.\n- A transmissão de NF-e utiliza o provedor Focus NFe conforme emitente configurado (ex: emitente 282422 para Gran Romano), atualizando `nfe_records` com os dados da autorização/rejeição SEFAZ.',
+        '- Apenas pedidos previamente liberados na esteira operacional podem ser faturados.\n- Bloqueio de Pendência de Análise Comercial (regra Gran Romano — desconto acima do permitido): pedido com restricao_comercial = "pendente_analise" ou status "Aguardando Aprovação" NÃO pode ser faturado; a tentativa é recusada com a mensagem "Pedido X pendente de análise comercial (desconto acima do permitido) — não pode ser faturado até a liberação." e o pedido segue na fila somente após a liberação comercial (tela Liberações).\n- O faturamento busca a parametrização em `fiscal_focus_nfe_config` da empresa para definir a série e ambiente efetivos da nota, nunca fixando série 1 quando houver série configurada.\n- O faturamento cria obrigatoriamente a NF referenciando o pedido de origem (sales_order_id e order_number no registro fiscal).\n- Títulos a receber são criados automaticamente a partir das condições de pagamento do pedido e a provisão é liquidada.\n- O estoque é baixado em definitivo, consumindo a reserva efetuada na etapa de confirmação.\n- A transmissão de NF-e utiliza o provedor Focus NFe conforme emitente configurado (ex: emitente 282422 para Gran Romano), atualizando `nfe_records` com os dados da autorização/rejeição SEFAZ.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
@@ -148,7 +148,7 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Extração e apresentação direta do erro específico retornado pelo servidor fiscal (`genResp.error` ou corpo da resposta HTTP) no toast da interface, sem máscaras genéricas.\n- Validação de inconsistências cadastrais ou tributárias antes da emissão.\n- Notificação de toast em caso de indisponibilidade de comunicação com o provedor Focus NFe.',
+        '- Extração e apresentação direta do erro específico retornado pelo servidor fiscal (`genResp.error` ou corpo da resposta HTTP) no toast da interface, sem máscaras genéricas.\n- Validação de inconsistências cadastrais ou tributárias antes da emissão.\n- Notificação de toast em caso de indisponibilidade de comunicação com o provedor Focus NFe.\n- Tentativa de faturar pedido pendente de análise comercial (regra Gran Romano de desconto): recusa imediata com toast explicativo, sem qualquer geração de NF, título ou baixa de estoque.',
     },
   },
 
