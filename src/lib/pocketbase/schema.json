@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T20:05:05.976Z",
+  "generatedAt": "2026-11-29T20:35:23.624Z",
   "collections": [
     {
       "name": "users",
@@ -183,6 +183,18 @@
         },
         {
           "name": "liberador_tipos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "autorizado_digitar_pedidos",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "naturezas_autorizadas",
           "type": "json",
           "required": false,
           "system": false
@@ -5406,6 +5418,12 @@
         {
           "name": "matriz_id",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "flex_acumula",
+          "type": "bool",
           "required": false,
           "system": false
         }

@@ -76,11 +76,13 @@ routerAdd(
       'consumo_proprio',
       'desconto_acima',
       'restricao_financeira',
+      'flex',
     ]
     if (ruleTypeRaw !== '' && tiposValidos.indexOf(ruleTypeRaw) !== -1) {
       tipoLiberador = ruleTypeRaw
     } else {
-      if (ruleDesc.indexOf('bonifica') !== -1) tipoLiberador = 'bonificacao'
+      if (ruleDesc.indexOf('flex') !== -1) tipoLiberador = 'flex'
+      else if (ruleDesc.indexOf('bonifica') !== -1) tipoLiberador = 'bonificacao'
       else if (
         ruleDesc.indexOf('consumo próprio') !== -1 ||
         ruleDesc.indexOf('consumo proprio') !== -1
