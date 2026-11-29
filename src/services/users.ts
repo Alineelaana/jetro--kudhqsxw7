@@ -48,6 +48,8 @@ export interface CreateUserData {
   cargo?: string
   inactivity_timeout_minutes?: number
   force_password_change?: boolean
+  /** Autoriza o vendedor a vender com desconto acima do permitido (regra Gran Romano). */
+  pode_desconto_acima?: boolean
 }
 
 export async function getUsers() {
@@ -133,6 +135,9 @@ export async function createUser(data: CreateUserData): Promise<void> {
   if (data.filial_id !== undefined) recordData.filial_id = data.filial_id
   if (data.departamento !== undefined) recordData.departamento = data.departamento
   if (data.cargo !== undefined) recordData.cargo = data.cargo
+  if (data.pode_desconto_acima !== undefined) {
+    recordData.pode_desconto_acima = !!data.pode_desconto_acima
+  }
 
   let createdRecord: any
   try {
@@ -291,6 +296,8 @@ export interface UpdateUserData {
   cargo?: string
   inactivity_timeout_minutes?: number
   force_password_change?: boolean
+  /** Autoriza o vendedor a vender com desconto acima do permitido (regra Gran Romano). */
+  pode_desconto_acima?: boolean
 }
 
 export class UserUpdateError extends Error {
@@ -397,6 +404,9 @@ export async function updateUser(userId: string, data: UpdateUserData): Promise<
   if (data.filial_id !== undefined) recordData.filial_id = data.filial_id
   if (data.departamento !== undefined) recordData.departamento = data.departamento
   if (data.cargo !== undefined) recordData.cargo = data.cargo
+  if (data.pode_desconto_acima !== undefined) {
+    recordData.pode_desconto_acima = !!data.pode_desconto_acima
+  }
 
   try {
     await pb.collection('users').update(userId, recordData)

@@ -94,6 +94,7 @@ interface UserRecord {
   inactivity_timeout_minutes?: number
   force_password_change?: boolean
   must_change_password?: boolean
+  pode_desconto_acima?: boolean
   expand?: {
     perfil_id?: {
       id: string

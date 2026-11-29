@@ -33,7 +33,8 @@ import { registerAuditLog } from '@/services/audit-logs'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/hooks/use-toast'
-import { Loader2, Upload, KeyRound } from 'lucide-react'
+import { isGranRomanoEmpresa } from '@/lib/commercial-discount-config'
+import { Loader2, Upload, KeyRound, Percent } from 'lucide-react'
 
 interface UserEditDialogProps {
   open: boolean
@@ -57,6 +58,7 @@ interface UserEditDialogProps {
     inactivity_timeout_minutes?: number
     force_password_change?: boolean
     must_change_password?: boolean
+    pode_desconto_acima?: boolean
   } | null
   onSuccess: () => void
   onError?: (err: Error) => void
@@ -109,6 +111,7 @@ export function UserEditDialog({
   const [departamento, setDepartamento] = useState('')
   const [inactivityTimeout, setInactivityTimeout] = useState('480')
   const [forcePasswordChange, setForcePasswordChange] = useState(false)
+  const [podeDescontoAcima, setPodeDescontoAcima] = useState(false)
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([])
   const [filiais, setFiliais] = useState<FilialRecord[]>([])
   const [perfis, setPerfis] = useState<PerfilPermissaoRecord[]>([])
@@ -164,6 +167,7 @@ export function UserEditDialog({
       setForcePasswordChange(
         user.force_password_change === true || user.must_change_password === true,
       )
+      setPodeDescontoAcima(user.pode_desconto_acima === true)
 
       if (user.perfil_id) {
         setPerfilId(user.perfil_id)
@@ -204,6 +208,19 @@ export function UserEditDialog({
     if (formatted && !validateCPF(formatted)) setCpfError('CPF inválido')
     else setCpfError('')
   }
+
+  const isSelfEdit = !!(user && currentUser?.id && user.id === currentUser.id)
+
+  // Toggle de desconto acima do permitido: visível/editável SOMENTE para
+  // administrador (SUP) e apenas quando o usuário pertence ao grupo Gran Romano.
+  const currentUserIsSup =
+    String(currentUser?.perfil_acesso || '').toUpperCase() === 'SUP' ||
+    String(currentUser?.role || '').toUpperCase() === 'SUP' ||
+    String(currentUser?.email || '').toLowerCase() === 'alineelaana@gmail.com'
+  const targetEmpresasList = empresasIds.length > 0 ? empresasIds : empresaId ? [empresaId] : []
+  const targetIsGranRomano = isGranRomanoEmpresa(targetEmpresasList)
+  const showDiscountToggle = !!currentUserIsSup && targetIsGranRomano
+  const discountToggleEditable = showDiscountToggle && !isSelfEdit
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -265,6 +282,7 @@ export function UserEditDialog({
         departamento: departamento.trim() || undefined,
         inactivity_timeout_minutes: parsedTimeout,
         force_password_change: forcePasswordChange,
+        pode_desconto_acima: showDiscountToggle ? podeDescontoAcima : undefined,
       })
 
       // Auditoria de alteração na flag de redefinição de senha
@@ -284,6 +302,26 @@ export function UserEditDialog({
           criticidade: 'Média',
           previous_value: { force_password_change: previousState },
           new_value: { force_password_change: forcePasswordChange },
+        })
+      }
+
+      // Auditoria da marca de desconto acima do permitido (quem pode vender com
+      // desconto superior — análise comercial posterior obrigatória)
+      const previousDesconto = user.pode_desconto_acima === true
+      if (showDiscountToggle && previousDesconto !== podeDescontoAcima) {
+        await registerAuditLog({
+          action: podeDescontoAcima
+            ? 'user_pode_desconto_acima_enabled'
+            : 'user_pode_desconto_acima_disabled',
+          module: 'usuarios',
+          target_collection: 'users',
+          target_id: user.id,
+          target_summary: `Marca 'Pode vender com desconto acima do permitido' ${
+            podeDescontoAcima ? 'ativada' : 'desativada'
+          } para o usuário ${user.name || user.email}`,
+          criticidade: 'Alta',
+          previous_value: { pode_desconto_acima: previousDesconto },
+          new_value: { pode_desconto_acima: podeDescontoAcima },
         })
       }
 
@@ -617,6 +655,41 @@ export function UserEditDialog({
               automaticamente (1 a 480 min). Padrão corporativo Jetro: 480 minutos (8 horas).
             </p>
           </div>
+          {/* Opção: Pode vender com desconto acima do permitido (regra Gran Romano) */}
+          {showDiscountToggle && (
+            <div className="rounded-xl border border-[#C89B3C]/60 bg-[#C89B3C]/10 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label
+                    htmlFor="edit-pode-desconto-acima"
+                    className="text-sm font-bold text-foreground flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Percent className="w-4 h-4 text-[#C89B3C]" />
+                    <span>Pode vender com desconto acima do permitido</span>
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Quando ativado, este vendedor pode gravar pedidos com desconto superior à alçada
+                    — o pedido entra como <strong>pendente de análise comercial</strong> e não pode
+                    ser faturado antes da liberação. Disponível apenas para empresas Gran Romano.
+                  </p>
+                </div>
+                <Switch
+                  id="edit-pode-desconto-acima"
+                  checked={podeDescontoAcima}
+                  onCheckedChange={setPodeDescontoAcima}
+                  disabled={!discountToggleEditable}
+                  className="data-[state=checked]:bg-[#C89B3C]"
+                />
+              </div>
+              {targetIsGranRomano && isSelfEdit && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Somente um administrador pode alterar esta marca — o vendedor não pode autorizar a
+                  si mesmo.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Opção: Criar nova senha no próximo login */}
           <div className="rounded-xl border border-amber-300/80 bg-amber-50/50 dark:bg-amber-950/20 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-3">
