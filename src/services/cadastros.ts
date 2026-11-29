@@ -2,6 +2,32 @@ import pb from '@/lib/pocketbase/client'
 import { mergeCollectionTenantFilter, withTenantData, TENANT_COLLECTIONS } from '@/lib/multitenancy'
 import type { CadastroRecord } from '@/lib/cadastros-types'
 
+// Tipos de cadastro que usam código sequencial numérico puro de 4 dígitos,
+// gerado pelo backend (rota /backend/v1/cadastro-code/<tipo>/next) e consumido
+// (reservado) na chamada: o código exibido é exatamente o gravado.
+export const AUTO_CODE_TYPES = ['representantes'] as const
+
+export async function getNextCadastroCode(
+  cadastroKey: string,
+): Promise<{ number: string; sequence: number }> {
+  try {
+    return await pb.send(`/backend/v1/cadastro-code/${cadastroKey}/next`, { method: 'GET' })
+  } catch {
+    // Fallback seguro caso a rota não responda: maior código já gravado no
+    // padrão oficial (4 dígitos numéricos puros, ex.: 0002), sem letras.
+    const recs = await pb.collection(cadastroKey).getList(1, 500, { sort: '-created' })
+    let maxNum = 0
+    for (const r of recs.items) {
+      const raw = String((r as { code?: string }).code || '').trim()
+      if (!/^\d{4}$/.test(raw)) continue
+      const n = parseInt(raw, 10)
+      if (!Number.isNaN(n) && n > maxNum) maxNum = n
+    }
+    const seq = maxNum + 1
+    return { number: String(seq).padStart(4, '0'), sequence: seq }
+  }
+}
+
 export async function listCadastros(
   collection: string,
   filter?: string,

@@ -19,7 +19,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Loader2, Save, Search, CheckCircle2, AlertCircle, Building2 } from 'lucide-react'
-import { createCadastroFormData, updateCadastroFormData, listCadastros } from '@/services/cadastros'
+import {
+  createCadastroFormData,
+  updateCadastroFormData,
+  listCadastros,
+  getNextCadastroCode,
+  AUTO_CODE_TYPES,
+} from '@/services/cadastros'
 import { consultarCNPJPublico, formatarCNPJ, CnpjLookupError } from '@/services/cnpj-service'
 import type { CadastroConfig, CadastroRecord, CadastroField } from '@/lib/cadastros-types'
 import { toast } from '@/hooks/use-toast'
@@ -138,8 +144,13 @@ export function CadastroFormDialog({
     message: string
   } | null>(null)
   const [allEmpresas, setAllEmpresas] = useState<CadastroRecord[]>([])
+  const [autoCode, setAutoCode] = useState('')
 
   const isEmpresas = config.collection === 'empresas'
+  // Tipos com código sequencial automático (só números, 4 dígitos), gerado pelo
+  // backend; o campo Código fica travado no valor pré-gerado.
+  const autoCodeType = AUTO_CODE_TYPES.includes(config.key as never)
+  const codeLocked = readOnly || !!record || autoCodeType
 
   // Carregar lista de empresas cadastradas quando o modal abre (para seleção da matriz)
   useEffect(() => {
@@ -165,8 +176,28 @@ export function CadastroFormDialog({
       setForm(initial)
       setFiles({})
       setCnpjFeedback(null)
+      // Cadastro NOVO em tipo com código automático: busca o próximo código
+      // sequencial (só números, 4 dígitos) já reservado no backend e trava o campo.
+      if (!record && autoCodeType) {
+        getNextCadastroCode(config.key)
+          .then((res) => {
+            setAutoCode(res.number)
+            setForm((p) => ({ ...p, code: res.number }))
+          })
+          .catch(() => {
+            setAutoCode('')
+            toast({
+              title: 'Código automático indisponível',
+              description:
+                'Não foi possível gerar o código sequencial agora. Feche e reabra o cadastro para tentar novamente — o código não pode ser digitado manualmente.',
+              variant: 'destructive',
+            })
+          })
+      } else {
+        setAutoCode('')
+      }
     }
-  }, [open, record, isEmpresas])
+  }, [open, record, isEmpresas, autoCodeType, config.key])
 
   // Opções para a escolha da Matriz:
   // - Apenas empresas do tipo Matriz (ou sem tipo_unidade explicitamente Filial)
@@ -311,6 +342,18 @@ export function CadastroFormDialog({
           return
         }
       }
+    }
+
+    // Tipos com código automático: sem código gerado não salva (nunca cai no
+    // fallback com letras; o código sequencial é obrigatório).
+    if (autoCodeType && !record && !String(form.code || '').trim()) {
+      toast({
+        title: 'Código automático não gerado',
+        description:
+          'Aguarde a geração do código ou feche e reabra o cadastro — o código sequencial é gerado automaticamente e não pode ser digitado.',
+        variant: 'destructive',
+      })
+      return
     }
 
     setSubmitting(true)
@@ -467,14 +510,30 @@ export function CadastroFormDialog({
           {/* Dados Mestres: Código e Nome */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold">Código</Label>
+              <Label htmlFor="cadastro-code" className="text-sm font-semibold">
+                Código
+              </Label>
               <Input
+                id="cadastro-code"
                 value={String(form.code || '')}
-                onChange={(e) => setField('code', e.target.value)}
+                onChange={(e) => {
+                  if (!codeLocked) setField('code', e.target.value)
+                }}
+                readOnly={codeLocked}
                 disabled={readOnly}
+                inputMode={autoCodeType && !record ? 'numeric' : undefined}
                 placeholder="Auto"
-                className="focus-visible:ring-[#005B2E]"
+                className="focus-visible:ring-[#005B2E] font-mono"
               />
+              {autoCodeType && (
+                <p className="text-[11px] text-muted-foreground">
+                  {record
+                    ? 'Código definitivo do representante — não editável.'
+                    : autoCode
+                      ? 'Código gerado automaticamente ao abrir o cadastro — sequencial, 4 dígitos, só números. Não editável.'
+                      : 'Gerando código automático...'}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className="text-sm font-semibold">{nameLabel} *</Label>

@@ -264,7 +264,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/cadastros/representantes',
     title: 'Cadastro de Representantes',
     moduleGroup: 'Pessoas',
-    docVersion: '1.3.0',
+    docVersion: '1.4.0',
     lastUpdated: '2026-04-14',
     author: 'Engenharia de Software Huram',
     objective: {
@@ -275,38 +275,41 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     features: {
       title: 'Funcionalidades',
       content:
-        '- Gestão de representantes: Razão/Nome, CPF/CNPJ, tipo (Comercial/Técnico), região de atendimento, supervisor, comissão, telefone e e-mail.\n- Botão "Baixar Modelo Excel" gerando planilha com orientações, regras e exemplos.\n- Botão "Importar Excel" com verificação de CPF/CNPJ, formatos, detecção de duplicados no banco e na planilha e tela de prévia dividida entre válidos e erros.',
+        '- Gestão de representantes: Razão/Nome, CPF/CNPJ, tipo (Comercial/Técnico), região de atendimento, supervisor, comissão, telefone e e-mail.\n- Código do representante GERADO AUTOMATICAMENTE: numérico sequencial de 4 dígitos (ex.: 0003), sem letras e sem prefixo, pré-preenchido e travado (não editável) ao abrir o cadastro novo; em edição e visualização o código definitivo é exibido também como não editável.\n- Botão "Baixar Modelo Excel" gerando planilha com orientações, regras e exemplos.\n- Botão "Importar Excel" com verificação de CPF/CNPJ, formatos, detecção de duplicados no banco e na planilha e tela de prévia dividida entre válidos e erros.',
     },
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Validação algorítmica de CPF/CNPJ com dígito verificador.\n- Opções de tipo restritas a "Comercial" ou "Técnico".\n- Registros existentes são ignorados e não sobrescritos.',
+        '- Código sequencial automático: gerado pelo backend na rota `/backend/v1/cadastro-code/representantes/next` (contador atômico na coleção `numerations`, document_type "representantes"), já RESERVADO na abertura do formulário — o código exibido é exatamente o gravado ao salvar. Contador reposicionado pelo maior código no padrão oficial (4 dígitos numéricos puros); códigos fora do padrão (ex.: CNPJ digitado à mão) não o influenciam e números já usados nunca se repetem. Se a rota falhar, o cadastro não permite digitar código: o salvamento é bloqueado com mensagem clara e o usuário deve reabrir o formulário.\n- Validação algorítmica de CPF/CNPJ com dígito verificador.\n- Opções de tipo restritas a "Comercial" ou "Técnico".\n- Registros existentes são ignorados e não sobrescritos.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        'Upload da planilha .xlsx, validação em lote, confirmação e geração de log em `audit_logs`.',
+        '1. Ao clicar em "Novo Cadastro", o backend gera e reserva o próximo código sequencial (só números, 4 dígitos) e o campo Código abre preenchido e travado.\n2. Preencha os demais dados e salve — o representante é gravado exatamente com o código exibido.\n3. Botão "Importar Excel": upload da planilha .xlsx, validação em lote, confirmação e geração de log em `audit_logs`.',
     },
     dataSource: {
       title: 'Origem dos Dados',
-      content: '- Coleções PocketBase: `representantes`, `audit_logs`.',
+      content: '- Coleções PocketBase: `representantes`, `numerations`, `audit_logs`.',
     },
     integrations: {
       title: 'Integrações',
-      content: '- Motor Excel `xlsx`, `cnpj-service.ts`, `audit-logs.ts`.',
+      content:
+        '- Rota backend `/backend/v1/cadastro-code/representantes/next` (hook `cadastro_code_next.js`).\n- Motor Excel `xlsx`, `cnpj-service.ts`, `audit-logs.ts`.',
     },
     permissions: {
       title: 'Permissões',
-      content: 'Comercial e perfis administrativos autorizados.',
+      content:
+        'Comercial e perfis administrativos autorizados. A rota de geração de código exige usuário autenticado (requireAuth).',
     },
     dependencies: {
       title: 'Dependências',
-      content: '- `CadastroStandardScreen`, `ExcelImportDialog`, `cadastros-config.ts`.',
+      content:
+        '- `CadastroStandardScreen`, `CadastroFormDialog`, `ExcelImportDialog`, `cadastros-config.ts`, `services/cadastros.ts`.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Detalhamento de inconsistências linha a linha com suporte a reenvio após correção.',
+        '- Detalhamento de inconsistências linha a linha com suporte a reenvio após correção.\n- Falha na geração do código automático: mensagem clara e bloqueio do salvamento — o código nunca é digitado manualmente.',
     },
   },
 
