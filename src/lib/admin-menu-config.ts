@@ -339,6 +339,10 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/comercial/pedidos-faturamento',
           },
           {
+            label: 'Relatório de FLEX',
+            route: '/admin/comercial/relatorio-flex',
+          },
+          {
             label: 'Relatórios Comerciais',
             route: '/admin/comercial/relatorios',
           },

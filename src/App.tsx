@@ -85,6 +85,11 @@ const SaldoFlexScreen = lazy(() =>
     default: m.SaldoFlexScreen,
   })),
 )
+const FlexReportScreen = lazy(() =>
+  import('@/components/commercial/flex-report-screen').then((m) => ({
+    default: m.FlexReportScreen,
+  })),
+)
 const SalesOrdersQueryPage = lazy(() => import('./pages/sales/SalesOrdersQueryPage'))
 const PurchaseOrdersPanel = lazy(() =>
   import('@/components/purchasing/purchase-orders-panel').then((m) => ({
@@ -770,6 +775,10 @@ const App = () => (
                                   <Route
                                     path="/admin/comercial/saldo-flex"
                                     element={<SaldoFlexScreen />}
+                                  />
+                                  <Route
+                                    path="/admin/comercial/relatorio-flex"
+                                    element={<FlexReportScreen />}
                                   />
 
                                   {/* TELAS PRESERVADAS INTOCADAS (Comissão Analítica e Consulta de Pedidos) */}
