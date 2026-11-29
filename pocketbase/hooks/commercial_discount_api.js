@@ -126,13 +126,13 @@ routerAdd(
   '/backend/v1/commercial-approvals/vendor-flags',
   (e) => {
     // Serviço-para-serviço (AvatarFV): token no header X-Avatar-Token
-    const info = e.requestInfo()
+    const got = String(e.requestInfo().headers['x_avatar_token'] || '')
     const secret = $os.getenv('AVATARFV_API_TOKEN')
-    if (secret !== '' && info.request.header.get('X-Avatar-Token') !== secret) {
-      return e.json(401, { error: 'Token inválido' })
-    }
     if (secret === '') {
       return e.json(500, { error: 'AVATARFV_API_TOKEN não configurado no backend' })
+    }
+    if (got !== secret) {
+      return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
     }
 
     const records = e.app.findRecordsByFilter(
