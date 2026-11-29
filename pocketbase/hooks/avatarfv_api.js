@@ -740,6 +740,55 @@ routerAdd(
       }
     }
 
+    // --- Regra FLEX (10% por item, vale para as empresas Gran Romano) ---
+    // Nem pra cima nem pra baixo: |flex| <= 10% do valor do item.
+    // Acima do limite: 422 e NADA é gravado. Dentro do limite com FLEX
+    // aplicado: grava pendente de análise comercial (Liberações Comerciais,
+    // tipo 'flex') e registra a movimentação de FLEX para o saldo bater
+    // entre Huram e Avatar FV (mesma lógica do POST /flex-movimento).
+    let flexGastoTotal = 0
+    if (isGranRomano && Array.isArray(itens) && itens.length > 0) {
+      const itensFlexEstourados = []
+      for (let i = 0; i < itens.length; i++) {
+        const it = itens[i] || {}
+        let rawFlex = Number(it.flex_valor)
+        if (isNaN(rawFlex)) rawFlex = Number(it.valor_flex)
+        if (isNaN(rawFlex)) rawFlex = Number(it.flex)
+        if (isNaN(rawFlex)) rawFlex = Number(it.flex_aplicado)
+        if (isNaN(rawFlex) || rawFlex === 0) continue
+        const qtdFlex = Number(it.quantidade || it.quantity || 0)
+        const precoFlex = Number(it.preco || it.preco_unitario || it.unit_price || 0)
+        const valorItemFlex = qtdFlex * precoFlex
+        const absFlex = Math.abs(rawFlex)
+        const limiteFlex = Math.round(valorItemFlex * 0.1 * 100) / 100
+        if (absFlex > limiteFlex + 0.009) {
+          itensFlexEstourados.push({
+            item: i + 1,
+            produto: String(it.descricao || it.product_name || it.produto_id || ''),
+            flex: rawFlex,
+            valor_item: Math.round(valorItemFlex * 100) / 100,
+            limite_permitido: limiteFlex,
+          })
+        } else {
+          flexGastoTotal += absFlex
+        }
+      }
+      if (itensFlexEstourados.length > 0) {
+        return e.json(422, {
+          error:
+            'FLEX acima do limite de 10% do valor do item. Pedido recusado, nada gravado. Ajuste o FLEX dos itens (pra cima ou pra baixo) dentro de 10%.',
+          detalhes: itensFlexEstourados,
+        })
+      }
+      if (flexGastoTotal > 0.009) {
+        pendenteAnalise = true
+        restricaoMotivo =
+          'Pendente de análise comercial (FLEX aplicado nos itens): total de R$ ' +
+          flexGastoTotal.toFixed(2) +
+          ' (limite de 10% por item respeitado).'
+      }
+    }
+
     // Cliente do pedido também tem de ser de empresa autorizada do RCA —
     // pedido não pode se espalhar para empresa fora da lista do vendedor.
     let clientePedido = null
@@ -946,6 +995,99 @@ routerAdd(
     } catch (err) {
       return e.json(500, { error: 'Falha ao gravar o pedido no ERP: ' + (err.message || err) })
     }
+
+    // Sincroniza o saldo FLEX (mesma lógica do POST /flex-movimento): cria a
+    // conta do RCA se não existir, baixa o balance e grava o movimento em
+    // flex_movements — saldos consistentes entre Huram e Avatar FV. Sem saldo
+    // suficiente: movimento fica 'saldo_insuficiente' e o balance não fica
+    // negativo; a pendência comercial do pedido permanece.
+    let flexMovimentoId = ''
+    if (flexGastoTotal > 0.009) {
+      try {
+        e.app.runInTransaction(function (tx) {
+          let acc = null
+          try {
+            acc = tx.findFirstRecordByFilter(
+              'flex_accounts',
+              "empresa_id = '" +
+                empresaFinal +
+                "' && filial_id = '" +
+                filialId +
+                "' && rca_id = '" +
+                rcaId +
+                "'",
+            )
+          } catch (errAcc) {
+            acc = null
+          }
+          if (!acc) {
+            acc = new Record(tx.findCollectionByNameOrId('flex_accounts'))
+            acc.set('empresa_id', empresaFinal)
+            acc.set('filial_id', filialId)
+            acc.set('rca_id', rcaId)
+            acc.set('balance', 0)
+            acc.set('reserved', 0)
+            tx.save(acc)
+          }
+          const balanceBefore = acc.getFloat('balance')
+          const reservedBefore = acc.getFloat('reserved')
+          const disponivel = balanceBefore - reservedBefore
+          let movStatus = 'efetivado'
+          let balanceAfter = balanceBefore
+          if (flexGastoTotal > disponivel + 0.009) {
+            movStatus = 'saldo_insuficiente'
+          } else {
+            balanceAfter = balanceBefore - flexGastoTotal
+            acc.set('balance', balanceAfter)
+            tx.save(acc)
+          }
+          const mv = new Record(tx.findCollectionByNameOrId('flex_movements'))
+          mv.set('type', 'flex_gasto')
+          mv.set('status', movStatus)
+          mv.set('external_id', 'flex-pedido-' + numeroPedido)
+          mv.set('empresa_id', empresaFinal)
+          mv.set('filial_id', filialId)
+          mv.set('rca_id', rcaId)
+          mv.set('rca_name', rcaNome)
+          mv.set('cliente_id', clienteId)
+          mv.set('cliente_name', clienteNome)
+          mv.set('valor_flex', flexGastoTotal)
+          mv.set('pedido_fv', numeroPedido)
+          mv.set('pedido_huram', rec.id)
+          mv.set('integration_status', 'concluida')
+          mv.set('reason', restricaoMotivo || 'FLEX aplicado no pedido (Avatar FV)')
+          mv.set('balance_before', balanceBefore)
+          mv.set('balance_after', balanceAfter)
+          mv.set('reserved_before', reservedBefore)
+          mv.set('reserved_after', reservedBefore)
+          mv.set('created_by', 'avatar-fv')
+          tx.save(mv)
+          flexMovimentoId = mv.id
+        })
+      } catch (errFlex) {
+        // Movimento de FLEX não bloqueia o pedido já gravado; queda registrada
+        // no histórico do pedido para conciliação.
+      }
+    }
+    if (flexMovimentoId === '' && flexGastoTotal > 0.009) {
+      try {
+        const hist = rec.get('history') || []
+        if (Array.isArray(hist)) {
+          hist.push({
+            acao: 'flex_movimento_falhou',
+            data: new Date().toISOString(),
+            detalhe:
+              'FLEX de R$ ' +
+              flexGastoTotal.toFixed(2) +
+              ' aplicado no pedido, mas a movimentação de saldo não foi registrada.',
+          })
+          rec.set('history', hist)
+          e.app.save(rec)
+        }
+      } catch (errHist) {
+        /* mantém o pedido como está */
+      }
+    }
     return e.json(201, {
       ok: true,
       numero_pedido: rec.getString('order_number'),
@@ -958,6 +1100,8 @@ routerAdd(
       bonificacao_pedido_venda: rec.getString('bonificacao_pedido_venda') || '',
       bonificacao_vinculo_validado: rec.getString('bonificacao_vinculo_validado') || '',
       order_id: rec.id,
+      flex_total: Math.round(flexGastoTotal * 100) / 100,
+      flex_movement_id: flexMovimentoId,
     })
   },
   (e) => {
