@@ -50,6 +50,10 @@ export interface CreateUserData {
   force_password_change?: boolean
   /** Autoriza o vendedor a vender com desconto acima do permitido (regra Gran Romano). */
   pode_desconto_acima?: boolean
+  /** Marca "Liberador": usuário pode liberar pedidos na Análise Comercial (só SUP edita). */
+  liberador?: boolean
+  /** Tipos de liberação autorizados (json): bonificacao, consumo_proprio, desconto_acima, restricao_financeira. */
+  liberador_tipos?: string
 }
 
 export async function getUsers() {
