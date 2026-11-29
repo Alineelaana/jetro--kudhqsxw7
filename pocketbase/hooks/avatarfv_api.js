@@ -755,6 +755,107 @@ routerAdd(
       }
     }
 
+    // --- Regra da bonificação (espelha src/lib/bonificacao-rules.ts) ---
+    // Todo pedido de bonificação exige um pedido de venda vinculado
+    // (bonificacao_pedido_venda): existente, não cancelado, do MESMO cliente
+    // ou de cliente da MESMA rede (partners.network_id) e digitado no MESMO
+    // DIA. Inválido: 422 e NADA é gravado. Válido: grava com
+    // bonificacao_vinculo_validado=true e pendente de análise comercial.
+    let ehBonificacao = false
+    let bonifPedidoVenda = ''
+    try {
+      const opType = String(body.operation_type || '')
+        .trim()
+        .toLowerCase()
+      const canal = String(body.sales_channel || '')
+        .trim()
+        .toLowerCase()
+      const obsLower = observacoes.toLowerCase()
+      const itensStr = JSON.stringify(itens || []).toLowerCase()
+      if (
+        opType === 'bonificacao' ||
+        canal === 'bonificacao' ||
+        obsLower.indexOf('bonifica') !== -1 ||
+        itensStr.indexOf('bonifica') !== -1
+      ) {
+        ehBonificacao = true
+      }
+    } catch (errB) {
+      ehBonificacao = false
+    }
+    if (ehBonificacao) {
+      bonifPedidoVenda = String(
+        body.bonificacao_pedido_venda || body.pedido_venda_vinculado || '',
+      ).trim()
+      if (bonifPedidoVenda === '') {
+        return e.json(422, {
+          error:
+            'Bonificação exige o número do pedido de venda vinculado (bonificacao_pedido_venda). Informe a venda do mesmo cliente/rede digitada hoje.',
+        })
+      }
+      let venda = null
+      try {
+        venda = e.app.findFirstRecordByFilter(
+          'sales_orders',
+          "integration_order_number = '" +
+            bonifPedidoVenda.replace(/'/g, "''") +
+            "' || order_number = '" +
+            bonifPedidoVenda.replace(/'/g, "''") +
+            "'",
+        )
+      } catch (errV) {
+        venda = null
+      }
+      if (!venda || String(venda.getString('status') || '').toLowerCase() === 'cancelado') {
+        return e.json(422, {
+          error:
+            'Pedido de venda nº ' +
+            bonifPedidoVenda +
+            ' não localizado ou cancelado. A bonificação não pode ser gravada sem um pedido de venda válido.',
+        })
+      }
+      // Mesmo dia (YYYY-MM-DD comparado em UTC, formato comum das datas PocketBase)
+      const diaKey = function (v) {
+        const s = String(v || '')
+        return s.length >= 10 ? s.slice(0, 10) : ''
+      }
+      const dataVenda =
+        diaKey(venda.getString('order_date')) ||
+        diaKey(venda.getString('created')) ||
+        diaKey(venda.getString('updated'))
+      const hoje = new Date().toISOString().slice(0, 10)
+      if (dataVenda === '' || dataVenda !== hoje) {
+        return e.json(422, {
+          error:
+            'Pedido de venda nº ' +
+            bonifPedidoVenda +
+            ' não foi digitado no mesmo dia da bonificação. Regra: a venda deve ter sido emitida hoje.',
+        })
+      }
+      // Mesmo cliente ou cliente da MESMA rede (partners.network_id).
+      let vendaClienteId = String(venda.getString('client_id') || '')
+      let mesmoClienteOuRede = vendaClienteId === clienteId
+      if (!mesmoClienteOuRede && vendaClienteId !== '' && clienteId !== '') {
+        try {
+          const redeBonif =
+            e.app.findRecordById('partners', clienteId).getString('network_id') || ''
+          const redeVenda =
+            e.app.findRecordById('partners', vendaClienteId).getString('network_id') || ''
+          if (redeBonif !== '' && redeBonif === redeVenda) mesmoClienteOuRede = true
+        } catch (errRede) {
+          mesmoClienteOuRede = false
+        }
+      }
+      if (!mesmoClienteOuRede) {
+        return e.json(422, {
+          error:
+            'Pedido de venda nº ' +
+            bonifPedidoVenda +
+            ' pertence a outro cliente/rede. A bonificação exige venda para o mesmo cliente ou cliente da mesma rede.',
+        })
+      }
+    }
+
     // Idempotência: reenvio com o mesmo numero_pedido (integration_order_number)
     // não duplica — responde o pedido existente com o status atual.
     let existing = null

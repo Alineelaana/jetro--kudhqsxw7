@@ -185,6 +185,20 @@ export async function confirmSalesOrder(
     if (curStatus === 'faturado') {
       return { success: false, error: 'Pedido já está faturado.' }
     }
+    // Bloqueio: pendência de análise comercial (desconto acima do permitido ou
+    // bonificação) impede qualquer avanço no fluxo até a liberação comercial.
+    const restricaoConfirm = String(
+      (order as unknown as Record<string, unknown>).restricao_comercial || '',
+    )
+    if (
+      restricaoConfirm === 'pendente_analise' ||
+      (order.status || '').toLowerCase() === 'aguardando aprovação'
+    ) {
+      return {
+        success: false,
+        error: `Pedido ${order.order_number} pendente de análise comercial — não pode avançar no fluxo até a liberação (tela Liberações Comerciais).`,
+      }
+    }
 
     const items = parseOrderItems(order.items)
     const empId = order.empresa_id || order.company || ''
@@ -402,6 +416,20 @@ export async function releaseOrderForInvoicing(
     if (curStatus === 'faturado') {
       return { success: false, error: 'Pedido já está faturado.' }
     }
+    // Bloqueio: pendência de análise comercial (desconto acima do permitido ou
+    // bonificação) não pode ser liberada para faturamento antes da decisão.
+    const restricaoRelease = String(
+      (order as unknown as Record<string, unknown>).restricao_comercial || '',
+    )
+    if (
+      restricaoRelease === 'pendente_analise' ||
+      (order.status || '').toLowerCase() === 'aguardando aprovação'
+    ) {
+      return {
+        success: false,
+        error: `Pedido ${order.order_number} pendente de análise comercial — não pode ser liberado para faturamento até a liberação (tela Liberações Comerciais).`,
+      }
+    }
 
     if (order.separacao_status !== 'confirmada') {
       const sepRes = await confirmOrderSeparation(order, userName)
@@ -508,6 +536,21 @@ export async function invoiceSalesOrder(
     }
     if (curStatus === 'cancelado') {
       return { success: false, error: 'Pedido cancelado não pode ser faturado.' }
+    }
+    // Bloqueio de Pendência de Análise Comercial (desconto acima do permitido
+    // ou bonificação): restricao_comercial = "pendente_analise" ou status
+    // "Aguardando Aprovação" NÃO pode ser faturado até a liberação comercial.
+    const restricaoInvoice = String(
+      (order as unknown as Record<string, unknown>).restricao_comercial || '',
+    )
+    if (
+      restricaoInvoice === 'pendente_analise' ||
+      (order.status || '').toLowerCase() === 'aguardando aprovação'
+    ) {
+      return {
+        success: false,
+        error: `Pedido ${order.order_number} pendente de análise comercial — não pode ser faturado até a liberação (tela Liberações Comerciais).`,
+      }
     }
 
     const items = parseOrderItems(order.items)

@@ -63,6 +63,74 @@ routerAdd(
       return e.json(404, { error: 'Solicitação não encontrada' })
     }
 
+    // --- Gate por tipo de liberador (espelha releaseTypeOfDivergence do front) ---
+    // Só SUP, ou usuário com liberador = true e o TIPO da divergência dentro
+    // de liberador_tipos, pode decidir. Caso contrário: 403 e NADA é gravado.
+    const ruleTypeRaw = String(divergence.getString('rule_type') || '')
+      .trim()
+      .toLowerCase()
+    const ruleDesc = String(divergence.getString('rule_description') || '').toLowerCase()
+    let tipoLiberador = ''
+    const tiposValidos = [
+      'bonificacao',
+      'consumo_proprio',
+      'desconto_acima',
+      'restricao_financeira',
+    ]
+    if (ruleTypeRaw !== '' && tiposValidos.indexOf(ruleTypeRaw) !== -1) {
+      tipoLiberador = ruleTypeRaw
+    } else {
+      if (ruleDesc.indexOf('bonifica') !== -1) tipoLiberador = 'bonificacao'
+      else if (
+        ruleDesc.indexOf('consumo próprio') !== -1 ||
+        ruleDesc.indexOf('consumo proprio') !== -1
+      )
+        tipoLiberador = 'consumo_proprio'
+      else if (ruleDesc.indexOf('desconto') !== -1) tipoLiberador = 'desconto_acima'
+      else tipoLiberador = 'restricao_financeira'
+    }
+    const isSupUser = String(auth.getString('role') || '').toUpperCase() === 'SUP'
+    let podeDecidir = isSupUser
+    if (!podeDecidir) {
+      const ehLiberador = auth.getBool('liberador')
+      if (ehLiberador) {
+        let tipos = []
+        try {
+          const raw = auth.get('liberador_tipos')
+          let arr = []
+          if (Array.isArray(raw)) arr = raw
+          else if (typeof raw === 'string' && raw !== '') {
+            try {
+              const parsed = JSON.parse(raw)
+              arr = Array.isArray(parsed) ? parsed : [parsed]
+            } catch (perr) {
+              arr = raw.split(',').map(function (s) {
+                return s.trim()
+              })
+            }
+          }
+          for (let ti = 0; ti < arr.length; ti++) {
+            const t = String(arr[ti] || '')
+              .trim()
+              .toLowerCase()
+            if (t !== '' && tipos.indexOf(t) === -1) tipos.push(t)
+          }
+        } catch (terr) {
+          tipos = []
+        }
+        podeDecidir = tipos.indexOf(tipoLiberador) !== -1
+      }
+    }
+    if (!podeDecidir) {
+      return e.json(403, {
+        error:
+          'Usuário sem permissão para liberar este tipo de divergência (' +
+          tipoLiberador +
+          '). Exige SUP ou liberador do tipo correspondente.',
+        tipo_liberador: tipoLiberador,
+      })
+    }
+
     const now = new Date().toISOString()
     const userName =
       auth.getString('name') !== '' ? auth.getString('name') : auth.getString('email')
@@ -97,7 +165,6 @@ routerAdd(
     e.app.save(divergence)
 
     // 3. Recalcula a solicitação: pendente até TODAS as divergências decidirem
-    const total = divergence.getFloat('limit_value') // placeholder p/ lint; recalcula abaixo
     let pendentes = 0
     let aplicadas = 0
     let recusadas = 0

@@ -332,7 +332,13 @@ export function CommercialReleasesScreen() {
     // de liberador = true e o tipo da divergência em liberador_tipos.
     const tipo = releaseTypeOfDivergence(divergence)
     const isSup = String((user?.role as string) || '').toUpperCase() === 'SUP'
-    const podeDecidir = isSup || canReleaseType(user, tipo)
+    // AuthUser é Record<string, unknown>: monta o objeto tipado que
+    // canReleaseType espera, sem quebrar a verificação de tipo.
+    const liberadorInfo = {
+      liberador: user?.liberador as unknown,
+      liberador_tipos: user?.liberador_tipos as unknown,
+    }
+    const podeDecidir = isSup || canReleaseType(liberadorInfo, tipo)
     return (
       <div key={divergence.id} className="border rounded-md mb-2 bg-white dark:bg-card">
         <div className="grid grid-cols-[36px_1fr_120px_120px_150px_110px_140px] md:grid-cols-[36px_1fr_120px_120px_150px_110px_140px_auto] gap-2 items-center px-2 py-2 text-sm">

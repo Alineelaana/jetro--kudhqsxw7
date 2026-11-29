@@ -273,6 +273,19 @@ export default function InvoicingPage() {
   // Executa faturamento através do serviço sales-invoicing-flow
   const handleConfirmInvoice = async () => {
     if (!selectedOrder) return
+    // Bloqueio: pendência de análise comercial (desconto acima do permitido ou
+    // bonificação) não pode ser faturada até a liberação comercial.
+    const restricaoPend =
+      String((selectedOrder as unknown as Record<string, unknown>).restricao_comercial || '') ===
+        'pendente_analise' ||
+      String(selectedOrder.status || '').toLowerCase() === 'aguardando aprovação'
+    if (restricaoPend) {
+      toast.error(
+        `Pedido ${selectedOrder.order_number} pendente de análise comercial — não pode ser faturado até a liberação (tela Liberações Comerciais).`,
+      )
+      setInvoiceDialogOpen(false)
+      return
+    }
     setInvoicingLoading(true)
     const num = selectedOrder.order_number || '—'
     try {

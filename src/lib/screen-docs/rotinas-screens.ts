@@ -5,8 +5,8 @@ export const ROTINAS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/rotinas/liberacoes-comerciais',
     title: 'Liberações comerciais',
     moduleGroup: 'Rotinas',
-    docVersion: '1.0.0',
-    lastUpdated: '2026-11-28',
+    docVersion: '1.2.0',
+    lastUpdated: '2026-11-29',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -21,7 +21,7 @@ export const ROTINAS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- A fila recebe automaticamente pedidos com divergência comercial (status "Aguardando liberação").\n- Primeira decisão válida vence: tentativas de decidir divergência já decidida retornam 409 e a tela recarrega informando que outro usuário analisou.\n- Recusa exige motivo obrigatório; o pedido permanece bloqueado para o RCA ajustar e reenviar, preservando o histórico da análise.\n- Todas as divergências aprovadas liberam o pedido para o fluxo normal; com qualquer recusa, o pedido segue bloqueado.\n- Sem responsável pela análise configurado, a tela sinaliza pendência para a gestão atribuir.\n- Multitenancy: a listagem é filtrada pela empresa ativa do usuário logado (empresa_id).\n- Deep-link: ?request=<id> abre a liberação correspondente diretamente (usado pela notificação do sino).',
+        '- A fila recebe automaticamente pedidos com divergência comercial (status "Aguardando liberação").\n- Primeira decisão válida vence: tentativas de decidir divergência já decidida retornam 409 e a tela recarrega informando que outro usuário analisou.\n- Recusa exige motivo obrigatório; o pedido permanece bloqueado para o RCA ajustar e reenviar, preservando o histórico da análise.\n- Todas as divergências aprovadas liberam o pedido para o fluxo normal; com qualquer recusa, o pedido segue bloqueado.\n- Sem responsável pela análise configurado, a tela sinaliza pendência para a gestão atribuir.\n- Multitenancy: a listagem é filtrada pela empresa ativa do usuário logado (empresa_id).\n- Deep-link: ?request=<id> abre a liberação correspondente diretamente (usado pela notificação do sino).\n- Gate de Liberador (v0.0.804): as ações ✓ Aplicar / ✕ Recusar de uma divergência só aparecem para o usuário SUP (userRole === "SUP") ou para usuário com users.liberador = true cuja lista users.liberador_tipos contenha o tipo correspondente à divergência (mapeamento de releaseTypeOfDivergence: desconto → desconto_acima, crédito/restrição financeira → restricao_financeira, bonificação → bonificacao, consumo próprio → consumo_proprio; tipos desconhecidos exigem liberador sem lista de tipos). Usuário sem alçada vê aviso "Sem alçada de liberação para este tipo de divergência" no lugar dos botões; o mesmo gate é reforçado no backend (POST /decide responde HTTP 403 sem alterar o registro).',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
