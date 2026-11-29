@@ -740,14 +740,25 @@ routerAdd(
       }
     }
 
-    // --- Regra FLEX (10% por item, vale para as empresas Gran Romano) ---
-    // Nem pra cima nem pra baixo: |flex| <= 10% do valor do item.
+    // --- Regra FLEX (limite % por item configurável POR EMPRESA, vale para as
+    // empresas Gran Romano) ---
+    // Nem pra cima nem pra baixo: |flex| <= limite% do valor do item, lido de
+    // empresas.flex_percent_limite (fallback 10 quando não configurado).
     // Acima do limite: 422 e NADA é gravado. Dentro do limite com FLEX
     // aplicado: grava pendente de análise comercial (Liberações Comerciais,
     // tipo 'flex') e registra a movimentação de FLEX para o saldo bater
     // entre Huram e Avatar FV (mesma lógica do POST /flex-movimento).
     let flexGastoTotal = 0
     if (isGranRomano && Array.isArray(itens) && itens.length > 0) {
+      let flexLimitePercent = 10
+      try {
+        const empFlex = e.app.findRecordById('empresas', empresaFinal)
+        const limiteRawFlex = empFlex.getFloat('flex_percent_limite')
+        if (limiteRawFlex > 0) flexLimitePercent = limiteRawFlex
+      } catch (errFlexEmp) {
+        flexLimitePercent = 10
+      }
+      const fatorFlex = flexLimitePercent / 100
       const itensFlexEstourados = []
       for (let i = 0; i < itens.length; i++) {
         const it = itens[i] || {}
@@ -760,7 +771,7 @@ routerAdd(
         const precoFlex = Number(it.preco || it.preco_unitario || it.unit_price || 0)
         const valorItemFlex = qtdFlex * precoFlex
         const absFlex = Math.abs(rawFlex)
-        const limiteFlex = Math.round(valorItemFlex * 0.1 * 100) / 100
+        const limiteFlex = Math.round(valorItemFlex * fatorFlex * 100) / 100
         if (absFlex > limiteFlex + 0.009) {
           itensFlexEstourados.push({
             item: i + 1,
@@ -776,7 +787,11 @@ routerAdd(
       if (itensFlexEstourados.length > 0) {
         return e.json(422, {
           error:
-            'FLEX acima do limite de 10% do valor do item. Pedido recusado, nada gravado. Ajuste o FLEX dos itens (pra cima ou pra baixo) dentro de 10%.',
+            'FLEX acima do limite de ' +
+            flexLimitePercent +
+            '% do valor do item. Pedido recusado, nada gravado. Ajuste o FLEX dos itens (pra cima ou pra baixo) dentro de ' +
+            flexLimitePercent +
+            '%.',
           detalhes: itensFlexEstourados,
         })
       }
@@ -785,7 +800,9 @@ routerAdd(
         restricaoMotivo =
           'Pendente de análise comercial (FLEX aplicado nos itens): total de R$ ' +
           flexGastoTotal.toFixed(2) +
-          ' (limite de 10% por item respeitado).'
+          ' (limite de ' +
+          flexLimitePercent +
+          '% por item respeitado).'
       }
     }
 

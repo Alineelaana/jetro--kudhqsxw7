@@ -32,9 +32,10 @@
 //        flex_accounts de forma ATÔMICA (runInTransaction). Idempotente por
 //        external_id. Se a regra de 10% estourar → 422 e nada gravado.
 //   GET  /backend/v1/erp/flex-config?empresa_id=
-//   POST /backend/v1/erp/flex-config  { empresa_id, flex_acumula }
-//        Consulta/altera a flag "Flex acumula" da empresa — leitura para
-//        qualquer autenticado, gravação SOMENTE SUP (403 para os demais).
+//   POST /backend/v1/erp/flex-config  { empresa_id, flex_acumula, flex_percent_limite }
+//        Consulta/altera a flag "Flex acumula" e o limite percentual de FLEX
+//        por item da empresa — leitura para qualquer autenticado, gravação
+//        SOMENTE SUP (403 para os demais).
 
 routerAdd(
   'GET',
@@ -75,13 +76,18 @@ routerAdd(
       account = null
     }
 
-    // Flag "Flex acumula" da empresa (default: NÃO acumula)
+    // Flag "Flex acumula" + limite percentual da empresa (defaults: NÃO
+    // acumula; limite 10% quando não configurado)
     let flexAcumula = false
+    let flexLimite = 10
     try {
       const emp = e.app.findRecordById('empresas', empresaId)
       flexAcumula = emp.getBool('flex_acumula')
+      const limiteRaw = emp.getFloat('flex_percent_limite')
+      if (limiteRaw > 0) flexLimite = limiteRaw
     } catch (err) {
       flexAcumula = false
+      flexLimite = 10
     }
 
     if (!account) {
@@ -92,6 +98,7 @@ routerAdd(
         reserved: 0,
         available: 0,
         flex_acumula: flexAcumula,
+        flex_percent_limite: flexLimite,
       })
     }
     const balance = account.getFloat('balance')
@@ -104,6 +111,7 @@ routerAdd(
       reserved: reserved,
       available: balance - reserved,
       flex_acumula: flexAcumula,
+      flex_percent_limite: flexLimite,
     })
   },
   (e) => {
@@ -151,18 +159,30 @@ routerAdd(
       return e.json(403, { error: 'RCA não movimenta a própria conta FLEX' })
     }
 
-    // --- REGRA DE 10%: o flex aplicado no item não pode ultrapassar 10% do
-    // valor do item, pra cima OU pra baixo. Excedente → 422, nada gravado.
-    if (valorItem > 0 && valor > valorItem * 0.1 + 0.009) {
+    // --- REGRA DE LIMITE DE FLEX POR ITEM: o flex aplicado não pode
+    // ultrapassar o limite percentual configurado da empresa (padrão 10),
+    // pra cima OU pra baixo. Excedente → 422, nada gravado.
+    let flexLimitePercent = 10
+    try {
+      const empMov = e.app.findRecordById('empresas', empresaId)
+      const limiteRaw = empMov.getFloat('flex_percent_limite')
+      if (limiteRaw > 0) flexLimitePercent = limiteRaw
+    } catch (err) {
+      flexLimitePercent = 10
+    }
+    const fatorLimite = flexLimitePercent / 100
+    if (valorItem > 0 && valor > valorItem * fatorLimite + 0.009) {
       return e.json(422, {
         ok: false,
         error:
           'FLEX de ' +
           valor.toFixed(2) +
-          ' ultrapassa o limite de 10% do valor do item (' +
-          (valorItem * 0.1).toFixed(2) +
+          ' ultrapassa o limite de ' +
+          flexLimitePercent +
+          '% do valor do item (' +
+          (valorItem * fatorLimite).toFixed(2) +
           '). Movimento recusado, nada gravado.',
-        limite_permitido: Math.round(valorItem * 0.1 * 100) / 100,
+        limite_permitido: Math.round(valorItem * fatorLimite * 100) / 100,
         valor_item: valorItem,
         valor_solicitado: valor,
       })
@@ -308,13 +328,22 @@ routerAdd(
       return e.json(400, { error: 'empresa_id é obrigatório' })
     }
     let flexAcumula = false
+    let flexLimite = 10
     try {
       const emp = e.app.findRecordById('empresas', empresaId)
       flexAcumula = emp.getBool('flex_acumula')
+      const limiteRaw = emp.getFloat('flex_percent_limite')
+      if (limiteRaw > 0) flexLimite = limiteRaw
     } catch (err) {
       flexAcumula = false
+      flexLimite = 10
     }
-    return e.json(200, { ok: true, empresa_id: empresaId, flex_acumula: flexAcumula })
+    return e.json(200, {
+      ok: true,
+      empresa_id: empresaId,
+      flex_acumula: flexAcumula,
+      flex_percent_limite: flexLimite,
+    })
   },
   (e) => {
     e.next()
@@ -337,6 +366,8 @@ routerAdd(
     const body = e.requestInfo().body || {}
     const empresaId = String(body.empresa_id || '')
     const flexAcumula = body.flex_acumula === true
+    const rawLimite = Number(body.flex_percent_limite)
+    const flexLimite = isNaN(rawLimite) || rawLimite <= 0 ? 10 : rawLimite
     if (empresaId === '') {
       return e.json(400, { error: 'empresa_id é obrigatório' })
     }
@@ -347,8 +378,14 @@ routerAdd(
       return e.json(404, { error: 'Empresa não encontrada' })
     }
     emp.set('flex_acumula', flexAcumula)
+    emp.set('flex_percent_limite', flexLimite)
     e.app.save(emp)
-    return e.json(200, { ok: true, empresa_id: empresaId, flex_acumula: flexAcumula })
+    return e.json(200, {
+      ok: true,
+      empresa_id: empresaId,
+      flex_acumula: flexAcumula,
+      flex_percent_limite: flexLimite,
+    })
   },
   (e) => {
     e.next()

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T22:47:17.692Z",
+  "generatedAt": "2026-11-29T23:24:00.562Z",
   "collections": [
     {
       "name": "users",
@@ -5424,6 +5424,12 @@
         {
           "name": "flex_acumula",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "flex_percent_limite",
+          "type": "number",
           "required": false,
           "system": false
         }
