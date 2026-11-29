@@ -13,14 +13,20 @@
 //   lista vazia [] em vez de erro — o app continua funcionando.
 // - POST /pedidos é idempotente por numero_pedido: reenvio não duplica.
 //
+// ISOLAMENTO POR EMPRESA (multitenancy): o usuário do Huram tem empresa_id
+// (padrão) e empresas_ids (autorizadas). As rotas derivam as empresas do
+// rca_id (users), aceitam empresa indicada no pedido só se estiver na lista
+// e filtram clientes/pedidos por ela. Produtos são GLOBAIS (decisão do
+// usuário) — nenhuma mudança neles.
+//
 // Rotas:
-//   GET  /backend/v1/erp/produtos?empresa_id=&filial_id=&busca=
-//   GET  /backend/v1/erp/produtos/ordens-compra?empresa_id=&filial_id=
-//   GET  /backend/v1/erp/clientes?empresa_id=&rca_id=
+//   GET  /backend/v1/erp/produtos?busca=                  (globais)
+//   GET  /backend/v1/erp/produtos/ordens-compra?empresa_id=
+//   GET  /backend/v1/erp/clientes?empresa_id=&rca_id=     (filtrado por RCA+empresas)
 //   GET  /backend/v1/erp/clientes/{id}/financeiro
 //   GET  /backend/v1/erp/clientes/{id}/sugestoes
-//   POST /backend/v1/erp/pedidos
-//   GET  /backend/v1/erp/pedidos/{numero}/status
+//   POST /backend/v1/erp/pedidos                          (empresa validada)
+//   GET  /backend/v1/erp/pedidos/{numero}/status          (empresa validada)
 //
 // Mapeamento de coleções (schema real do Huram):
 //   produtos            → products (code, ean, name, brand, main_supplier,
@@ -30,8 +36,8 @@
 //                         table_type, data_inicial/data_final)
 //   ordens de compra    → purchase_orders (status em aberto, items json,
 //                         delivery_forecast)
-//   clientes            → partners (partner_type='cliente', rca_id, endereço,
-//                         cidade, grupo/segmento, bloqueios financeiros)
+//   clientes            → partners (partner_type='cliente', rca_id, empresa_id,
+//                         endereço, cidade, grupo/segmento, bloqueios)
 //   títulos             → financial_receivables (client_id, status,
 //                         data_vencimento, valor_original)
 //   pedidos             → sales_orders (items json, integration_order_number,
@@ -49,7 +55,6 @@ routerAdd(
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
     }
     const q = e.requestInfo().query || {}
-    const empresaId = String(q.empresa_id || '')
     const busca = String(q.busca || '')
 
     // Preços vigentes por tabela: apenas tabelas ativas
@@ -85,9 +90,6 @@ routerAdd(
     }
 
     let filter = 'active = true'
-    if (empresaId !== '') {
-      // products não tem empresa_id no schema atual: produtos são globais
-    }
     if (busca !== '') {
       filter =
         "active = true && (name ~ '" +
@@ -243,10 +245,51 @@ routerAdd(
       return e.json(400, { error: 'rca_id é obrigatório (carteira por vendedor)' })
     }
 
-    let filter = "partner_type = 'cliente' && rca_id = '" + rcaId.replace(/'/g, "''") + "'"
-    if (empresaId !== '') {
-      filter += " && empresa_id = '" + empresaId.replace(/'/g, "''") + "'"
+    // --- Isolamento por empresa (multitenancy): empresas autorizadas do RCA
+    // (usuário do Huram: empresa_id = padrão, empresas_ids = autorizadas).
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
     }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    // empresa_id divergente enviada pelo app é IGNORADA (não é fonte de
+    // verdade): só restringe se estiver na lista autorizada; sem empresa
+    // válida, filtra por TODAS as autorizadas do RCA.
+    const partesEmp = []
+    if (empresaId !== '' && autorizadas.indexOf(empresaId) !== -1) {
+      partesEmp.push("empresa_id = '" + empresaId.replace(/'/g, "''") + "'")
+    } else {
+      for (let i = 0; i < autorizadas.length; i++) {
+        partesEmp.push("empresa_id = '" + autorizadas[i].replace(/'/g, "''") + "'")
+      }
+    }
+    let filter =
+      "partner_type = 'cliente' && rca_id = '" +
+      rcaId.replace(/'/g, "''") +
+      "' && (" +
+      partesEmp.join(' || ') +
+      ')'
     let rows = []
     try {
       rows = e.app.findRecordsByFilter('partners', filter, 'name', 500, 0)
@@ -491,6 +534,50 @@ routerAdd(
       return e.json(400, { error: 'itens deve ser uma lista com pelo menos um item' })
     }
 
+    // --- Isolamento por empresa: o pedido pertence a exatamente UMA empresa ---
+    if (rcaId === '') {
+      return e.json(400, { error: 'rca_id é obrigatório (empresas autorizadas do vendedor)' })
+    }
+    let rcaUser = null
+    try {
+      rcaUser = e.app.findRecordById('users', rcaId)
+    } catch (err) {
+      rcaUser = null
+    }
+    if (!rcaUser) {
+      return e.json(404, { error: 'RCA não encontrado no ERP', rca_id: rcaId })
+    }
+    let autorizadas = []
+    const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+    if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+    try {
+      const extras = rcaUser.get('empresas_ids') || []
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i++) {
+          const eid = String(extras[i] || '')
+          if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+        }
+      }
+    } catch (err) {
+      /* mantém apenas a empresa_id do RCA */
+    }
+    if (autorizadas.length === 0) {
+      return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
+    }
+    // Empresa indicada pelo app só vale se estiver na lista autorizada do
+    // RCA; fora da lista = recusa. Sem indicação, grava com a empresa_id do
+    // próprio RCA (nunca se replica nas outras empresas).
+    if (empresaId !== '' && autorizadas.indexOf(empresaId) === -1) {
+      return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
+    }
+    const empresaFinal = empresaId !== '' ? empresaId : rcaEmpresaId
+    if (empresaFinal === '') {
+      return e.json(400, {
+        error:
+          'empresa_id não resolvida: vendedor sem empresa padrão e pedido sem empresa indicada',
+      })
+    }
+
     // Idempotência: reenvio com o mesmo numero_pedido (integration_order_number)
     // não duplica — responde o pedido existente com o status atual.
     let existing = null
@@ -533,9 +620,9 @@ routerAdd(
     rec.set('rca_name', rcaNome)
     rec.set('salesperson_id', rcaId)
     rec.set('salesperson_name', rcaNome)
-    rec.set('empresa_id', empresaId)
+    rec.set('empresa_id', empresaFinal)
     rec.set('filial_id', filialId)
-    rec.set('company', empresaId)
+    rec.set('company', empresaFinal)
     rec.set('branch', filialId)
     rec.set('payment_condition', condicao)
     rec.set('payment_method', forma)
@@ -596,6 +683,39 @@ routerAdd(
     }
     if (!order) {
       return e.json(404, { error: 'Pedido não encontrado no ERP', numero: numero })
+    }
+
+    // --- Isolamento por empresa: só devolve o status se o pedido pertencer
+    // a uma empresa autorizada do RCA dono do pedido. Empresa fora da lista
+    // = 404 (não revela a existência do pedido).
+    const pedidoRcaId = String(order.getString('rca_id') || '')
+    const pedidoEmpresaId = String(order.getString('empresa_id') || '')
+    if (pedidoRcaId !== '' && pedidoEmpresaId !== '') {
+      let rcaUser = null
+      try {
+        rcaUser = e.app.findRecordById('users', pedidoRcaId)
+      } catch (err) {
+        rcaUser = null
+      }
+      if (rcaUser) {
+        let autorizadas = []
+        const rcaEmpresaId = String(rcaUser.getString('empresa_id') || '')
+        if (rcaEmpresaId !== '') autorizadas.push(rcaEmpresaId)
+        try {
+          const extras = rcaUser.get('empresas_ids') || []
+          if (Array.isArray(extras)) {
+            for (let i = 0; i < extras.length; i++) {
+              const eid = String(extras[i] || '')
+              if (eid !== '' && autorizadas.indexOf(eid) === -1) autorizadas.push(eid)
+            }
+          }
+        } catch (err) {
+          /* mantém apenas a empresa_id do RCA */
+        }
+        if (autorizadas.length > 0 && autorizadas.indexOf(pedidoEmpresaId) === -1) {
+          return e.json(404, { error: 'Pedido não encontrado no ERP', numero: numero })
+        }
+      }
     }
 
     // Em cotação / faturado / rejeitado, mapeado dos campos reais do ERP
