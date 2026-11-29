@@ -53,6 +53,12 @@ import {
   sameNetwork,
   type BonificacaoLinkCheck,
 } from '@/lib/bonificacao-rules'
+import {
+  FLEX_PENDING_REASON,
+  isNaturezaAutorizada,
+  validateFlexItems,
+  type FlexValidationResult,
+} from '@/lib/flex-rules'
 
 import { FREIGHT_TYPES, type SalesOrder, type SalesOrderItem } from '@/lib/sales-types'
 import {
@@ -132,6 +138,17 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   // comercial; sem a marca, o motor bloqueia o item.
   const [sellerCanAbove, setSellerCanAbove] = useState(false)
 
+  // Autorização de naturezas (users.autorizado_digitar_pedidos +
+  // users.naturezas_autorizadas, migração 0383): natureza não autorizada
+  // bloqueia a gravação do pedido ("venda" é sempre autorizada).
+  const [autorizadoDigitar, setAutorizadoDigitar] = useState(false)
+  const [naturezasAutorizadas, setNaturezasAutorizadas] = useState<string[]>([])
+
+  // Limite de FLEX por item da empresa do pedido (empresas.flex_percent_limite,
+  // migração 0386; fallback 10). Lido via GET /flex-config quando a empresa é
+  // do grupo Gran Romano (única com a regra FLEX, igual ao backend).
+  const [flexLimitePercent, setFlexLimitePercent] = useState(10)
+
   useEffect(() => {
     let cancelled = false
     const sellerName = (form.salesperson_name || '').trim()
@@ -169,6 +186,82 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
       cancelled = true
     }
   }, [form.salesperson_name, salespeople])
+
+  // Carrega autorização de naturezas do VENDEDOR do pedido (responsible_user
+  // do cadastro de vendedores, mesmo vínculo usado pela marca de desconto).
+  useEffect(() => {
+    let cancelled = false
+    const sellerName = (form.salesperson_name || '').trim()
+    if (!sellerName) {
+      if (!cancelled) {
+        setAutorizadoDigitar(false)
+        setNaturezasAutorizadas([])
+      }
+      return
+    }
+    const loadNaturezas = async () => {
+      try {
+        const vend = salespeople.find((v) => String(v.name || '') === sellerName)
+        const respUser = vend ? String(vend.responsible_user || '') : ''
+        if (!respUser) {
+          if (!cancelled) {
+            setAutorizadoDigitar(false)
+            setNaturezasAutorizadas([])
+          }
+          return
+        }
+        const u = (await pb.collection('users').getOne(respUser)) as Record<string, unknown>
+        if (cancelled) return
+        setAutorizadoDigitar(Boolean(u.autorizado_digitar_pedidos))
+        const nats = Array.isArray(u.naturezas_autorizadas)
+          ? (u.naturezas_autorizadas as unknown[]).map((n) => String(n || ''))
+          : []
+        setNaturezasAutorizadas(nats)
+      } catch {
+        if (!cancelled) {
+          setAutorizadoDigitar(false)
+          setNaturezasAutorizadas([])
+        }
+      }
+    }
+    loadNaturezas()
+    return () => {
+      cancelled = true
+    }
+  }, [form.salesperson_name, salespeople])
+
+  // Limite de FLEX por item: empresa do pedido (form.company) quando GR,
+  // via GET /backend/v1/erp/flex-config (mesma rota da tela Saldo FLEX).
+  useEffect(() => {
+    let cancelled = false
+    const empresaNome = (form.company || '').trim()
+    if (!empresaNome) return
+    const loadFlexLimite = async () => {
+      try {
+        const emp = await pb
+          .collection('empresas')
+          .getFirstListItem(`marca_nome_exibicao = "${empresaNome.replace(/"/g, '')}"`)
+          .catch(() => null)
+        if (!emp) {
+          if (!cancelled) setFlexLimitePercent(10)
+          return
+        }
+        const res = await pb.send<{
+          flex_percent_limite?: number
+        }>('/backend/v1/erp/flex-config?empresa_id=' + encodeURIComponent(emp.id), {})
+        if (!cancelled) {
+          const lim = Number(res.flex_percent_limite)
+          setFlexLimitePercent(isNaN(lim) || lim <= 0 ? 10 : lim)
+        }
+      } catch {
+        if (!cancelled) setFlexLimitePercent(10)
+      }
+    }
+    loadFlexLimite()
+    return () => {
+      cancelled = true
+    }
+  }, [form.company])
   const [selectedPartner, setSelectedPartner] = useState<Record<string, unknown> | null>(null)
   const [validationErrors, setValidationErrors] = useState<string[]>([])
   const [validationWarnings, setValidationWarnings] = useState<string[]>([])
