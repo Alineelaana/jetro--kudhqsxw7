@@ -45,6 +45,7 @@ const PasswordRecovery = lazy(() => import('./pages/PasswordRecovery'))
 const ClientArea = lazy(() => import('./pages/ClientArea'))
 const ClientTracking = lazy(() => import('./pages/ClientTracking'))
 const ClientPasswordReset = lazy(() => import('./pages/ClientPasswordReset'))
+const UserPasswordReset = lazy(() => import('./pages/UserPasswordReset'))
 
 // Páginas institucionais / de conformidade
 const PoliticaPrivacidade = lazy(() => import('./pages/PoliticaPrivacidade'))
@@ -3309,6 +3310,10 @@ const App = () => (
                                   <Route
                                     path="/politica-de-licenciamento"
                                     element={<PoliticaLicenciamento />}
+                                  />
+                                  <Route
+                                    path="/redefinir-senha"
+                                    element={<UserPasswordReset />}
                                   />
                                   <Route path="/politica-de-sla" element={<PoliticaSla />} />
                                   <Route

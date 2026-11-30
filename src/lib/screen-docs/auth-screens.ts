@@ -58,4 +58,57 @@ export const AUTH_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
         '- Empresa digitada que não resolve por texto: bloqueia o submit com "Empresa não encontrada. Verifique o nome digitado ou clique na lupa." e, na lupa, exibe o aviso "Empresa não encontrada. Verifique o nome digitado." abaixo do campo.\n- Sem vínculo com a empresa informada (exceto SUP): bloqueio impeditivo do login — desautentica, registra auditoria login_failed/sem_vinculo_empresa e exibe "Usuário sem vínculo com esta empresa. Verifique a empresa selecionada ou solicite acesso ao administrador."\n- Erros de campo do backend (e-mail/usuário/senha) exibidos sob os respectivos inputs; erro geral em alerta com role="alert".\n- Falha do desafio MFA: retorna o erro real do backend ao MfaVerifyScreen e permanece no desafio até cancelar ou concluir a verificação; cancelar limpa o estado do desafio e volta ao formulário.',
     },
   },
+
+  '/redefinir-senha': {
+    route: '/redefinir-senha',
+    title: 'Redefinir Senha (link do e-mail)',
+    moduleGroup: 'Acesso',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-01',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Destino do link enviado pelo e-mail de "Esqueci minha senha": permitir que o usuário defina uma nova senha para a coleção `users` usando o token do e-mail, sem estar logado.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Leitura dos parâmetros `token` e `email` da query string do link.\n- Campos "Nova senha" e "Confirmar nova senha" com botão de exibir/ocultar.\n- Validação local: senhas preenchidas, iguais e com no mínimo 8 caracteres.\n- Botão "Redefinir senha" chama confirmPasswordReset (nova senha + confirmação + token) da coleção `users`.\n- Sucesso: tela de confirmação com botão para ir ao login.\n- Token ausente: tela informa que o link é inválido e desabilita o envio.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- O token é de uso único e vale por tempo limitado (PocketBase); usado uma vez, é consumido e o usuário deve logar com a nova senha.\n- A tela é pública (não exige sessão) e acessível apenas via link do e-mail de recuperação.\n- Não revela se o e-mail existe: a mensagem de sucesso do pedido de recuperação (na tela anterior) é genérica.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. Usuário pede a recuperação em /admin/recuperar-senha (link "Esqueci minha senha" no login).\n2. Recebe o e-mail com o botão "Redefinir minha senha" apontando para /redefinir-senha?token=...&email=...\n3. Abre o link: a tela lê token e e-mail da URL.\n4. Digita nova senha + confirmação e clica em "Redefinir senha".\n5. confirmPasswordReset valida o token no backend e grava a nova senha; a tela mostra confirmação e direciona ao login.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Query string do link (token, email).\n- API nativa do PocketBase: requestPasswordReset / confirmPasswordReset da coleção `users`.',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- pb.collection("users").confirmPasswordReset(email, token, senha).\n- E-mail de redefinição gerado pelo hook pocketbase/hooks/auth_password_reset_email.js, que reescreve o link do template para a origem atual (preview, domínio próprio ou produção).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content: '- Rota pública: exige apenas o token válido do e-mail; não exige sessão.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componentes: Card, Input, Label, Button do kit shadcn/ui; ícones lucide-react (KeyRound, AlertCircle, CheckCircle, Loader2, ArrowLeft, Eye, EyeOff, ShieldAlert).\n- pb client de src/lib/pocketbase/client.ts.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Token ausente na URL: "Link inválido: token de redefinição ausente. Solicite um novo link."\n- Token inválido/expirado (erro do backend com "token"): "Token inválido ou expirado. Solicite um novo link de redefinição." e o formulário é desabilitado.\n- Senhas não conferem: "As senhas não conferem."\n- Senha curta: "A nova senha deve ter pelo menos 8 caracteres."\n- Falha genérica: "Não foi possível redefinir a senha. Solicite um novo link."',
+    },
+  },
 }
