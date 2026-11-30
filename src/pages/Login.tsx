@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   Clock,
-  Globe,
   Sparkles,
 } from 'lucide-react'
 import { MfaVerifyScreen } from '@/components/mfa-verify-screen'
@@ -104,6 +103,7 @@ export default function LoginPage() {
 
   // Preserva compatibilidade do hook useBrand
   void loginBrand
+  void user
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden overflow-y-auto bg-white text-[#0B3D2E] flex flex-col justify-between selection:bg-[#E87A16]/20">
