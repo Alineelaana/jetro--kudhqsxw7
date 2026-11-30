@@ -265,6 +265,22 @@ export function RedesClientesScreen() {
       })
       return
     }
+    // Tabela de preço exclusiva por rede: uma tabela já exclusiva de OUTRA
+    // rede não pode ser marcada aqui — valida ANTES de gravar qualquer coisa.
+    for (const tid of selectedTables) {
+      const table = priceTables.find((t) => t.id === tid)
+      const currentNet = String(
+        (table as unknown as { network_id?: string } | undefined)?.network_id || '',
+      )
+      if (currentNet && currentNet !== editingId) {
+        toast({
+          title: 'Tabela de preço já é exclusiva de outra rede',
+          description: `A tabela "${table?.name || table?.description || tid}" está vinculada a outra rede. Desvincule-a lá antes de usá-la nesta.`,
+          variant: 'destructive',
+        })
+        return
+      }
+    }
     setSaving(true)
     try {
       const data: Record<string, unknown> = {
@@ -280,13 +296,47 @@ export function RedesClientesScreen() {
           (c) => c.nome.trim() || c.telefone.trim() || c.email.trim(),
         ),
       }
+      let savedNetworkId = editingId || ''
       if (editingId) {
         await pb.collection('client_networks').update(editingId, data)
         toast({ title: 'Rede atualizada com sucesso.' })
       } else {
-        await pb.collection('client_networks').create(data)
+        const created = await pb.collection('client_networks').create(data)
+        savedNetworkId = created.id
         toast({ title: 'Rede criada com sucesso.' })
       }
+
+      // Tabelas que saíram da rede (desmarcadas no dialog): limpa o vínculo
+      // imediatamente, ANTES do hook de membros propagar/limpar partners.
+
+      // Tabela de preço exclusiva por rede: grava o vínculo network_id na
+      // própria tabela (price_tables.network_id) e limpa tabelas desmarcadas
+      // (a conferência de conflito com outra rede já aconteceu antes).
+      const previousTables = editingId
+        ? networks.find((n) => n.id === editingId)?.price_table_ids || []
+        : []
+      for (const tid of previousTables) {
+        if (selectedTables.includes(tid)) continue
+        try {
+          await pb.collection('price_tables').update(tid, { network_id: '' })
+        } catch {
+          /* tabela removida em outra sessão — segue */
+        }
+      }
+      for (const tid of selectedTables) {
+        const table = priceTables.find((t) => t.id === tid)
+        const currentNet = String(
+          (table as unknown as { network_id?: string } | undefined)?.network_id || '',
+        )
+        if (currentNet !== savedNetworkId) {
+          try {
+            await pb.collection('price_tables').update(tid, { network_id: savedNetworkId })
+          } catch {
+            /* tabela removida em outra sessão — segue */
+          }
+        }
+      }
+
       setDialogOpen(false)
       await loadAll()
     } catch (err) {

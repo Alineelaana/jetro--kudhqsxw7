@@ -850,6 +850,60 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     },
   },
 
+  '/admin/cadastros/redes-clientes': {
+    route: '/admin/cadastros/redes-clientes',
+    title: 'Redes de Clientes',
+    moduleGroup: 'Pessoas',
+    docVersion: '1.1.0',
+    lastUpdated: '2026-11-30',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Agrupar clientes (parceiros do Cadastro Oficial) em redes de clientes, com código sequencial próprio, gerentes responsáveis, responsáveis por compras e tabelas de preço, servindo de base para a bonificação por rede e para a exclusividade de tabela de preço por rede.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Listagem de redes cadastradas com código, nome, status (badge Ativa/Inativa), quantidade de clientes, tabelas de preço e gerentes, com botões Editar e Excluir por linha.\n- Botão "Criar nova rede" abre o formulário em dialog; o código sequencial de 4 dígitos é GERADO E RESERVADO pelo backend (GET /backend/v1/cadastro-code/redes/next) e exibido TRAVADO (readonly) — não é digitado manualmente.\n- Formulário: nome da rede (obrigatório), razão social, status (Ativa/Inativa) e limite de crédito da rede.\n- Clientes da rede: seleção de 2 ou mais clientes do Cadastro Oficial por checkbox, com lista completa (sem digitar) e busca por razão social/nome, CNPJ/CPF ou código do cliente; contador de selecionados.\n- Tabelas de preço da rede: seleção de uma ou várias tabelas (coleção price_tables) por checkbox.\n- Gerentes/supervisores/coordenadores responsáveis: vários, via botão "+", selecionados do cadastro de usuários (role GERENTE/SUPERVISOR/COORDENADOR); cada linha tem botão de remoção.\n- Responsáveis por compras: vários, via botão "+", com nome, telefone e e-mail por linha; cada linha tem botão de remoção.\n- Exclusão da rede com confirmação (window.confirm).',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Código sequencial da rede: numérico de 4 dígitos, gerado atomicamente pelo contador da coleção `numerations` (document_type "client_networks"), reservado na abertura do formulário novo — o código exibido é exatamente o gravado ao salvar. Código é imutável na edição e o índice único do banco impede repetição.\n- Mínimo de 2 clientes por rede: o salvamento é bloqueado com mensagem clara se menos de 2 clientes estiverem marcados.\n- Nome da rede é obrigatório.\n- Propagação do vínculo: ao salvar a rede, o hook de servidor network_member_sync.js grava o network_id da rede no cadastro (partners) de cada cliente marcado e LIMPA o network_id dos clientes desmarcados — o vínculo fica visível ao reabrir o cliente.\n- Bonificação por rede: um pedido de bonificação é válido quando o cliente beneficiado pertence à mesma rede do cliente do pedido de venda vinculado (mesmo dia), regra sameNetworkExtended aplicada no editor de pedidos e no POST /pedidos da integração AvatarFV.\n- Tabela de preço exclusiva por rede: uma tabela marcada como da rede (price_tables.network_id) só pode ser usada por clientes daquela rede; pedido de cliente fora da rede com essa tabela é recusado — erro impeditivo no editor de pedidos e 422 no POST /pedidos.\n- Exclusão da rede não apaga os clientes: o hook limpa o network_id dos parceiros vinculados.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O usuário acessa Cadastros > Redes de Clientes no menu lateral.\n2. Em "Criar nova rede", o backend gera e reserva o próximo código sequencial (4 dígitos), exibido travado no formulário.\n3. Preenche nome/razão social/status/limite, marca 2+ clientes (com busca), marca as tabelas de preço e adiciona gerentes e responsáveis por compras via "+".\n4. Salva: a rede é gravada com o código exibido e o hook propaga/limpa o network_id nos cadastros dos clientes.\n5. Em edição, o mesmo formulário abre preenchido; alterar a seleção de clientes/tabelas repropaga os vínculos ao salvar.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `client_networks` (redes), `partners` (clientes, com campo network_id), `price_tables` (tabelas, com campo network_id da migração 0390), `users` (gerentes) e `numerations` (contador atômico do código).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Rota backend `/backend/v1/cadastro-code/redes/next` (hook `cadastro_code_next_redes.js`): numeração atômica do código da rede.\n- Hook de servidor `network_member_sync.js`: propagação/limpeza de partners.network_id ao salvar a rede.\n- Editor de pedidos (`sales-order-standard-editor.tsx`) e POST /pedidos do AvatarFV: regra sameNetworkExtended de bonificação por rede e validação de tabela de preço exclusiva de rede.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        'Acesso conforme perfil de Cadastros (`canViewConfiguracoes(role)`). A rota de geração de código exige usuário autenticado.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componentes: `RedesClientesScreen` (src/components/cadastros/redes-clientes-screen.tsx), primitives shadcn (Dialog, Select, Checkbox, Table, ScrollArea).\n- Configuração: rota /admin/cadastros/redes-clientes no App.tsx e item de menu no admin-menu-config.ts.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao reservar o código: o dialog nem abre, com toast de erro — o código nunca é digitado à mão.\n- Menos de 2 clientes ou nome vazio: bloqueio com mensagem clara antes de gravar.\n- Tabela de preço já exclusiva de outra rede: salvamento abortado com mensagem nomeando a tabela.\n- Falhas de gravação/exclusão exibem toast de erro sem perder o formulário.',
+    },
+  },
+
   '/admin/cadastros/usuarios': {
     route: '/admin/cadastros/usuarios',
     title: 'Usuários',

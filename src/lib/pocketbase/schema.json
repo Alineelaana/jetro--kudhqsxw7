@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T01:26:19.960Z",
+  "generatedAt": "2026-11-30T01:48:56.352Z",
   "collections": [
     {
       "name": "users",
@@ -4735,6 +4735,12 @@
             "expirada",
             "cancelada"
           ]
+        },
+        {
+          "name": "network_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -4744,7 +4750,8 @@
         "CREATE INDEX `idx_price_tables_status_v2` ON `price_tables` (status)",
         "CREATE INDEX `idx_price_tables_empresa` ON `price_tables` (empresa)",
         "CREATE INDEX `idx_price_tables_filial` ON `price_tables` (filial)",
-        "CREATE INDEX `idx_price_tables_prioridade` ON `price_tables` (prioridade)"
+        "CREATE INDEX `idx_price_tables_prioridade` ON `price_tables` (prioridade)",
+        "CREATE INDEX `idx_price_tables_network_id` ON `price_tables` (network_id)"
       ]
     },
     {
