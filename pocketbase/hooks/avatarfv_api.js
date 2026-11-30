@@ -44,6 +44,12 @@
 //                         status, order_stage, faturamento_status, is_invoiced)
 //   sugestões           → derivado de sales_orders anteriores do cliente
 //   promoções           → SEM coleção dedicada no ERP hoje: retorna []
+//
+// TOKEN DUAL (produção + homologação): além do segredo AVATARFV_API_TOKEN,
+// cada rota também aceita AVATARFV_API_TOKEN_HOMOLOG no mesmo header
+// X-Avatar-Token — requisições de homologação logam '[avatarfv-erp][homolog]'
+// e marcam a auditoria com '(homologação)'. Mesmo padrão repetido inline nos
+// demais hooks ERP (avatarfv_api_v2, avatarfv_cadastros_actions, flex_saldo_api).
 
 routerAdd(
   'GET',
