@@ -132,6 +132,12 @@ routerAdd(
         data_final: t.getString('data_final') || '',
         prioridade: t.getInt('prioridade'),
         status: t.getString('status') || '',
+        // Percentual de comissão do produto nesta tabela (campo
+        // commission_percent de price_tables), ou null se não configurado.
+        comissao_pct:
+          Number(t.getString('commission_percent') || 0) > 0
+            ? Number(t.getString('commission_percent'))
+            : null,
         liberada_para_cliente: liberada,
       })
     }
@@ -552,6 +558,74 @@ routerAdd(
     const q = e.requestInfo().query || {}
     const rcaId = String(q.rca_id || '')
     const periodo = String(q.periodo || '')
+    // dias_uteis: mês corrente (ou ?mes=YYYY-MM), seg-sex, sem feriados
+    // nacionais (não há coleção de feriados no ERP) — por empresa/filial.
+    const mesQ = String(q.mes || '')
+    const empresaQMeta = String(q.empresa_id || '')
+    const filialQ = String(q.filial_id || '')
+    let anoRef = new Date().getFullYear()
+    let mesRef = new Date().getMonth() + 1 // 1-12
+    if (/^\d{4}-\d{2}$/.test(mesQ)) {
+      anoRef = parseInt(mesQ.slice(0, 4), 10)
+      mesRef = parseInt(mesQ.slice(5, 7), 10)
+    } else if (/^\d{4}-\d{2}$/.test(periodo)) {
+      anoRef = parseInt(periodo.slice(0, 4), 10)
+      mesRef = parseInt(periodo.slice(5, 7), 10)
+    }
+    // Dias úteis: seg-sex menos feriados nacionais fixos (mais os moveis de
+    // 2024+: Confraternização 01/01, Tiradentes 21/04, etc. — fixos apenas;
+    // feriados móveis calculados por algoritmo de Gauss para o ano pedido).
+    const FERIADOS_FIXOS = [
+      '01-01',
+      '04-21',
+      '05-01',
+      '09-07',
+      '10-12',
+      '11-02',
+      '11-15',
+      '11-20',
+      '12-25',
+    ]
+    function pascoa(ano) {
+      const a = ano % 19
+      const b = Math.floor(ano / 100)
+      const c = ano % 100
+      const d = Math.floor(b / 4)
+      const e2 = b % 4
+      const f = Math.floor((b + 8) / 25)
+      const g = Math.floor((b - f + 1) / 3)
+      const h = (19 * a + b - d - g + 15) % 30
+      const i = Math.floor(c / 4)
+      const k = c % 4
+      const l = (32 + 2 * e2 + 2 * i - h - k) % 7
+      const m = Math.floor((a + 11 * h + 22 * l) / 451)
+      const mes = Math.floor((h + l - 7 * m + 114) / 31)
+      const dia = ((h + l - 7 * m + 114) % 31) + 1
+      return { mes: mes, dia: dia }
+    }
+    const feriadosMes = []
+    for (const ff of FERIADOS_FIXOS) {
+      const mm = parseInt(ff.slice(0, 2), 10)
+      if (mm === mesRef) feriadosMes.push(parseInt(ff.slice(3, 5), 10))
+    }
+    const pasc = pascoa(anoRef)
+    const moveis = [
+      { mes: pasc.mes, dia: pasc.dia - 48 }, // Carnaval (seg)
+      { mes: pasc.mes, dia: pasc.dia - 47 }, // Carnaval (ter)
+      { mes: pasc.mes, dia: pasc.dia - 2 }, // Paixão de Cristo
+      { mes: pasc.mes, dia: pasc.dia + 60 }, // Corpus Christi
+    ]
+    for (const fm of moveis) {
+      if (fm.mes === mesRef) feriadosMes.push(fm.dia)
+    }
+    const diasNoMes = new Date(anoRef, mesRef, 0).getDate()
+    let diasUteis = 0
+    for (let d = 1; d <= diasNoMes; d++) {
+      const dow = new Date(anoRef, mesRef - 1, d).getDay() // 0 dom, 6 sab
+      if (dow === 0 || dow === 6) continue
+      if (feriadosMes.indexOf(d) !== -1) continue
+      diasUteis++
+    }
     if (rcaId === '') {
       return e.json(400, { error: 'rca_id é obrigatório' })
     }
@@ -586,7 +660,7 @@ routerAdd(
     if (autorizadas.length === 0) {
       return e.json(403, { error: 'Vendedor sem empresa autorizada no ERP' })
     }
-    const empresaQ = String(q.empresa_id || '')
+    const empresaQ = empresaQMeta
     if (empresaQ !== '' && autorizadas.indexOf(empresaQ) === -1) {
       return e.json(403, { error: 'Empresa não autorizada para este vendedor' })
     }
@@ -623,7 +697,20 @@ routerAdd(
         data_final: m.getString('end_date') || '',
       })
     }
-    return e.json(200, { ok: true, fonte: 'sales_goals', total: metas.length, metas: metas })
+    return e.json(200, {
+      ok: true,
+      fonte: 'sales_goals',
+      total: metas.length,
+      metas: metas,
+      // Dias úteis do mês (corrente ou ?mes=YYYY-MM / ?periodo=YYYY-MM):
+      // inteiro por empresa/filial pedida (ou a padrão do RCA). Seg-sex menos
+      // feriados nacionais brasileiros (fixos + Páscoa/Carnaval/Corpus Christi
+      // pelo algoritmo de Gauss). Não há coleção de feriados no banco.
+      dias_uteis: diasUteis,
+      mes_referencia: anoRef + '-' + (mesRef < 10 ? '0' + mesRef : String(mesRef)),
+      empresa_id: empresaQ !== '' ? empresaQ : rcaEmpresaId,
+      filial_id: filialQ,
+    })
   },
   (e) => {
     e.next()

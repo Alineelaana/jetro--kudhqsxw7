@@ -70,6 +70,21 @@ routerAdd(
     } catch (err) {
       priceRows = []
     }
+    // Comissão padrão por produto/empresa: mesma fonte de price_tables —
+    // percentual (commission_percent) gravado na linha da tabela ativa do
+    // produto. Empresa do avatar (empresa = texto) casa com ?empresa_id=.
+    const qEmpCom = String(q.empresa_id || '')
+    const comissaoMap = {}
+    for (const t of priceRows) {
+      const pc = String(t.getString('product_code') || '')
+      const pct = Number(t.getString('commission_percent') || 0)
+      if (pc === '' || !(pct > 0)) continue
+      const empTab = String(t.getString('empresa') || '')
+      if (qEmpCom !== '' && empTab !== '' && empTab !== qEmpCom) continue
+      if (comissaoMap[pc] === undefined || pct > comissaoMap[pc]) {
+        comissaoMap[pc] = pct
+      }
+    }
     // map[product_code] = lista de preços
     const priceMap = {}
     for (const t of priceRows) {
@@ -143,6 +158,16 @@ routerAdd(
         estoque_atual: p.getFloat('stock'),
         descricao_detalhada: p.getString('description_complementar') || '',
         comissao: comissao === '' ? null : Number(comissao),
+        // Percentual de comissão por produto/empresa: da tabela de preço ativa
+        // (commission_percent na price_tables ativa do produto, linha da
+        // empresa pedida ou global). Sem comissão na tabela: cai no campo
+        // 'commission' do produto. null quando nada existe.
+        comissao_pct:
+          comissaoMap[code] !== undefined
+            ? comissaoMap[code]
+            : comissao === ''
+              ? null
+              : Number(comissao),
         foto_url: fotoUrl,
         foto_arquivo: fotoArquivo,
         precos_por_tabela: priceMap[code] || [],
@@ -344,6 +369,55 @@ routerAdd(
       } catch (err) {
         positivouMes = false
       }
+      // Última compra do cliente (semáforo de positivação): fonte escolhida =
+      // pedidos FATURADOS (is_invoiced/faturamento_status='faturado'); sem
+      // pedido faturado, cai para títulos PAGOS (financial_receivables).
+      // Formato ISO YYYY-MM-DD; null se nunca comprou.
+      let lastPurchase = null
+      try {
+        let ultPedido = null
+        try {
+          ultPedido = e.app.findFirstRecordByFilter(
+            'sales_orders',
+            "client_id = '" +
+              p.id.replace(/'/g, "''") +
+              "' && is_balance != true && (is_invoiced = true || faturamento_status = 'faturado')",
+            '-created',
+            1,
+            0,
+          )
+        } catch (errF) {
+          ultPedido = null
+        }
+        if (ultPedido) {
+          const dP = new Date(ultPedido.getString('created') || '')
+          if (!isNaN(dP.getTime())) {
+            lastPurchase = dP.toISOString().slice(0, 10)
+          }
+        }
+        if (lastPurchase === null) {
+          let ultPago = null
+          try {
+            ultPago = e.app.findFirstRecordByFilter(
+              'financial_receivables',
+              "client_id = '" + p.id.replace(/'/g, "''") + "' && status = 'pago'",
+              '-data_vencimento',
+              1,
+              0,
+            )
+          } catch (errT) {
+            ultPago = null
+          }
+          if (ultPago) {
+            const dT = new Date(ultPago.getString('data_vencimento') || '')
+            if (!isNaN(dT.getTime())) {
+              lastPurchase = dT.toISOString().slice(0, 10)
+            }
+          }
+        }
+      } catch (errLast) {
+        lastPurchase = null
+      }
       result.push({
         id: p.id,
         nome:
@@ -360,12 +434,23 @@ routerAdd(
         restricoes: restricoes,
         dias_sem_comprar: diasSemComprar,
         positivou_mes_corrente: positivouMes,
+        // Data ISO (YYYY-MM-DD) da última compra — fonte documentada no topo
+        // da resposta (campo fonte_last_purchase).
+        last_purchase: lastPurchase,
         rca_id: p.getString('rca_id') || '',
         rca_nome: p.getString('rca_nome') || '',
         empresa_id: p.getString('empresa_id') || '',
       })
     }
-    return e.json(200, { ok: true, total: result.length, clientes: result })
+    return e.json(200, {
+      ok: true,
+      total: result.length,
+      // Fonte usada no cálculo de last_purchase (documentação do contrato):
+      // 1º pedidos FATURADOS em sales_orders; sem faturado, títulos PAGOS em
+      // financial_receivables (data de pagamento/vencimento do título pago).
+      fonte_last_purchase: 'sales_orders(faturado) → financial_receivables(pago)',
+      clientes: result,
+    })
   },
   (e) => {
     e.next()
