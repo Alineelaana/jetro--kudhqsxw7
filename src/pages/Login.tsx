@@ -2,10 +2,19 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/hooks/use-auth'
 import { type FieldErrors } from '@/lib/pocketbase/errors'
-import { Lock, Search, AlertCircle, Loader2, Eye, EyeOff, Clock, Building2 } from 'lucide-react'
+import {
+  Lock,
+  Search,
+  AlertCircle,
+  Loader2,
+  Eye,
+  EyeOff,
+  Clock,
+  Building2,
+  Check,
+} from 'lucide-react'
 import { MfaVerifyScreen } from '@/components/mfa-verify-screen'
 import {
   useBrand,
@@ -18,43 +27,6 @@ import { HURAM_PALETTE } from '@/lib/brand-assets'
 // Logomarca oficial HURAM (anexada pelo usuário)
 import logoHuram from '@/assets/logo-huram-em-verde-e-dourado-1-6c1c1.png'
 
-// Persistência "Lembrar login neste computador": empresa + usuário, NUNCA senha
-const REMEMBER_LOGIN_KEY = 'huram_login_lembrado'
-
-interface RememberedLogin {
-  empresaId: string
-  empresaNome: string
-  username: string
-}
-
-function loadRememberedLogin(): RememberedLogin | null {
-  try {
-    const raw = localStorage.getItem(REMEMBER_LOGIN_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<RememberedLogin>
-    if (!parsed || !parsed.username) return null
-    return {
-      empresaId: parsed.empresaId || '',
-      empresaNome: parsed.empresaNome || '',
-      username: parsed.username,
-    }
-  } catch {
-    return null
-  }
-}
-
-function saveRememberedLogin(data: RememberedLogin | null) {
-  try {
-    if (!data) {
-      localStorage.removeItem(REMEMBER_LOGIN_KEY)
-      return
-    }
-    localStorage.setItem(REMEMBER_LOGIN_KEY, JSON.stringify(data))
-  } catch {
-    // localStorage indisponível: ignora silenciosamente
-  }
-}
-
 function normalizeText(value: string): string {
   return value
     .normalize('NFD')
@@ -63,32 +35,54 @@ function normalizeText(value: string): string {
     .trim()
 }
 
-/** Resolve a empresa digitada por nome/nome fantasia/razão social/marca/código */
-export function resolverEmpresaPorTexto(
-  termo: string,
-  empresas: EmpresaBrand[],
-): EmpresaBrand | null {
+/** Nome de exibição da empresa (marca > fantasia > nome) */
+export function nomeEmpresa(e: EmpresaBrand): string {
+  return e.marca_nome_exibicao?.trim() || e.nome_fantasia?.trim() || e.name || ''
+}
+
+/**
+ * Resolve TODAS as empresas que casam com o termo digitado, por nome,
+ * nome fantasia, razão social, marca de exibição ou código (sem acento,
+ * insensível a maiúsculas). Casamentos exatos vêm primeiro; sem limite
+ * artificial de resultados.
+ */
+export function resolverEmpresasPorTexto(termo: string, empresas: EmpresaBrand[]): EmpresaBrand[] {
   const t = normalizeText(termo)
-  if (!t || !empresas.length) return null
+  if (!t || !empresas.length) return []
   const campos = (e: EmpresaBrand) =>
     [e.name, e.nome_fantasia, e.razao_social, e.marca_nome_exibicao, e.code].filter(
       (f): f is string => !!f && !!f.trim(),
     )
-  const exata = empresas.find((e) => campos(e).some((f) => normalizeText(f) === t))
-  if (exata) return exata
-  return empresas.find((e) => campos(e).some((f) => normalizeText(f).includes(t))) || null
+  const exatas: EmpresaBrand[] = []
+  const prefixo: EmpresaBrand[] = []
+  const contem: EmpresaBrand[] = []
+  for (const e of empresas) {
+    if (campos(e).some((f) => normalizeText(f) === t)) exatas.push(e)
+    else if (campos(e).some((f) => normalizeText(f).startsWith(t))) prefixo.push(e)
+    else if (campos(e).some((f) => normalizeText(f).includes(t))) contem.push(e)
+  }
+  return [...exatas, ...prefixo, ...contem]
 }
 
 /** Logo REDONDA da empresa (print 2): upload > fallback oficial > iniciais sobre a cor da marca */
-function EmpresaLogoCircle({ empresa }: { empresa: EmpresaBrand | null }) {
+function EmpresaLogoCircle({
+  empresa,
+  tamanho = 'md',
+}: {
+  empresa: EmpresaBrand | null
+  tamanho?: 'sm' | 'md'
+}) {
+  const box = tamanho === 'sm' ? 'w-10 h-10 text-sm shrink-0' : 'w-14 h-14 text-lg shrink-0'
   const corFundo = empresa?.marca_cor_primaria?.trim() || HURAM_PALETTE.green
   if (!empresa) {
     return (
       <div
-        className="w-14 h-14 rounded-full flex items-center justify-center border-2 border-[#C69B45]/50 bg-[#063D30]/5"
+        className={`${box} rounded-full flex items-center justify-center border-2 border-[#C69B45]/50 bg-[#063D30]/5`}
         aria-hidden="true"
       >
-        <Building2 className="w-6 h-6 text-[#063D30]/40" />
+        <Building2
+          className={tamanho === 'sm' ? 'w-4 h-4 text-[#063D30]/40' : 'w-6 h-6 text-[#063D30]/40'}
+        />
       </div>
     )
   }
@@ -101,9 +95,9 @@ function EmpresaLogoCircle({ empresa }: { empresa: EmpresaBrand | null }) {
       <img
         src={logoSrc}
         alt={`Logomarca de ${empresa.name}`}
-        width={56}
-        height={56}
-        className="w-14 h-14 rounded-full object-cover object-center border-2 border-[#C69B45] shadow-md bg-white"
+        width={tamanho === 'sm' ? 40 : 56}
+        height={tamanho === 'sm' ? 40 : 56}
+        className={`${box} rounded-full object-cover object-center border-2 border-[#C69B45] shadow-md bg-white`}
         loading="eager"
       />
     )
@@ -118,7 +112,7 @@ function EmpresaLogoCircle({ empresa }: { empresa: EmpresaBrand | null }) {
     .join('')
   return (
     <div
-      className="w-14 h-14 rounded-full flex items-center justify-center border-2 border-[#C69B45] shadow-md text-white font-bold text-lg select-none"
+      className={`${box} rounded-full flex items-center justify-center border-2 border-[#C69B45] shadow-md text-white font-bold select-none`}
       style={{ backgroundColor: corFundo }}
       aria-label={`Logomarca de ${nome} (iniciais)`}
       role="img"
@@ -138,29 +132,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [empresaInput, setEmpresaInput] = useState('')
   const [empresaResolvida, setEmpresaResolvida] = useState<EmpresaBrand | null>(null)
+  const [empresaResultados, setEmpresaResultados] = useState<EmpresaBrand[]>([])
   const [empresaNaoEncontrada, setEmpresaNaoEncontrada] = useState(false)
-  const [lembrarLogin, setLembrarLogin] = useState(false)
   const [error, setError] = useState('')
   const [inactivityNotice, setInactivityNotice] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
-
-  // Pré-preenchimento do "lembrar login" (empresa + usuário, nunca senha)
-  useEffect(() => {
-    const saved = loadRememberedLogin()
-    if (!saved) return
-    setUsername(saved.username)
-    setLembrarLogin(true)
-    if (saved.empresaNome) setEmpresaInput(saved.empresaNome)
-  }, [])
-
-  // Quando a lista de empresas carregar, resolve a empresa salva pelo id
-  useEffect(() => {
-    const saved = loadRememberedLogin()
-    if (!saved?.empresaId || !empresasDisponiveis.length) return
-    const encontrada = empresasDisponiveis.find((e) => e.id === saved.empresaId)
-    if (encontrada) setEmpresaResolvida(encontrada)
-  }, [empresasDisponiveis])
 
   // Captura mensagem de inatividade se redirecionado pelo InactivityTracker
   useEffect(() => {
@@ -183,11 +160,26 @@ export default function LoginPage() {
     if (Object.keys(fieldErrors).length > 0) setFieldErrors({})
   }
 
-  /** Ação da lupa: carrega a logo redonda da empresa digitada */
+  /** Ação da lupa: lista TODAS as empresas que casam com o termo digitado */
   const handleBuscarEmpresa = () => {
-    const encontrada = resolverEmpresaPorTexto(empresaInput, empresasDisponiveis)
-    setEmpresaResolvida(encontrada)
-    setEmpresaNaoEncontrada(!!empresaInput.trim() && !encontrada)
+    const resultados = resolverEmpresasPorTexto(empresaInput, empresasDisponiveis)
+    setEmpresaResultados(resultados)
+    setEmpresaNaoEncontrada(!!empresaInput.trim() && resultados.length === 0)
+    if (resultados.length === 1) {
+      // Casamento único: já seleciona (comportamento da versão anterior)
+      selecionarEmpresa(resultados[0])
+      return
+    }
+    setEmpresaResolvida(null)
+  }
+
+  /** Clique numa empresa da lista de resultados: seleciona e fecha a lista */
+  const selecionarEmpresa = (empresa: EmpresaBrand) => {
+    setEmpresaResolvida(empresa)
+    setEmpresaInput(nomeEmpresa(empresa))
+    setEmpresaResultados([])
+    setEmpresaNaoEncontrada(false)
+    clearErrors()
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -200,14 +192,9 @@ export default function LoginPage() {
     // Empresa digitada (opcional): resolve por texto e aplica o gate de vínculo no login()
     const empresaFinal = empresaInput.trim()
       ? empresaResolvida &&
-        normalizeText(empresaInput) ===
-          normalizeText(
-            empresaResolvida.marca_nome_exibicao ||
-              empresaResolvida.nome_fantasia ||
-              empresaResolvida.name,
-          )
+        normalizeText(empresaInput) === normalizeText(nomeEmpresa(empresaResolvida))
         ? empresaResolvida
-        : resolverEmpresaPorTexto(empresaInput, empresasDisponiveis)
+        : (resolverEmpresasPorTexto(empresaInput, empresasDisponiveis)[0] ?? null)
       : null
     if (empresaInput.trim() && !empresaFinal) {
       setError('Empresa não encontrada. Verifique o nome digitado ou clique na lupa.')
@@ -233,18 +220,6 @@ export default function LoginPage() {
     if (empresaFinal) {
       setEmpresaAtivaId(empresaFinal.id)
     }
-    // "Lembrar login": grava empresa + usuário (NUNCA a senha)
-    saveRememberedLogin(
-      lembrarLogin
-        ? {
-            empresaId: empresaFinal?.id || '',
-            empresaNome: empresaFinal
-              ? empresaFinal.marca_nome_exibicao || empresaFinal.nome_fantasia || empresaFinal.name
-              : '',
-            username: username.trim(),
-          }
-        : null,
-    )
     navigate('/admin')
   }
 
@@ -323,7 +298,7 @@ export default function LoginPage() {
               </p>
 
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                {/* Campo: EMPRESA (com lupa de busca da logo) */}
+                {/* Campo: EMPRESA (com lupa de busca e lista de resultados clicáveis) */}
                 <div className="space-y-1.5 text-left">
                   <Label htmlFor="login-empresa" className="text-sm font-semibold text-[#063D30]">
                     Empresa
@@ -339,6 +314,7 @@ export default function LoginPage() {
                         onChange={(e) => {
                           setEmpresaInput(e.target.value)
                           setEmpresaNaoEncontrada(false)
+                          if (empresaResultados.length) setEmpresaResultados([])
                           clearErrors()
                         }}
                         placeholder="Digite a empresa que deseja acessar"
@@ -350,7 +326,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={handleBuscarEmpresa}
                       className="shrink-0 h-11 w-11 rounded-xl flex items-center justify-center text-white bg-[#063D30] hover:bg-[#116B50] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45]"
-                      aria-label="Buscar logo da empresa digitada"
+                      aria-label="Buscar empresas pelo nome digitado"
                       title="Buscar empresa"
                     >
                       <Search className="w-4.5 h-4.5" />
@@ -362,27 +338,60 @@ export default function LoginPage() {
                     ))}
                   </datalist>
 
-                  {/* Logo REDONDA da empresa abaixo do campo (exibida ao clicar na lupa) */}
-                  {(empresaResolvida || empresaNaoEncontrada) && (
+                  {/* Lista de resultados da busca: clique seleciona a empresa */}
+                  {empresaResultados.length > 0 && (
+                    <ul
+                      className="mt-2 border border-[#063D30]/15 rounded-xl divide-y divide-[#063D30]/10 bg-white shadow-sm overflow-hidden"
+                      aria-label="Empresas encontradas"
+                    >
+                      {empresaResultados.map((empresa) => (
+                        <li key={empresa.id}>
+                          <button
+                            type="button"
+                            onClick={() => selecionarEmpresa(empresa)}
+                            className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-[#063D30]/5 focus-visible:outline-none focus-visible:bg-[#063D30]/5 transition-colors"
+                            aria-label={`Selecionar empresa ${nomeEmpresa(empresa)}`}
+                          >
+                            <EmpresaLogoCircle empresa={empresa} tamanho="sm" />
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-[#063D30] truncate">
+                                {nomeEmpresa(empresa)}
+                              </span>
+                              <span className="block text-xs text-[#063D30]/60 truncate">
+                                {empresa.razao_social || empresa.name}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {/* Aviso: nenhuma empresa casou com o termo */}
+                  {empresaNaoEncontrada && !empresaResolvida && (
+                    <div className="flex items-center gap-3 pt-2 pl-1">
+                      <EmpresaLogoCircle empresa={null} />
+                      <p className="text-xs text-red-700 font-medium">
+                        Empresa não encontrada. Verifique o nome digitado.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Empresa SELECIONADA: logo REDONDA + nome/razão social abaixo do campo */}
+                  {empresaResolvida && !empresaResultados.length && (
                     <div className="flex items-center gap-3 pt-2 pl-1">
                       <EmpresaLogoCircle empresa={empresaResolvida} />
                       <div className="min-w-0">
-                        {empresaResolvida ? (
-                          <>
-                            <p className="text-sm font-semibold text-[#063D30] truncate">
-                              {empresaResolvida.marca_nome_exibicao ||
-                                empresaResolvida.nome_fantasia ||
-                                empresaResolvida.name}
-                            </p>
-                            <p className="text-xs text-[#063D30]/60 truncate">
-                              {empresaResolvida.razao_social || empresaResolvida.name}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-xs text-red-700 font-medium">
-                            Empresa não encontrada. Verifique o nome digitado.
-                          </p>
-                        )}
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-[#063D30] truncate">
+                          <Check
+                            className="w-3.5 h-3.5 text-[#116B50] shrink-0"
+                            aria-hidden="true"
+                          />
+                          {nomeEmpresa(empresaResolvida)}
+                        </p>
+                        <p className="text-xs text-[#063D30]/60 truncate">
+                          {empresaResolvida.razao_social || empresaResolvida.name}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -444,22 +453,6 @@ export default function LoginPage() {
                     <p className="text-xs text-red-600 font-medium pl-1">{fieldErrors.password}</p>
                   )}
                 </div>
-
-                {/* Lembrar login neste computador (empresa + usuário, nunca a senha) */}
-                <label
-                  htmlFor="login-lembrar"
-                  className="flex items-center gap-2.5 cursor-pointer select-none py-0.5"
-                >
-                  <Checkbox
-                    id="login-lembrar"
-                    checked={lembrarLogin}
-                    onCheckedChange={(checked) => setLembrarLogin(checked === true)}
-                    className="border-[#063D30]/40 data-[state=checked]:bg-[#063D30] data-[state=checked]:border-[#063D30]"
-                  />
-                  <span className="text-sm text-[#063D30]/80">
-                    Lembrar meu acesso neste computador
-                  </span>
-                </label>
 
                 {/* Aviso de inatividade */}
                 {inactivityNotice && (
