@@ -91,6 +91,7 @@ interface ItemRow extends SalesOrderItem {
   cost_replacement?: string // Somente leitura
   ncm?: string
   margin_percent?: string
+  flex?: string // Percentual de FLEX aplicado ao item
 }
 
 const emptyItem: ItemRow = {
@@ -111,6 +112,20 @@ const emptyItem: ItemRow = {
   cost_replacement: '0',
   ncm: '',
   margin_percent: '0',
+  flex: '0',
+}
+
+/**
+ * Mapeia o tipo de operação do formulário para a natureza usada nas regras
+ * (users.naturezas_autorizadas): "Venda Padrão" → venda, "Bonificação" →
+ * bonificacao, "Consumo Próprio" → consumo_proprio. Qualquer variação com
+ * "bonifica" é tratada como bonificação.
+ */
+const mapNaturezaPedido = (operationType?: string): string => {
+  const t = (operationType || '').trim().toLowerCase()
+  if (t.includes('bonifica')) return 'bonificacao'
+  if (t.includes('consumo')) return 'consumo_proprio'
+  return 'venda'
 }
 
 export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }: Props) {
@@ -148,6 +163,9 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   // migração 0386; fallback 10). Lido via GET /flex-config quando a empresa é
   // do grupo Gran Romano (única com a regra FLEX, igual ao backend).
   const [flexLimitePercent, setFlexLimitePercent] = useState(10)
+  // Id da empresa resolvida por marca_nome_exibicao — passado ao
+  // validateFlexItems para aplicar a regra só nas empresas do grupo Gran Romano.
+  const [flexEmpresaId, setFlexEmpresaId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -243,9 +261,13 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
           .getFirstListItem(`marca_nome_exibicao = "${empresaNome.replace(/"/g, '')}"`)
           .catch(() => null)
         if (!emp) {
-          if (!cancelled) setFlexLimitePercent(10)
+          if (!cancelled) {
+            setFlexLimitePercent(10)
+            setFlexEmpresaId(null)
+          }
           return
         }
+        if (!cancelled) setFlexEmpresaId(emp.id)
         const res = await pb.send<{
           flex_percent_limite?: number
         }>('/backend/v1/erp/flex-config?empresa_id=' + encodeURIComponent(emp.id), {})
@@ -254,7 +276,10 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
           setFlexLimitePercent(isNaN(lim) || lim <= 0 ? 10 : lim)
         }
       } catch {
-        if (!cancelled) setFlexLimitePercent(10)
+        if (!cancelled) {
+          setFlexLimitePercent(10)
+          setFlexEmpresaId(null)
+        }
       }
     }
     loadFlexLimite()
@@ -631,6 +656,7 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   const handleSaveOrder = async (targetStatus: string) => {
     // Se for validar ou confirmar, executa o motor primeiro
     let commercialPending = false
+    let flexPending = false
     let approvalReasonsList = approvalReasons
     if (targetStatus === 'Confirmado' || targetStatus === 'Aguardando Aprovação') {
       const val = runValidation()
@@ -670,6 +696,54 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
         }
         targetStatus = 'Aguardando Aprovação'
       }
+
+      // NATUREZA: o vendedor precisa estar autorizado a digitar a natureza do
+      // pedido (users.autorizado_digitar_pedidos/naturezas_autorizadas).
+      // "venda" é sempre autorizada; as demais exigem a flag.
+      const natureza = mapNaturezaPedido(form.operation_type)
+      if (
+        !isNaturezaAutorizada({
+          autorizadoDigitarPedidos: autorizadoDigitar,
+          naturezasAutorizadas,
+          natureza,
+        })
+      ) {
+        const msg = `Vendedor ${form.salesperson_name || '—'} sem autorização para digitar pedidos de natureza "${natureza}". Solicite a liberação ao administrador (Configurações → Usuários).`
+        setValidationErrors([msg])
+        toast.error(msg)
+        return
+      }
+
+      // FLEX por item (empresa do grupo Gran Romano): |flex| acima do limite
+      // configurado bloqueia a gravação; dentro do limite grava o pedido como
+      // pendente de análise comercial — mesma regra do backend (POST /pedidos).
+      const flexResult = validateFlexItems({
+        empresaId: flexEmpresaId,
+        limitePercent: flexLimitePercent,
+        items: items.map((it) => {
+          const qty = parseFloat(it.quantity) || 0
+          const unitP = parseFloat(it.unit_price) || 0
+          const pct = parseFloat(it.flex || '0') || 0
+          return {
+            product: it.product,
+            quantity: qty,
+            unit_price: unitP,
+            flex: (pct / 100) * (qty * unitP),
+          }
+        }),
+      })
+      if (flexResult.erros.length > 0) {
+        setValidationErrors(flexResult.erros)
+        toast.error(
+          'FLEX acima do limite configurado — corrija os itens destacados antes de salvar.',
+        )
+        return
+      }
+      if (flexResult.flexAplicado) {
+        flexPending = true
+        commercialPending = true
+        targetStatus = 'Aguardando Aprovação'
+      }
     }
 
     setSaving(true)
@@ -702,9 +776,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
         bonificacao: isBonificacao,
         linked_order_number: isBonificacao ? (form.linked_order_number || '').trim() : '',
         restricao_motivo: commercialPending
-          ? isBonificacao
-            ? BONIFICACAO_PENDING_REASON
-            : COMMERCIAL_ANALYSIS_PENDING_REASON
+          ? flexPending
+            ? FLEX_PENDING_REASON
+            : isBonificacao
+              ? BONIFICACAO_PENDING_REASON
+              : COMMERCIAL_ANALYSIS_PENDING_REASON
           : ((order as unknown as Record<string, unknown> | null)?.restricao_motivo as
               | string
               | undefined) || '',
@@ -725,9 +801,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
             user: userName,
             date: new Date().toISOString(),
             note: commercialPending
-              ? isBonificacao
-                ? BONIFICACAO_PENDING_REASON
-                : COMMERCIAL_ANALYSIS_PENDING_REASON
+              ? flexPending
+                ? FLEX_PENDING_REASON
+                : isBonificacao
+                  ? BONIFICACAO_PENDING_REASON
+                  : COMMERCIAL_ANALYSIS_PENDING_REASON
               : approvalReasonsList.length > 0
                 ? `Motivos de alçada: ${approvalReasonsList.join('; ')}`
                 : '',
@@ -765,9 +843,11 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
                 ? approvalReasonsList
                 : commercialPending
                   ? [
-                      isBonificacao
-                        ? BONIFICACAO_PENDING_REASON
-                        : COMMERCIAL_ANALYSIS_PENDING_REASON,
+                      flexPending
+                        ? FLEX_PENDING_REASON
+                        : isBonificacao
+                          ? BONIFICACAO_PENDING_REASON
+                          : COMMERCIAL_ANALYSIS_PENDING_REASON,
                     ]
                   : ['Alçada comercial / desconto / crédito'],
           })
@@ -1135,6 +1215,7 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
                     <th className="p-2 text-right w-24">Estoque</th>
                     <th className="p-2 text-right w-28">Preço Unit.</th>
                     <th className="p-2 text-right w-24">Desconto</th>
+                    <th className="p-2 text-right w-20">FLEX %</th>
                     <th className="p-2 text-right w-24 bg-muted/40 font-mono">Custo Médio*</th>
                     <th className="p-2 text-right w-20">Margem %</th>
                     <th className="p-2 text-right w-28">Subtotal</th>
@@ -1199,6 +1280,16 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
                           value={it.discount}
                           onChange={(e) => updateItem(idx, 'discount', e.target.value)}
                           className="h-8 text-xs text-right"
+                        />
+                      </td>
+                      <td className="p-1.5">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={it.flex || '0'}
+                          onChange={(e) => updateItem(idx, 'flex', e.target.value)}
+                          className="h-8 text-xs text-right"
+                          aria-label={`FLEX % do item ${idx + 1}`}
                         />
                       </td>
                       {/* CUSTO MÉDIO OFICIAL SOMENTE LEITURA */}
