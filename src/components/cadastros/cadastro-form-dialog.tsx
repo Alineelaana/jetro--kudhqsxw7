@@ -30,6 +30,7 @@ import { consultarCNPJPublico, formatarCNPJ, CnpjLookupError } from '@/services/
 import type { CadastroConfig, CadastroRecord, CadastroField } from '@/lib/cadastros-types'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
 
 interface Props {
   config: CadastroConfig
@@ -95,13 +96,24 @@ function FieldInput({
     )
   }
   if (field.type === 'file') {
+    // Upload de arquivo real: o File selecionado é repassado como File (não só o
+    // nome) para o submit, que o envia via multipart — ex.: marca_logo da empresa.
     return (
-      <input
-        type="file"
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.files?.[0]?.name || '')}
-        className="block w-full text-sm text-muted-foreground file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-[#005B2E] file:text-white hover:file:bg-[#01361D]"
-      />
+      <div className="flex items-center gap-3">
+        <input
+          type="file"
+          disabled={disabled}
+          aria-label={field.label}
+          onChange={(e) => {
+            const file = e.target.files?.[0] || null
+            onChange(file ? ({ __file: true, file, name: file.name } as unknown as string) : '')
+          }}
+          className="block w-full text-sm text-muted-foreground file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-[#005B2E] file:text-white hover:file:bg-[#01361D]"
+        />
+        {typeof value === 'string' && value ? (
+          <span className="text-xs text-muted-foreground truncate max-w-[16rem]">{value}</span>
+        ) : null}
+      </div>
     )
   }
   return (
@@ -136,7 +148,9 @@ export function CadastroFormDialog({
   const { user } = useAuth()
   const userName = (user?.name as string) || (user?.email as string) || 'Sistema'
   const [form, setForm] = useState<Record<string, string | boolean>>({})
-  const [files, setFiles] = useState<Record<string, File | null>>({})
+  const [files, setFiles] = useState<
+    Record<string, { __file: true; file: File; name: string } | null>
+  >({})
   const [submitting, setSubmitting] = useState(false)
   const [searchingCnpj, setSearchingCnpj] = useState(false)
   const [cnpjFeedback, setCnpjFeedback] = useState<{
@@ -225,7 +239,8 @@ export function CadastroFormDialog({
 
   const setField = (name: string, value: string | boolean) =>
     setForm((p) => ({ ...p, [name]: value }))
-  const setFile = (name: string, file: File | null) => setFiles((p) => ({ ...p, [name]: file }))
+  const setFile = (name: string, file: { __file: true; file: File; name: string } | null) =>
+    setFiles((p) => ({ ...p, [name]: file }))
 
   const handleConsultarCnpj = async () => {
     const rawCnpj = String(form.cnpj || '').trim()
@@ -390,8 +405,12 @@ export function CadastroFormDialog({
           val = resolvedName
         }
 
-        if (field.type === 'file' && files[field.name]) {
-          fd.append(field.name, files[field.name]!)
+        if (field.type === 'file') {
+          // Envia o File real apenas quando o usuário escolheu um arquivo novo;
+          // sem novo upload, o campo é omitido e o PocketBase preserva o arquivo atual.
+          if (files[field.name]) {
+            fd.append(field.name, files[field.name]!.file, files[field.name]!.name)
+          }
         } else if (field.type === 'switch') {
           fd.append(field.name, String(val ?? false))
         } else if (val !== undefined && val !== null) {
@@ -413,8 +432,13 @@ export function CadastroFormDialog({
       }
       onSuccess()
       onOpenChange(false)
-    } catch {
-      toast({ title: 'Erro ao salvar', variant: 'destructive' })
+    } catch (err) {
+      const detail = getErrorMessage(err)
+      toast({
+        title: 'Erro ao salvar',
+        description: detail && detail !== 'An unexpected error occurred.' ? detail : undefined,
+        variant: 'destructive',
+      })
     }
     setSubmitting(false)
   }
@@ -618,7 +642,11 @@ export function CadastroFormDialog({
                     field={field}
                     value={form[field.name] ?? (field.type === 'switch' ? false : '')}
                     onChange={(v) => {
-                      if (field.type === 'file') setFile(field.name, v as unknown as File | null)
+                      if (field.type === 'file')
+                        setFile(
+                          field.name,
+                          v as unknown as { __file: true; file: File; name: string } | null,
+                        )
                       else if (field.name === 'cnpj') setField(field.name, formatarCNPJ(String(v)))
                       else setField(field.name, v)
                     }}

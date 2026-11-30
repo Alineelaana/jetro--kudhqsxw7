@@ -5,8 +5,8 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/cadastros/empresas',
     title: 'Cadastro de Empresas',
     moduleGroup: 'Organização',
-    docVersion: '1.8.1',
-    lastUpdated: '2026-11-27',
+    docVersion: '1.9.0',
+    lastUpdated: '2026-11-30',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
@@ -16,7 +16,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     features: {
       title: 'Funcionalidades',
       content:
-        '- Listagem via JetroTable com código, nome (com razão social como subtítulo), CNPJ, unidade (badge Matriz/Filial com indicação da matriz vinculada), data de cadastro, situação e responsável.\n- Coluna "Ações" fixa à direita (sticky), sempre visível mesmo com rolagem horizontal da tabela; é excluída automaticamente das exportações (Excel/PDF).\n- Ações por linha: Visualizar, Editar, Duplicar, Ativar/Inativar e Excluir. "Editar" abre o CadastroFormDialog em modo edição com todos os campos preenchidos (incluindo CNPJ com busca automática, unidade e situação), salvando pelo mesmo fluxo do "Novo Cadastro"; a lista reflete o valor novo sem recarregar a página (reload + realtime).\n- Busca por código, nome, CNPJ ou razão social e filtro de status (Todos/Ativo/Inativo).\n- Botão "Baixar Modelo Excel", "Importar Excel" (com prévia e validação) e "Exportar".\n- Botão "Novo Cadastro" abre o mesmo formulário em modo criação.',
+        '- Listagem via JetroTable com código, nome (com razão social como subtítulo), CNPJ, unidade (badge Matriz/Filial com indicação da matriz vinculada), data de cadastro, situação e responsável.\n- Coluna "Ações" fixa à direita (sticky), sempre visível mesmo com rolagem horizontal da tabela; é excluída automaticamente das exportações (Excel/PDF).\n- Ações por linha: Visualizar, Editar, Duplicar, Ativar/Inativar e Excluir. "Editar" abre o CadastroFormDialog em modo edição com todos os campos preenchidos (incluindo CNPJ com busca automática, unidade e situação), salvando pelo mesmo fluxo do "Novo Cadastro"; a lista reflete o valor novo sem recarregar a página (reload + realtime).\n- Busca por código, nome, CNPJ ou razão social e filtro de status (Todos/Ativo/Inativo).\n- Botão "Baixar Modelo Excel", "Importar Excel" (com prévia e validação) e "Exportar".\n- Botão "Novo Cadastro" abre o mesmo formulário em modo criação.\n- Upload de logomarca no diálogo: os campos de arquivo "Logo" (logo) e "Logo Oficial da Marca" (marca_logo) enviam o arquivo binário real via multipart/form-data (PocketBase grava na coleção empresas); ao reabrir o cadastro, o nome do arquivo gravado é exibido ao lado do botão "Escolher arquivo". Editar sem escolher novo arquivo preserva a logo atual (o campo é omitido do payload — nunca é enviado o nome como texto). A marca_logo alimentam a lupa do login (logo redonda da empresa) e o herdeiro de identidade visual das filiais.',
     },
     businessRules: {
       title: 'Regras de Negócio',
@@ -50,7 +50,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Falhas de listagem exibem lista vazia; falhas de gravação exibem toast de erro sem fechar o formulário.\n- Importação reporta erros linha a linha na prévia (CNPJ inválido, duplicidade).',
+        '- Falhas de listagem exibem lista vazia; falhas de gravação exibem toast de erro com a mensagem retornada pelo PocketBase, sem fechar o formulário.\n- Importação reporta erros linha a linha na prévia (CNPJ inválido, duplicidade).',
     },
   },
 
