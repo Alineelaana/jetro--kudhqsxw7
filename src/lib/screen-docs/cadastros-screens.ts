@@ -854,7 +854,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/cadastros/redes-clientes',
     title: 'Redes de Clientes',
     moduleGroup: 'Pessoas',
-    docVersion: '1.1.0',
+    docVersion: '1.2.0',
     lastUpdated: '2026-11-30',
     author: 'Engenharia de Software Huram',
     objective: {
@@ -870,7 +870,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Código sequencial da rede: numérico de 4 dígitos, gerado atomicamente pelo contador da coleção `numerations` (document_type "client_networks"), reservado na abertura do formulário novo — o código exibido é exatamente o gravado ao salvar. Código é imutável na edição e o índice único do banco impede repetição.\n- Mínimo de 2 clientes por rede: o salvamento é bloqueado com mensagem clara se menos de 2 clientes estiverem marcados.\n- Nome da rede é obrigatório.\n- Propagação do vínculo: ao salvar a rede, o hook de servidor network_member_sync.js grava o network_id da rede no cadastro (partners) de cada cliente marcado e LIMPA o network_id dos clientes desmarcados — o vínculo fica visível ao reabrir o cliente.\n- Bonificação por rede: um pedido de bonificação é válido quando o cliente beneficiado pertence à mesma rede do cliente do pedido de venda vinculado (mesmo dia), regra sameNetworkExtended aplicada no editor de pedidos e no POST /pedidos da integração AvatarFV.\n- Tabela de preço exclusiva por rede: uma tabela marcada como da rede (price_tables.network_id) só pode ser usada por clientes daquela rede; pedido de cliente fora da rede com essa tabela é recusado — erro impeditivo no editor de pedidos e 422 no POST /pedidos.\n- Exclusão da rede não apaga os clientes: o hook limpa o network_id dos parceiros vinculados.',
+        '- Código sequencial da rede: numérico de 4 dígitos, gerado atomicamente pelo contador da coleção `numerations` (document_type "client_networks"), reservado na abertura do formulário novo — o código exibido é exatamente o gravado ao salvar. Código é imutável na edição e o índice único do banco impede repetição.\n- Mínimo de 2 clientes por rede: o salvamento é bloqueado com mensagem clara se menos de 2 clientes estiverem marcados.\n- Nome da rede é obrigatório.\n- Propagação do vínculo: ao salvar a rede, o hook de servidor network_member_sync.js grava o network_id da rede no cadastro (partners) de cada cliente marcado e LIMPA o network_id dos clientes desmarcados — o vínculo fica visível ao reabrir o cliente.\n- Bonificação por rede (IMPLEMENTADA no editor interno de pedidos): ao salvar um pedido de bonificação, o editor carrega o client_networks e o partner do cliente vinculado; se o cliente beneficiado não pertence à mesma rede do cliente do pedido de venda (mesmo dia), o salvamento é bloqueado com erro impeditivo (bloqueio em handleSaveOrder).\n- Tabela de preço exclusiva por rede (IMPLEMENTADA no editor interno de pedidos): uma tabela marcada como da rede (price_tables.network_id) só aparece/é aceita para clientes daquela rede; se o cliente do pedido não pertence à rede da tabela (nem a tabela é global), o salvamento é bloqueado com erro impeditivo.\n- Tabela de preço exclusiva por rede na integração AvatarFV (IMPLEMENTADA no POST /pedidos v1): a rota /backend/v1/erp/pedidos lê a tabela de preço do body (price_table_id/tabela_preco_id/tabela_id); se a tabela é exclusiva de uma rede e o cliente do pedido não pertence a essa rede, responde 422 "Tabela de preço exclusiva de outra rede de clientes" e o pedido não é criado.\n- Propagação rede→clientes via hook network_member_sync.js: IMPLEMENTADA (hook em client_networks grava/limpa partners.network_id ao salvar a rede); prova runtime completa (gravação de rede com clientes ao vivo) ainda pendente — comportamento descrito conforme o código do hook.\n- Exclusão da rede não apaga os clientes: o hook limpa o network_id dos parceiros vinculados.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
@@ -885,7 +885,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     integrations: {
       title: 'Integrações',
       content:
-        '- Rota backend `/backend/v1/cadastro-code/redes/next` (hook `cadastro_code_next_redes.js`): numeração atômica do código da rede.\n- Hook de servidor `network_member_sync.js`: propagação/limpeza de partners.network_id ao salvar a rede.\n- Editor de pedidos (`sales-order-standard-editor.tsx`) e POST /pedidos do AvatarFV: regra sameNetworkExtended de bonificação por rede e validação de tabela de preço exclusiva de rede.',
+        '- Rota backend `/backend/v1/cadastro-code/redes/next` (hook `cadastro_code_next_redes.js`): numeração atômica do código da rede.\n- Hook de servidor `network_member_sync.js`: propagação/limpeza de partners.network_id ao salvar a rede.\n- Editor de pedidos (`sales-order-standard-editor.tsx`): regra sameNetworkExtended de bonificação por rede e validação de tabela de preço exclusiva de rede — IMPLEMENTADAS no save do pedido.\n- POST /pedidos do AvatarFV (`/backend/v1/erp/pedidos`, hook `avatarfv_api.js`): validação de tabela de preço exclusiva de rede — IMPLEMENTADA, responde 422 sem criar o pedido.',
     },
     permissions: {
       title: 'Permissões',

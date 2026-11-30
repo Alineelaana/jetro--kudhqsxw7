@@ -740,6 +740,59 @@ routerAdd(
       }
     }
 
+    // --- REDES DE CLIENTES: tabela de preço exclusiva de rede ---
+    // Tabela com price_tables.network_id preenchido só vale para clientes
+    // daquela rede (partners.network_id — direto ou via client_networks).
+    // Tabela de outra rede: 422 e NADA é gravado. Tabela global (network_id
+    // vazio) ou da própria rede do cliente: segue o fluxo normal. O id da
+    // tabela chega no body (price_table_id / tabela_preco_id / tabela_id);
+    // se não vier, nada a validar aqui.
+    let tabelaPrecoId = String(
+      body.price_table_id || body.tabela_preco_id || body.tabela_id || '',
+    ).trim()
+    if (tabelaPrecoId !== '' && clienteId !== '') {
+      let tabelaPreco = null
+      try {
+        tabelaPreco = e.app.findRecordById('price_tables', tabelaPrecoId)
+      } catch (errTab) {
+        tabelaPreco = null
+      }
+      if (tabelaPreco) {
+        const redeTabela = String(tabelaPreco.getString('network_id') || '').trim()
+        if (redeTabela !== '') {
+          let redeCliente = ''
+          try {
+            redeCliente = String(
+              e.app.findRecordById('partners', clienteId).getString('network_id') || '',
+            ).trim()
+          } catch (errCli) {
+            redeCliente = ''
+          }
+          // Cobre também clientes sem vínculo direto que pertencem à rede
+          // (client_networks): mesmo network_id em qualquer caminho valida.
+          if (redeCliente === '') {
+            try {
+              const naRede = e.app.findFirstRecordByFilter(
+                'client_networks',
+                "partner_ids ?= '" + clienteId.replace(/'/g, "''") + "'",
+              )
+              if (naRede && String(naRede.id) === redeTabela) redeCliente = redeTabela
+            } catch (errRede2) {
+              /* sem vínculo na coleção de redes */
+            }
+          }
+          if (redeCliente !== redeTabela) {
+            return e.json(422, {
+              error:
+                'Tabela de preço exclusiva de outra rede de clientes. O cliente ' +
+                (clienteNome !== '' ? clienteNome : clienteId) +
+                ' não pertence à rede dessa tabela; pedido recusado, nada gravado. Use a tabela de preço do cliente ou uma tabela global.',
+            })
+          }
+        }
+      }
+    }
+
     // --- Regra FLEX (limite % por item configurável POR EMPRESA, vale para as
     // empresas Gran Romano) ---
     // Nem pra cima nem pra baixo: |flex| <= limite% do valor do item, lido de

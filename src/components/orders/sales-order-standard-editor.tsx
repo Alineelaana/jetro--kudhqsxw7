@@ -686,7 +686,7 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
                 customer_cnpj:
                   String((vendaPartner as Record<string, unknown> | null)?.cnpj || '') ||
                   String((vendaPartner as Record<string, unknown> | null)?.cpf || '') ||
-                  venda.customer_cnpj ||
+                  String((venda as unknown as { customer_cnpj?: string }).customer_cnpj || '') ||
                   '',
               },
               clientNetworks,
