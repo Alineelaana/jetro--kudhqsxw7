@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import pb from '@/lib/pocketbase/client'
+import { translatePbMessage } from '@/lib/pocketbase/translate'
 import { Mail, AlertCircle, CheckCircle, Loader2, ArrowLeft } from 'lucide-react'
 
 export default function AdminPasswordRecovery() {
@@ -24,8 +25,13 @@ export default function AdminPasswordRecovery() {
     try {
       await pb.collection('users').requestPasswordReset(email.trim())
       setSuccess(true)
-    } catch {
-      setError('Não foi possível enviar o e-mail. Verifique o endereço e tente novamente.')
+    } catch (err: unknown) {
+      // Mensagem GENÉRICA: não revela se o e-mail existe ou não.
+      setSuccess(true)
+      const detalhe = translatePbMessage(err instanceof Error ? err.message : undefined)
+      if (detalhe) {
+        console.warn('[recuperar-senha] falha silenciosa do backend:', detalhe)
+      }
     }
     setSubmitting(false)
   }
@@ -43,8 +49,8 @@ export default function AdminPasswordRecovery() {
             <div className="space-y-4 text-center">
               <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
               <p className="text-sm text-foreground">
-                Enviamos um link de recuperação para <strong>{email}</strong>. Verifique sua caixa
-                de entrada.
+                Se este e-mail estiver cadastrado, enviaremos um link de redefinição para{' '}
+                <strong>{email}</strong>. Verifique sua caixa de entrada e a pasta de spam.
               </p>
               <Button asChild variant="outline" className="border-[#063D30] text-[#063D30]">
                 <Link to="/admin">

@@ -3311,10 +3311,7 @@ const App = () => (
                                     path="/politica-de-licenciamento"
                                     element={<PoliticaLicenciamento />}
                                   />
-                                  <Route
-                                    path="/redefinir-senha"
-                                    element={<UserPasswordReset />}
-                                  />
+                                  <Route path="/redefinir-senha" element={<UserPasswordReset />} />
                                   <Route path="/politica-de-sla" element={<PoliticaSla />} />
                                   <Route
                                     path="/politica-de-backup-continuidade"

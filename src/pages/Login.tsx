@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hooks/use-auth'
@@ -14,6 +14,7 @@ import {
   Clock,
   Building2,
   Check,
+  CheckCircle,
 } from 'lucide-react'
 import { MfaVerifyScreen } from '@/components/mfa-verify-screen'
 import {
@@ -138,6 +139,8 @@ export default function LoginPage() {
   const [inactivityNotice, setInactivityNotice] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  // Banner "senha alterada com sucesso" ao voltar da tela de redefinição
+  const [resetNotice, setResetNotice] = useState<string | null>(null)
 
   // Captura mensagem de inatividade se redirecionado pelo InactivityTracker
   useEffect(() => {
@@ -145,6 +148,10 @@ export default function LoginPage() {
     if (state?.inactivityMessage) {
       setInactivityNotice(state.inactivityMessage)
       window.history.replaceState({}, document.title)
+    }
+    // Mensagem de sucesso vinda da tela de redefinição (/redefinir-senha)
+    if (state?.passwordResetMessage) {
+      setResetNotice(state.passwordResetMessage)
     }
   }, [location.state])
 
@@ -462,6 +469,17 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                {/* Confirmação de redefinição de senha concluída (vinda de /redefinir-senha) */}
+                {resetNotice && (
+                  <div
+                    className="flex items-start gap-2.5 text-xs text-emerald-900 bg-emerald-50 rounded-xl p-3 border border-emerald-300"
+                    role="status"
+                  >
+                    <CheckCircle className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                    <span className="leading-relaxed font-medium">{resetNotice}</span>
+                  </div>
+                )}
+
                 {/* Erro geral */}
                 {error && !hasFieldError && (
                   <div
@@ -491,6 +509,16 @@ export default function LoginPage() {
                     </>
                   )}
                 </button>
+
+                {/* Link "Esqueci minha senha" — fluxo de redefinição via e-mail */}
+                <div className="text-center">
+                  <Link
+                    to="/admin/recuperar-senha"
+                    className="text-xs font-semibold text-[#063D30]/70 hover:text-[#063D30] hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 rounded-sm"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                </div>
 
                 {/* Rodapé do card — mensagem literal do briefing */}
                 <p className="pt-3 border-t border-[#063D30]/10 text-center text-[11px] text-[#063D30]/60">

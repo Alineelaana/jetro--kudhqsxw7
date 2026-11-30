@@ -17,8 +17,7 @@ routerAdd('GET', '/backend/v1/auth/password-reset-template-test', (e) => {
   const url = e.request.url
   const origin = url.scheme + '://' + url.host
   const fakeToken = 'TESTE-TOKEN-123'
-  const resetPath =
-    origin + '/redefinir-senha?token=' + fakeToken + '&email=exemplo%40dominio.com'
+  const resetPath = origin + '/redefinir-senha?token=' + fakeToken + '&email=exemplo%40dominio.com'
 
   const appUrl = $app.settings().meta.appName || 'Huram'
   const html =
@@ -47,7 +46,11 @@ onMailerBeforeRecordResetPasswordSend((e) => {
   const token = e.record.passwordResetToken()
   const email = e.record.email()
   const resetPath =
-    origin + '/redefinir-senha?token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(email)
+    origin +
+    '/redefinir-senha?token=' +
+    encodeURIComponent(token) +
+    '&email=' +
+    encodeURIComponent(email)
 
   const appName = $app.settings().meta.appName || 'Huram'
   const html =

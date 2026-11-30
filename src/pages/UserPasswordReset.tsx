@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import pb from '@/lib/pocketbase/client'
+import { translatePbMessage } from '@/lib/pocketbase/translate'
 import {
   KeyRound,
   AlertCircle,
@@ -62,20 +63,31 @@ export default function UserPasswordReset() {
 
     setSubmitting(true)
     try {
-      await pb.collection('users').confirmPasswordReset(emailParam, token, password)
+      // Assinatura do SDK (pocketbase ~0.26): (token, novaSenha, confirmacao)
+      await pb.collection('users').confirmPasswordReset(token, password, confirm)
       setSuccess(true)
     } catch (err: unknown) {
       const message =
         typeof err === 'object' && err && 'response' in err
           ? String((err as { response?: { message?: string } }).response?.message || '')
-          : ''
+          : err instanceof Error
+            ? err.message
+            : ''
+      const traduzida = translatePbMessage(message)
       if (message.toLowerCase().includes('token')) {
         setError('Token inválido ou expirado. Solicite um novo link de redefinição.')
         setFatal(true)
-      } else if (message.toLowerCase().includes('length')) {
+      } else if (
+        message.toLowerCase().includes('length') ||
+        message.toLowerCase().includes('character')
+      ) {
         setError('A nova senha deve ter pelo menos 8 caracteres.')
       } else {
-        setError('Não foi possível redefinir a senha. Solicite um novo link.')
+        setError(
+          traduzida && traduzida !== message
+            ? traduzida
+            : 'Não foi possível redefinir a senha. Solicite um novo link.',
+        )
       }
     }
     setSubmitting(false)
@@ -93,14 +105,19 @@ export default function UserPasswordReset() {
           {success ? (
             <div className="space-y-4 text-center">
               <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
-              <p className="text-sm text-foreground font-medium">
-                Senha redefinida com sucesso!
-              </p>
+              <p className="text-sm text-foreground font-medium">Senha redefinida com sucesso!</p>
               <p className="text-sm text-muted-foreground">
                 Use sua nova senha para entrar no sistema.
               </p>
+              {/* O login do Huram fica na rota raiz "/" (RootRoute: sem sessão → login) */}
               <Button asChild className="bg-[#063D30] hover:bg-[#042820] text-white font-bold">
-                <Link to="/admin">
+                <Link
+                  to="/"
+                  state={{
+                    passwordResetMessage:
+                      'Senha alterada com sucesso! Faça login com a sua nova senha.',
+                  }}
+                >
                   <ArrowLeft className="w-4 h-4 mr-2" /> Ir para o login
                 </Link>
               </Button>
@@ -182,7 +199,11 @@ export default function UserPasswordReset() {
                 )}
               </Button>
               <Link
-                to="/admin"
+                to="/"
+                state={{
+                  passwordResetMessage:
+                    'Senha alterada com sucesso! Faça login com a sua nova senha.',
+                }}
                 className="block text-center text-sm text-[#063D30] hover:underline font-bold pt-2"
               >
                 Voltar ao login
