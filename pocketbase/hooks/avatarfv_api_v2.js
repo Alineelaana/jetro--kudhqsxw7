@@ -93,6 +93,20 @@ routerAdd(
       tabelaRows.push(rows[i])
     }
 
+    // Comissão por produto: FONTE EFETIVA é o campo 'commission' (text) de
+    // products — price_tables NÃO tem commission_percent (leitura morta
+    // removida; getString sobre campo inexistente retorna '' no JSVM).
+    const comissaoPorProduto = {}
+    try {
+      const prods = e.app.findRecordsByFilter('products', 'active = true', '', 500, 0)
+      for (const p of prods) {
+        const c = p.getString('commission') || ''
+        if (c !== '') comissaoPorProduto[p.id] = Number(c)
+      }
+    } catch (err) {
+      /* sem produtos: comissao_pct sai null */
+    }
+
     // Liberações por cliente (regras json na própria tabela ou vínculo no
     // cadastro do cliente): se o cliente tem vínculo explícito, filtra;
     // sem vínculo nenhum, devolve todas as ativas vigentes.
@@ -132,12 +146,10 @@ routerAdd(
         data_final: t.getString('data_final') || '',
         prioridade: t.getInt('prioridade'),
         status: t.getString('status') || '',
-        // Percentual de comissão do produto nesta tabela (campo
-        // commission_percent de price_tables), ou null se não configurado.
-        comissao_pct:
-          Number(t.getString('commission_percent') || 0) > 0
-            ? Number(t.getString('commission_percent'))
-            : null,
+        // Percentual de comissão do produto: FONTE EFETIVA é o campo
+        // 'commission' (text) de products — price_tables NÃO tem
+        // commission_percent (leitura morta removida). null quando vazio.
+        comissao_pct: comissaoPorProduto[t.id] !== undefined ? comissaoPorProduto[t.id] : null,
         liberada_para_cliente: liberada,
       })
     }

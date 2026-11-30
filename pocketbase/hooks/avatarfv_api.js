@@ -70,21 +70,11 @@ routerAdd(
     } catch (err) {
       priceRows = []
     }
-    // Comissão padrão por produto/empresa: mesma fonte de price_tables —
-    // percentual (commission_percent) gravado na linha da tabela ativa do
-    // produto. Empresa do avatar (empresa = texto) casa com ?empresa_id=.
-    const qEmpCom = String(q.empresa_id || '')
+    // Comissão padrão por produto: FONTE EFETIVA é o campo 'commission' (text)
+    // de products — price_tables NÃO tem commission_percent (leitura morta
+    // removida; getString sobre campo inexistente retorna '' no JSVM).
+    // Resposta mantida: comissao_pct = products.commission, null quando vazio.
     const comissaoMap = {}
-    for (const t of priceRows) {
-      const pc = String(t.getString('product_code') || '')
-      const pct = Number(t.getString('commission_percent') || 0)
-      if (pc === '' || !(pct > 0)) continue
-      const empTab = String(t.getString('empresa') || '')
-      if (qEmpCom !== '' && empTab !== '' && empTab !== qEmpCom) continue
-      if (comissaoMap[pc] === undefined || pct > comissaoMap[pc]) {
-        comissaoMap[pc] = pct
-      }
-    }
     // map[product_code] = lista de preços
     const priceMap = {}
     for (const t of priceRows) {
@@ -158,16 +148,10 @@ routerAdd(
         estoque_atual: p.getFloat('stock'),
         descricao_detalhada: p.getString('description_complementar') || '',
         comissao: comissao === '' ? null : Number(comissao),
-        // Percentual de comissão por produto/empresa: da tabela de preço ativa
-        // (commission_percent na price_tables ativa do produto, linha da
-        // empresa pedida ou global). Sem comissão na tabela: cai no campo
-        // 'commission' do produto. null quando nada existe.
-        comissao_pct:
-          comissaoMap[code] !== undefined
-            ? comissaoMap[code]
-            : comissao === ''
-              ? null
-              : Number(comissao),
+        // Percentual de comissão do produto: FONTE EFETIVA é o campo
+        // 'commission' (text) de products — price_tables não tem
+        // commission_percent. null quando vazio. Comportamento inalterado.
+        comissao_pct: comissao === '' ? null : Number(comissao),
         foto_url: fotoUrl,
         foto_arquivo: fotoArquivo,
         precos_por_tabela: priceMap[code] || [],

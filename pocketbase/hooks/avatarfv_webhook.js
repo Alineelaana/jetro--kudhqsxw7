@@ -122,13 +122,19 @@ onRecordUpdate((e) => {
 }, 'commercial_release_requests')
 
 // ---------- 3. Cron de retry: varre a outbox a cada 1 minuto ----------
-cronAdd('avatarfv_webhook_retry', '* * * * *', (e) => {
+// ATENÇÃO JSVM: callback de cronAdd NÃO recebe `e` — usa $app global
+// (padrão dos demais crons deste projeto, ex. atendimento_sla_check.js).
+cronAdd('avatarfv_webhook_retry', '* * * * *', () => {
   const urlCfg = $os.getenv('AVATARFV_WEBHOOK_URL') || ''
   const tokenCfg = $os.getenv('AVATARFV_WEBHOOK_TOKEN') || ''
+  if (urlCfg === '' || tokenCfg === '') {
+    // Sem URL/token configurados: nada a enviar, eventos aguardam na outbox.
+    return
+  }
   const BACKOFFS = [60, 300, 1800, 7200, 21600] // segundos: 1min 5min 30min 2h 6h
   let pendentes = []
   try {
-    pendentes = e.app.findRecordsByFilter(
+    pendentes = $app.findRecordsByFilter(
       'webhook_outbox',
       "entrega_status = 'pendente' || entrega_status = 'tentando'",
       '-created',
@@ -139,17 +145,13 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', (e) => {
     console.log('webhook_outbox cron erro na consulta: ' + (errQ.message || errQ))
     pendentes = []
   }
-  if (urlCfg === '' || tokenCfg === '') {
-    // Sem URL/token configurados: nada a enviar, eventos aguardam na outbox.
-    return e.next()
-  }
   const agoraUnix = Math.floor(Date.now() / 1000)
   for (const ev of pendentes) {
     const tentativas = ev.getInt('tentativas') || 0
     if (tentativas >= 5) {
       ev.set('entrega_status', 'falhou')
       ev.set('ultimo_erro', 'Excedidas 5 tentativas de entrega')
-      e.app.save(ev)
+      $app.save(ev)
       continue
     }
     // Backoff: tentativa N só depois de BACKOFFS[N-1] segundos da anterior
@@ -194,7 +196,7 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', (e) => {
       ev.set('entrega_status', 'entregue')
       ev.set('ultimo_erro', '')
       ev.set('resposta_http', statusHttp)
-      e.app.save(ev)
+      $app.save(ev)
     } else if (statusHttp >= 400 && statusHttp < 500 && statusHttp !== 429) {
       // 4xx (exceto 429): falha permanente, não reenvia.
       ev.set('entrega_status', 'falhou')
@@ -203,7 +205,7 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', (e) => {
         'HTTP ' + statusHttp + ' — falha permanente: ' + corpoResp.slice(0, 300),
       )
       ev.set('resposta_http', statusHttp)
-      e.app.save(ev)
+      $app.save(ev)
     } else {
       // 429, 5xx, timeout/erro de rede: reenvia conforme backoff.
       ev.set('entrega_status', 'tentando')
@@ -212,10 +214,9 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', (e) => {
         'HTTP ' + (statusHttp || 'timeout/erro') + ': ' + corpoResp.slice(0, 300),
       )
       ev.set('resposta_http', statusHttp)
-      e.app.save(ev)
+      $app.save(ev)
     }
   }
-  e.next()
 })
 
 // ---------- 4. Rota de teste/healthcheck (autenticada pelo mesmo token) ----------
@@ -245,4 +246,50 @@ routerAdd('GET', '/backend/v1/erp/webhook-config', (e) => {
     webhook_token_configurado: ($os.getenv('AVATARFV_WEBHOOK_TOKEN') || '') !== '',
     fila: { pendente: pend, entregue: entregues, falhou: falhas },
   })
+})
+
+// ---------- 5. Rota de teste: dispara um evento fake na outbox ----------
+// GET /backend/v1/erp/webhook-test — mesmo padrão de token das demais rotas
+// erp (X-Avatar-Token vs secret AVATARFV_API_TOKEN, 401 sem token). Grava na
+// outbox um evento pedido.status fake (status faturado, id_evento com prefixo
+// test-) que o cron tentará entregar normalmente — valida o fluxo ponta a
+// ponta sem pedido real. Lógica inline (scoping do JSVM).
+routerAdd('GET', '/backend/v1/erp/webhook-test', (e) => {
+  const token = $os.getenv('AVATARFV_API_TOKEN')
+  const got = String(e.requestInfo().headers['x_avatar_token'] || '')
+  if (token === '' || got !== token) {
+    return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+  }
+  const q = e.requestInfo().query || {}
+  const agora = new Date().toISOString()
+  const idEvento = 'test-' + Date.now() + '-' + Math.floor(Math.random() * 100000)
+  try {
+    const col = e.app.findCollectionByNameOrId('webhook_outbox')
+    const ev = new Record(col)
+    ev.set('direcao', 'outbound')
+    ev.set('evento', 'pedido.status')
+    ev.set('numero_pedido', String(q.numero_pedido || 'TESTE-WEBHOOK'))
+    ev.set('empresa_id', String(q.empresa_id || ''))
+    ev.set('status', 'faturado')
+    ev.set('motivo', 'Evento de teste do emissor de webhook (rota webhook-test)')
+    ev.set('flex_ajustado', false)
+    ev.set('liberado_por', 'webhook-test')
+    ev.set('decidido_em', agora)
+    ev.set('id_evento', idEvento)
+    ev.set('payload', JSON.stringify({ teste: true, id_evento: idEvento }))
+    ev.set('url_destino', $os.getenv('AVATARFV_WEBHOOK_URL') || '')
+    ev.set('entrega_status', 'pendente')
+    ev.set('tentativas', 0)
+    ev.set('ultimo_erro', '')
+    e.app.save(ev)
+    return e.json(200, {
+      ok: true,
+      id_evento: idEvento,
+      mensagem: 'Evento fake enfileirado — o cron avatarfv_webhook_retry tentará entregá-lo.',
+      webhook_url_configurada: ($os.getenv('AVATARFV_WEBHOOK_URL') || '') !== '',
+      webhook_token_configurado: ($os.getenv('AVATARFV_WEBHOOK_TOKEN') || '') !== '',
+    })
+  } catch (err) {
+    return e.json(500, { error: 'Falha ao enfileirar evento de teste: ' + (err.message || err) })
+  }
 })
