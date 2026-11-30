@@ -12,7 +12,7 @@
  * Regra permanente: navegação só no menu lateral — nada de abas internas.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
