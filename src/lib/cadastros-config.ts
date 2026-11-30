@@ -243,6 +243,14 @@ export const CADASTROS: CadastroConfig[] = [
     ],
   },
   {
+    key: 'redes_clientes',
+    label: 'Redes de Clientes',
+    collection: 'client_networks',
+    isNew: false,
+    existingComponent: 'redesClientes',
+    fields: [],
+  },
+  {
     key: 'representantes',
     label: 'Representantes',
     collection: 'representantes',
@@ -288,5 +296,5 @@ export const CADASTRO_GROUPS: CadastroGroup[] = [
       'condicoes_pagamento',
     ],
   },
-  { label: 'Comercial', keys: ['tabelas_precos'] },
+  { label: 'Comercial', keys: ['tabelas_precos', 'redes_clientes'] },
 ]

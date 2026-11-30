@@ -379,6 +379,7 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           { label: 'Perfis e Permissões', route: '/admin/cadastros/perfis-permissoes' },
           { label: 'Plano de Contas', route: '/admin/cadastros/plano-contas' },
           { label: 'Produtos', route: '/admin/cadastros/produtos' },
+          { label: 'Redes de Clientes', route: '/admin/cadastros/redes-clientes' },
           { label: 'Representantes', route: '/admin/cadastros/representantes' },
           { label: 'Serviços', route: '/admin/cadastros/servicos' },
           { label: 'Subcategorias', route: '/admin/cadastros/subcategorias' },

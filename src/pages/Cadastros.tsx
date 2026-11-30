@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { Navigate } from 'react-router-dom'
 import { CadastrosPanel } from '@/components/cadastros/cadastros-panel'
 import { PerfisPermissoesUnifiedScreen } from '@/components/configuracoes/perfis-permissoes-unified-screen'
+import { RedesClientesScreen } from '@/components/cadastros/redes-clientes-screen'
 
 // Rotas antigas de Clientes/Fornecedores redirecionam para a base unificada Parceiros
 const LEGACY_PARTNER_ROUTES: Record<string, string> = {
@@ -24,6 +25,7 @@ const ROUTE_TO_CADASTRO_KEY: Record<string, string> = {
   'perfis-permissoes': 'perfis_permissoes',
   'plano-contas': 'plano_contas',
   produtos: 'produtos',
+  'redes-clientes': 'redes_clientes',
   representantes: 'representantes',
   servicos: 'servicos',
   subcategorias: 'subcategorias',
@@ -54,6 +56,10 @@ export default function Cadastros({ screen }: CadastrosProps) {
         <PerfisPermissoesUnifiedScreen />
       </div>
     )
+  }
+
+  if (cadastroKey === 'redes_clientes') {
+    return <RedesClientesScreen />
   }
 
   return (
