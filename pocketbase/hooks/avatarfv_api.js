@@ -50,9 +50,14 @@ routerAdd(
   '/backend/v1/erp/produtos',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/produtos')
     }
     const q = e.requestInfo().query || {}
     const busca = String(q.busca || '')
@@ -171,9 +176,14 @@ routerAdd(
   '/backend/v1/erp/produtos/ordens-compra',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/produtos/ordens-compra')
     }
     const q = e.requestInfo().query || {}
     const empresaId = String(q.empresa_id || '')
@@ -243,9 +253,14 @@ routerAdd(
   '/backend/v1/erp/clientes',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/clientes')
     }
     const q = e.requestInfo().query || {}
     const rcaId = String(q.rca_id || '')
@@ -446,9 +461,14 @@ routerAdd(
   '/backend/v1/erp/clientes/{id}/financeiro',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/clientes/{id}/financeiro')
     }
     const clientId = String(e.request.pathValue('id') || '')
 
@@ -563,9 +583,14 @@ routerAdd(
   '/backend/v1/erp/clientes/{id}/sugestoes',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/clientes/{id}/sugestoes')
     }
     const clientId = String(e.request.pathValue('id') || '')
 
@@ -668,9 +693,14 @@ routerAdd(
   '/backend/v1/erp/pedidos',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] POST /backend/v1/erp/pedidos')
     }
     const body = e.requestInfo().body || {}
     const numeroPedido = String(body.numero_pedido || '')
@@ -1253,9 +1283,14 @@ routerAdd(
   '/backend/v1/erp/pedidos/{numero}/status',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    if (token === '' || got !== token) {
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    if ((token === '' && !isHomolog) || (got !== token && !isHomolog)) {
       return e.json(401, { error: 'Token inválido ou ausente (header X-Avatar-Token)' })
+    }
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/pedidos/{numero}/status')
     }
     const numero = String(e.request.pathValue('numero') || '')
 

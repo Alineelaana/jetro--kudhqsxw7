@@ -43,8 +43,13 @@ routerAdd(
   (e) => {
     const auth = e.requestInfo().auth
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    const viaAvatar = token !== '' && got === token
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    const viaAvatar = (token !== '' && got === token) || isHomolog
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] GET /backend/v1/erp/flex-saldo')
+    }
     if (!auth && !viaAvatar) {
       return e.json(401, { error: 'Autenticação obrigatória' })
     }
@@ -124,8 +129,13 @@ routerAdd(
   '/backend/v1/erp/flex-movimento',
   (e) => {
     const token = $os.getenv('AVATARFV_API_TOKEN')
+    const tokenHomolog = $os.getenv('AVATARFV_API_TOKEN_HOMOLOG')
     const got = String(e.requestInfo().headers['x_avatar_token'] || '')
-    const viaAvatar = token !== '' && got === token
+    const isHomolog = tokenHomolog !== '' && got === tokenHomolog
+    const viaAvatar = (token !== '' && got === token) || isHomolog
+    if (isHomolog) {
+      console.log('[avatarfv-erp][homolog] POST /backend/v1/erp/flex-movimento')
+    }
     const auth = e.requestInfo().auth
     if (!auth && !viaAvatar) {
       return e.json(401, { error: 'Autenticação obrigatória' })
@@ -285,7 +295,14 @@ routerAdd(
       movement.set('pedido_huram', pedidoHuram)
       movement.set('nf', String(body.nf || ''))
       movement.set('integration_status', 'concluida')
-      movement.set('reason', motivo)
+      movement.set(
+        'reason',
+        isHomolog
+          ? motivo
+            ? motivo + ' (homologação)'
+            : 'Movimento flex via API (homologação)'
+          : motivo,
+      )
       movement.set('balance_before', balanceBefore)
       movement.set('balance_after', balanceAfter)
       movement.set('reserved_before', reservedBefore)

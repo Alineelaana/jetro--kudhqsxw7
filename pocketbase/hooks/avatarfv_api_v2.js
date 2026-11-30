@@ -831,7 +831,15 @@ routerAdd(
     rec.set('cidade', String(body.cidade || ''))
     rec.set('uf', String(body.uf || ''))
     rec.set('cep', String(body.cep || ''))
-    rec.set('observacoes', String(body.observacoes || ''))
+    const obsOriginal = String(body.observacoes || '')
+    rec.set(
+      'observacoes',
+      isHomolog
+        ? obsOriginal
+          ? obsOriginal + ' (homologação)'
+          : 'Cadastro via API AvatarFV (homologação)'
+        : obsOriginal,
+    )
     rec.set('status', 'pendente')
     try {
       e.app.save(rec)
