@@ -171,6 +171,50 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [])
 
+  /**
+   * Gate de vínculo empresa↔usuário do login Huram (compartilhado pelo fluxo regular
+   * e pelo fluxo pós-MFA — quem entra por MFA passa pela MESMA validação).
+   * SUP passa sempre; usuário sem vínculo com a empresa selecionada NÃO entra
+   * (ver Lógica da Tela /login). Retorna a mensagem de erro ou null.
+   */
+  const validarVinculoEmpresa = (
+    record: Record<string, unknown> | null,
+    empresaId: string | null | undefined,
+  ): string | null => {
+    if (!empresaId) return null
+    const tenant = getCurrentUserTenant(record)
+    if (tenant.isSup) return null
+    if (!tenant.empresasIds.includes(empresaId)) {
+      return 'Usuário sem vínculo com esta empresa. Verifique a empresa selecionada ou solicite acesso ao administrador.'
+    }
+    return null
+  }
+
+  /**
+   * Auditoria de bloqueio por vínculo (login_failed/sem_vinculo_empresa).
+   * Desautentica, limpa o estado do desafio MFA e devolve o erro ao formulário.
+   */
+  const bloquearLoginSemVinculo = (email: string, erroVinculo: string) => {
+    pb.authStore.clear()
+    setUser(null)
+    setIsAuthenticated(false)
+    setMfaRequired(false)
+    setPendingChallengeToken(null)
+    setPendingPassword(null)
+    setPendingEmail(null)
+    setPendingEmpresaId(null)
+    pb.send('/backend/v1/audit/auth', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'login_failed',
+        identity: email,
+        motivo: 'sem_vinculo_empresa',
+      }),
+      headers: { 'Content-Type': 'application/json' },
+    }).catch(() => {})
+    return erroVinculo
+  }
+
   const login = async (
     username: string,
     password: string,
@@ -183,17 +227,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } | null,
     empresaId?: string | null,
   ) => {
-    // Resolver vínculo do usuário com a empresa selecionada na tela de login
-    // (SUP passa sempre; usuário sem vínculo NÃO entra — ver Lógica da Tela /login)
-    const validarVinculoEmpresa = (record: Record<string, unknown> | null): string | null => {
-      if (!empresaId) return null
-      const tenant = getCurrentUserTenant(record)
-      if (tenant.isSup) return null
-      if (!tenant.empresasIds.includes(empresaId)) {
-        return 'Usuário sem vínculo com esta empresa. Verifique a empresa selecionada ou solicite acesso ao administrador.'
-      }
-      return null
-    }
     const trimmed = username.trim()
     const lowerTrimmed = trimmed.toLowerCase()
 
@@ -265,6 +298,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setPendingChallengeToken(secRes.challenge_token || null)
           setPendingPassword(password)
           setPendingEmail(email)
+          setPendingEmpresaId(empresaId || null)
           return { error: null, fieldErrors: {} }
         }
       } catch (secErr: any) {
@@ -312,21 +346,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       // Bloqueio por vínculo: usuário sem relação com a empresa selecionada NÃO entra
-      const erroVinculo = validarVinculoEmpresa(record)
+      const erroVinculo = validarVinculoEmpresa(record, empresaId)
       if (erroVinculo) {
-        pb.authStore.clear()
-        setUser(null)
-        setIsAuthenticated(false)
-        pb.send('/backend/v1/audit/auth', {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'login_failed',
-            identity: email,
-            motivo: 'sem_vinculo_empresa',
-          }),
-          headers: { 'Content-Type': 'application/json' },
-        }).catch(() => {})
-        return { error: erroVinculo, fieldErrors: {} }
+        const msg = bloquearLoginSemVinculo(email, erroVinculo)
+        return { error: msg, fieldErrors: {} }
       }
 
       const mfaEnabled = record?.mfa_enabled === true
@@ -340,6 +363,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setMfaRequired(true)
         setPendingPassword(password)
         setPendingEmail(email)
+        setPendingEmpresaId(empresaId || null)
         return { error: null, fieldErrors: {} }
       }
 
@@ -483,31 +507,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             .collection('users')
             .authWithPassword(pendingEmail, pendingPassword)
           const rec = finalAuth.record as Record<string, unknown> | null
-          const erroVinculo = validarVinculoEmpresa(rec)
+          // Mesmo gate de vínculo do fluxo regular: SUP passa; sem vínculo não entra
+          const erroVinculo = validarVinculoEmpresa(rec, pendingEmpresaId)
           if (erroVinculo) {
-            pb.authStore.clear()
-            setUser(null)
-            setIsAuthenticated(false)
-            setMfaRequired(false)
-            setPendingChallengeToken(null)
-            setPendingPassword(null)
-            setPendingEmail(null)
-            return { error: erroVinculo }
+            return { error: bloquearLoginSemVinculo(pendingEmail, erroVinculo) }
           }
+          setPendingEmpresaId(null)
           setUser(rec)
           setIsAuthenticated(true)
         } else if (challengeRes.user) {
           const recUser = challengeRes.user as Record<string, unknown> | null
-          const erroVinculo = validarVinculoEmpresa(recUser)
+          const erroVinculo = validarVinculoEmpresa(recUser, pendingEmpresaId)
           if (erroVinculo) {
-            pb.authStore.clear()
-            setUser(null)
-            setIsAuthenticated(false)
-            setMfaRequired(false)
-            setPendingChallengeToken(null)
-            setPendingPassword(null)
-            setPendingEmail(null)
-            return { error: erroVinculo }
+            return {
+              error: bloquearLoginSemVinculo(String(recUser?.email || pendingEmail), erroVinculo),
+            }
           }
           setUser(recUser)
           setIsAuthenticated(true)
@@ -515,6 +529,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         setMfaRequired(false)
         setPendingChallengeToken(null)
+        setPendingEmpresaId(null)
         setPendingPassword(null)
         setPendingEmail(null)
         return { error: null }
