@@ -144,7 +144,10 @@ export default function LoginPage() {
 
   // Captura mensagem de inatividade se redirecionado pelo InactivityTracker
   useEffect(() => {
-    const state = location.state as { inactivityMessage?: string } | null
+    const state = location.state as {
+      inactivityMessage?: string
+      passwordResetMessage?: string
+    } | null
     if (state?.inactivityMessage) {
       setInactivityNotice(state.inactivityMessage)
       window.history.replaceState({}, document.title)
