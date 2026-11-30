@@ -266,246 +266,250 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh w-full flex flex-col lg:flex-row bg-white">
-      {/* ==========================================================
+    <div className="min-h-dvh w-full flex flex-col bg-white">
+      {/* Linha principal: painel verde + card (o rodapé fica FORA desta linha,
+          senão em lg:flex-row ele vira uma terceira coluna no topo direito) */}
+      <div className="flex flex-col lg:flex-row flex-1">
+        {/* ==========================================================
           PAINEL ESQUERDO — IDENTIDADE HURAM (verde/dourado)
           ========================================================== */}
-      <aside className="relative w-full lg:w-[45%] xl:w-[42%] min-h-[240px] lg:min-h-dvh flex flex-col items-center justify-center px-8 py-10 overflow-hidden bg-[#063D30]">
-        {/* Brilhos decorativos sutis em dourado */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{
-            background:
-              'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(198,155,69,0.22) 0%, transparent 60%), radial-gradient(ellipse 80% 50% at 50% 100%, rgba(17,107,80,0.55) 0%, transparent 65%)',
-          }}
-        />
-        <div className="relative z-10 flex flex-col items-center text-center max-w-md">
-          <img
-            src={logoHuram}
-            alt="HURAM — Sistema Inteligente de Gestão"
-            width={280}
-            height={112}
-            className="w-auto h-20 sm:h-24 max-w-[260px] object-contain"
-            style={{ filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.35))' }}
-            loading="eager"
-          />
-          <p className="mt-5 text-[#C69B45] font-serif font-bold uppercase tracking-[0.22em] text-xs sm:text-sm">
-            Sistema Inteligente de Gestão
-          </p>
+        <aside className="relative w-full lg:w-[45%] xl:w-[42%] min-h-[240px] lg:min-h-dvh flex flex-col items-center justify-center px-8 py-10 overflow-hidden bg-[#063D30]">
+          {/* Brilhos decorativos sutis em dourado */}
           <div
-            className="mt-4 h-[2px] w-40 rounded-full"
+            className="pointer-events-none absolute inset-0 opacity-60"
             style={{
               background:
-                'linear-gradient(90deg, rgba(198,155,69,0) 0%, rgba(198,155,69,0.9) 50%, rgba(198,155,69,0) 100%)',
+                'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(198,155,69,0.22) 0%, transparent 60%), radial-gradient(ellipse 80% 50% at 50% 100%, rgba(17,107,80,0.55) 0%, transparent 65%)',
             }}
           />
-          <p className="mt-6 text-white/70 text-xs sm:text-sm leading-relaxed">
-            Gestão comercial, fiscal, financeira, logística e industrial em um único ambiente
-            multiempresa.
-          </p>
-        </div>
-      </aside>
+          <div className="relative z-10 flex flex-col items-center text-center max-w-md">
+            <img
+              src={logoHuram}
+              alt="HURAM — Sistema Inteligente de Gestão"
+              width={280}
+              height={112}
+              className="w-auto h-20 sm:h-24 max-w-[260px] object-contain"
+              style={{ filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.35))' }}
+              loading="eager"
+            />
+            <p className="mt-5 text-[#C69B45] font-serif font-bold uppercase tracking-[0.22em] text-xs sm:text-sm">
+              Sistema Inteligente de Gestão
+            </p>
+            <div
+              className="mt-4 h-[2px] w-40 rounded-full"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(198,155,69,0) 0%, rgba(198,155,69,0.9) 50%, rgba(198,155,69,0) 100%)',
+              }}
+            />
+            <p className="mt-6 text-white/70 text-xs sm:text-sm leading-relaxed">
+              Gestão comercial, fiscal, financeira, logística e industrial em um único ambiente
+              multiempresa.
+            </p>
+          </div>
+        </aside>
 
-      {/* ==========================================================
+        {/* ==========================================================
           PAINEL DIREITO — CARD BRANCO DE LOGIN
           ========================================================== */}
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 lg:py-6 bg-white">
-        <div className="w-full max-w-md">
-          <div className="rounded-2xl border border-[#063D30]/12 bg-white p-6 sm:p-8 shadow-[0_18px_50px_rgba(6,61,48,0.10)]">
-            <h1 className="text-xl sm:text-2xl font-serif font-bold text-[#063D30] text-center">
-              Bem-vindo ao Huram
-            </h1>
-            <p className="mt-1.5 text-center text-xs sm:text-sm text-[#063D30]/70">
-              Informe a empresa, o usuário e a senha para acessar
-            </p>
+        <main className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 lg:py-6 bg-white">
+          <div className="w-full max-w-md">
+            <div className="rounded-2xl border border-[#063D30]/12 bg-white p-6 sm:p-8 shadow-[0_18px_50px_rgba(6,61,48,0.10)]">
+              <h1 className="text-xl sm:text-2xl font-serif font-bold text-[#063D30] text-center">
+                Bem-vindo ao Huram
+              </h1>
+              <p className="mt-1.5 text-center text-xs sm:text-sm text-[#063D30]/70">
+                Informe a empresa, o usuário e a senha para acessar
+              </p>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {/* Campo: EMPRESA (com lupa de busca da logo) */}
-              <div className="space-y-1.5 text-left">
-                <Label htmlFor="login-empresa" className="text-sm font-semibold text-[#063D30]">
-                  Empresa
-                </Label>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#063D30]/50 pointer-events-none" />
-                    <Input
-                      id="login-empresa"
-                      type="text"
-                      list="login-empresas-opcoes"
-                      value={empresaInput}
-                      onChange={(e) => {
-                        setEmpresaInput(e.target.value)
-                        setEmpresaNaoEncontrada(false)
-                        clearErrors()
-                      }}
-                      placeholder="Digite a empresa que deseja acessar"
-                      className="pl-10 h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleBuscarEmpresa}
-                    className="shrink-0 h-11 w-11 rounded-xl flex items-center justify-center text-white bg-[#063D30] hover:bg-[#116B50] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45]"
-                    aria-label="Buscar logo da empresa digitada"
-                    title="Buscar empresa"
-                  >
-                    <Search className="w-4.5 h-4.5" />
-                  </button>
-                </div>
-                <datalist id="login-empresas-opcoes">
-                  {empresasSugestoes.map((nome) => (
-                    <option key={nome} value={nome} />
-                  ))}
-                </datalist>
-
-                {/* Logo REDONDA da empresa abaixo do campo (exibida ao clicar na lupa) */}
-                {(empresaResolvida || empresaNaoEncontrada) && (
-                  <div className="flex items-center gap-3 pt-2 pl-1">
-                    <EmpresaLogoCircle empresa={empresaResolvida} />
-                    <div className="min-w-0">
-                      {empresaResolvida ? (
-                        <>
-                          <p className="text-sm font-semibold text-[#063D30] truncate">
-                            {empresaResolvida.marca_nome_exibicao ||
-                              empresaResolvida.nome_fantasia ||
-                              empresaResolvida.name}
-                          </p>
-                          <p className="text-xs text-[#063D30]/60 truncate">
-                            {empresaResolvida.razao_social || empresaResolvida.name}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-xs text-red-700 font-medium">
-                          Empresa não encontrada. Verifique o nome digitado.
-                        </p>
-                      )}
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                {/* Campo: EMPRESA (com lupa de busca da logo) */}
+                <div className="space-y-1.5 text-left">
+                  <Label htmlFor="login-empresa" className="text-sm font-semibold text-[#063D30]">
+                    Empresa
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#063D30]/50 pointer-events-none" />
+                      <Input
+                        id="login-empresa"
+                        type="text"
+                        list="login-empresas-opcoes"
+                        value={empresaInput}
+                        onChange={(e) => {
+                          setEmpresaInput(e.target.value)
+                          setEmpresaNaoEncontrada(false)
+                          clearErrors()
+                        }}
+                        placeholder="Digite a empresa que deseja acessar"
+                        className="pl-10 h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
+                        autoComplete="off"
+                      />
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleBuscarEmpresa}
+                      className="shrink-0 h-11 w-11 rounded-xl flex items-center justify-center text-white bg-[#063D30] hover:bg-[#116B50] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45]"
+                      aria-label="Buscar logo da empresa digitada"
+                      title="Buscar empresa"
+                    >
+                      <Search className="w-4.5 h-4.5" />
+                    </button>
                   </div>
-                )}
-              </div>
+                  <datalist id="login-empresas-opcoes">
+                    {empresasSugestoes.map((nome) => (
+                      <option key={nome} value={nome} />
+                    ))}
+                  </datalist>
 
-              {/* Campo: USUÁRIO */}
-              <div className="space-y-1.5 text-left">
-                <Label htmlFor="login-username" className="text-sm font-semibold text-[#063D30]">
-                  Usuário
-                </Label>
-                <Input
-                  id="login-username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value)
-                    clearErrors()
-                  }}
-                  placeholder="Digite seu usuário ou e-mail"
-                  className="h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
-                  autoComplete="username"
-                />
-                {(fieldErrors.email || fieldErrors.username) && (
-                  <p className="text-xs text-red-600 font-medium pl-1">
-                    {fieldErrors.email || fieldErrors.username}
-                  </p>
-                )}
-              </div>
+                  {/* Logo REDONDA da empresa abaixo do campo (exibida ao clicar na lupa) */}
+                  {(empresaResolvida || empresaNaoEncontrada) && (
+                    <div className="flex items-center gap-3 pt-2 pl-1">
+                      <EmpresaLogoCircle empresa={empresaResolvida} />
+                      <div className="min-w-0">
+                        {empresaResolvida ? (
+                          <>
+                            <p className="text-sm font-semibold text-[#063D30] truncate">
+                              {empresaResolvida.marca_nome_exibicao ||
+                                empresaResolvida.nome_fantasia ||
+                                empresaResolvida.name}
+                            </p>
+                            <p className="text-xs text-[#063D30]/60 truncate">
+                              {empresaResolvida.razao_social || empresaResolvida.name}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs text-red-700 font-medium">
+                            Empresa não encontrada. Verifique o nome digitado.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-              {/* Campo: SENHA */}
-              <div className="space-y-1.5 text-left">
-                <Label htmlFor="login-password" className="text-sm font-semibold text-[#063D30]">
-                  Senha
-                </Label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#063D30]/50 pointer-events-none" />
+                {/* Campo: USUÁRIO */}
+                <div className="space-y-1.5 text-left">
+                  <Label htmlFor="login-username" className="text-sm font-semibold text-[#063D30]">
+                    Usuário
+                  </Label>
                   <Input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
+                    id="login-username"
+                    type="text"
+                    value={username}
                     onChange={(e) => {
-                      setPassword(e.target.value)
+                      setUsername(e.target.value)
                       clearErrors()
                     }}
-                    placeholder="Digite sua senha"
-                    className="pl-10 pr-10 h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
-                    autoComplete="current-password"
+                    placeholder="Digite seu usuário ou e-mail"
+                    className="h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
+                    autoComplete="username"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#063D30]/55 hover:text-[#063D30] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C69B45]"
-                    aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                  {(fieldErrors.email || fieldErrors.username) && (
+                    <p className="text-xs text-red-600 font-medium pl-1">
+                      {fieldErrors.email || fieldErrors.username}
+                    </p>
+                  )}
                 </div>
-                {fieldErrors.password && (
-                  <p className="text-xs text-red-600 font-medium pl-1">{fieldErrors.password}</p>
-                )}
-              </div>
 
-              {/* Lembrar login neste computador (empresa + usuário, nunca a senha) */}
-              <label
-                htmlFor="login-lembrar"
-                className="flex items-center gap-2.5 cursor-pointer select-none py-0.5"
-              >
-                <Checkbox
-                  id="login-lembrar"
-                  checked={lembrarLogin}
-                  onCheckedChange={(checked) => setLembrarLogin(checked === true)}
-                  className="border-[#063D30]/40 data-[state=checked]:bg-[#063D30] data-[state=checked]:border-[#063D30]"
-                />
-                <span className="text-sm text-[#063D30]/80">
-                  Lembrar meu acesso neste computador
-                </span>
-              </label>
-
-              {/* Aviso de inatividade */}
-              {inactivityNotice && (
-                <div className="flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 rounded-xl p-3 border border-amber-300">
-                  <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[#C69B45]" />
-                  <span className="leading-relaxed font-medium">{inactivityNotice}</span>
+                {/* Campo: SENHA */}
+                <div className="space-y-1.5 text-left">
+                  <Label htmlFor="login-password" className="text-sm font-semibold text-[#063D30]">
+                    Senha
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#063D30]/50 pointer-events-none" />
+                    <Input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value)
+                        clearErrors()
+                      }}
+                      placeholder="Digite sua senha"
+                      className="pl-10 pr-10 h-11 rounded-xl border-[#063D30]/25 text-[#063D30] placeholder:text-[#063D30]/40 focus-visible:border-[#C69B45] focus-visible:ring-[#C69B45]/30"
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#063D30]/55 hover:text-[#063D30] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C69B45]"
+                      aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {fieldErrors.password && (
+                    <p className="text-xs text-red-600 font-medium pl-1">{fieldErrors.password}</p>
+                  )}
                 </div>
-              )}
 
-              {/* Erro geral */}
-              {error && !hasFieldError && (
-                <div
-                  className="flex items-start gap-2 text-xs text-red-700 bg-red-50 rounded-xl p-3 border border-red-300"
-                  role="alert"
+                {/* Lembrar login neste computador (empresa + usuário, nunca a senha) */}
+                <label
+                  htmlFor="login-lembrar"
+                  className="flex items-center gap-2.5 cursor-pointer select-none py-0.5"
                 >
-                  <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
-                  <span className="font-medium">{error}</span>
-                </div>
-              )}
+                  <Checkbox
+                    id="login-lembrar"
+                    checked={lembrarLogin}
+                    onCheckedChange={(checked) => setLembrarLogin(checked === true)}
+                    className="border-[#063D30]/40 data-[state=checked]:bg-[#063D30] data-[state=checked]:border-[#063D30]"
+                  />
+                  <span className="text-sm text-[#063D30]/80">
+                    Lembrar meu acesso neste computador
+                  </span>
+                </label>
 
-              {/* Botão Entrar */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-12 rounded-xl font-bold text-sm text-white bg-[#063D30] hover:bg-[#116B50] transition-colors shadow-[0_8px_20px_rgba(6,61,48,0.25)] disabled:opacity-70 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 flex items-center justify-center gap-2"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Entrando...</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-4 h-4" />
-                    <span>Entrar</span>
-                  </>
+                {/* Aviso de inatividade */}
+                {inactivityNotice && (
+                  <div className="flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 rounded-xl p-3 border border-amber-300">
+                    <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[#C69B45]" />
+                    <span className="leading-relaxed font-medium">{inactivityNotice}</span>
+                  </div>
                 )}
-              </button>
 
-              {/* Rodapé do card — mensagem literal do briefing */}
-              <p className="pt-3 border-t border-[#063D30]/10 text-center text-[11px] text-[#063D30]/60">
-                Acesso protegido pelo backend Huram. Nunca compartilhe sua senha.
-              </p>
-            </form>
+                {/* Erro geral */}
+                {error && !hasFieldError && (
+                  <div
+                    className="flex items-start gap-2 text-xs text-red-700 bg-red-50 rounded-xl p-3 border border-red-300"
+                    role="alert"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+                    <span className="font-medium">{error}</span>
+                  </div>
+                )}
+
+                {/* Botão Entrar */}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-xl font-bold text-sm text-white bg-[#063D30] hover:bg-[#116B50] transition-colors shadow-[0_8px_20px_rgba(6,61,48,0.25)] disabled:opacity-70 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 flex items-center justify-center gap-2"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Entrando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" />
+                      <span>Entrar</span>
+                    </>
+                  )}
+                </button>
+
+                {/* Rodapé do card — mensagem literal do briefing */}
+                <p className="pt-3 border-t border-[#063D30]/10 text-center text-[11px] text-[#063D30]/60">
+                  Acesso protegido pelo backend Huram. Nunca compartilhe sua senha.
+                </p>
+              </form>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
-      {/* Rodapé da página — textos literais do briefing */}
+      {/* Rodapé da página — textos literais do briefing (sempre embaixo) */}
       <footer className="w-full px-4 py-3 text-center bg-white border-t border-[#063D30]/10">
         <p className="text-[11px] text-[#063D30]/70">
           © 2026 Huram — Sistema Inteligente de Gestão.
