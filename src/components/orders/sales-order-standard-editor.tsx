@@ -50,9 +50,11 @@ import { COMMERCIAL_ANALYSIS_PENDING_REASON } from '@/lib/commercial-discount-co
 import { BONIFICACAO_PENDING_REASON } from '@/lib/commercial-release-config'
 import {
   checkBonificacaoLink,
+  sameDay,
   sameNetwork,
   type BonificacaoLinkCheck,
 } from '@/lib/bonificacao-rules'
+import { sameNetworkExtended, type ClientNetworkLite } from '@/lib/bonificacao-rules-networks'
 import {
   FLEX_PENDING_REASON,
   isNaturezaAutorizada,
@@ -143,6 +145,9 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
   const [priceTables, setPriceTables] = useState<Array<Record<string, unknown>>>([])
   const [payConditions, setPayConditions] = useState<Array<Record<string, unknown>>>([])
   const [payMethods, setPayMethods] = useState<Array<Record<string, unknown>>>([])
+  // Redes de clientes (client_networks): base do sameNetworkExtended na
+  // validação da bonificação e da exclusividade de tabela de preço por rede.
+  const [clientNetworks, setClientNetworks] = useState<ClientNetworkLite[]>([])
 
   // Estado do formulário
   const [form, setForm] = useState<Record<string, string>>({})
@@ -403,6 +408,60 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
     }
   }, [form.client_id, clients])
 
+  // Carrega as redes de clientes enquanto o editor está aberto
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    pb.collection('client_networks')
+      .getFullList({ sort: 'code' })
+      .then((rows) => {
+        if (cancelled) return
+        setClientNetworks(
+          (rows as unknown as Array<Record<string, unknown>>).map((n) => ({
+            id: String(n.id || ''),
+            member_ids: Array.isArray(n.member_ids)
+              ? (n.member_ids as unknown[]).map((m) => String(m || ''))
+              : [],
+          })),
+        )
+      })
+      .catch(() => {
+        if (!cancelled) setClientNetworks([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  // Rede do cliente selecionado (partners.network_id, relation → client_networks)
+  const partnerNetworkId = useMemo(
+    () => String(((selectedPartner as Record<string, unknown> | null)?.network_id as string) || ''),
+    [selectedPartner],
+  )
+
+  // TABELA DE PREÇO EXCLUSIVA DE REDE: cliente de uma rede só vê tabelas
+  // gerais (sem rede) ou da PRÓPRIA rede. Tabela exclusiva de outra rede
+  // fica indisponível no Select.
+  const priceTablesPermitidas = useMemo(() => {
+    if (!partnerNetworkId) return priceTables
+    return priceTables.filter((pt) => {
+      const net = String(((pt as Record<string, unknown>).network_id as string) || '')
+      return net === '' || net === partnerNetworkId
+    })
+  }, [priceTables, partnerNetworkId])
+
+  // Seleção gravada que deixou de ser permitida (troca de cliente/rede) é limpa
+  useEffect(() => {
+    if (!form.price_table_id || !partnerNetworkId || priceTables.length === 0) return
+    const pt = priceTables.find((p) => String(p.id || '') === form.price_table_id)
+    if (!pt) return
+    const net = String(((pt as Record<string, unknown>).network_id as string) || '')
+    if (net && net !== partnerNetworkId) {
+      setForm((prev) => ({ ...prev, price_table_id: '' }))
+      toast.error('Tabela de preço exclusiva de outra rede de clientes — seleção removida.')
+    }
+  }, [form.price_table_id, partnerNetworkId, priceTables])
+
   // Cálculos financeiros
   const grossValue = useMemo(() => {
     return items.reduce((s, i) => s + (parseFloat(i.total) || 0), 0)
@@ -568,18 +627,86 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
       const redeCliente = String(
         (selectedPartner as Record<string, unknown> | null)?.rede_clientes_id || '',
       )
-      const check = checkBonificacaoLink({
+      let finalCheck = checkBonificacaoLink({
         bonifClientCnpj: form.customer_cnpj || '',
         bonifClientRede: redeCliente,
         salesOrders: todos,
         linkedOrderNumber: numero,
       })
-      setBonifLinkResult(check)
-      if (!check.valid) {
-        toast.error(check.message)
+      // Extensão REDES DE CLIENTES (sameNetworkExtended): o legado olha
+      // rede_clientes_id/CNPJ raiz; aqui complementa com partners.network_id —
+      // mesmo cliente OU cliente da MESMA rede (client_networks) valida.
+      if (!finalCheck.valid) {
+        const venda = todos.find(
+          (o) =>
+            String(o.order_number || '').trim() === numero &&
+            String(o.status || '').toLowerCase() !== 'cancelado',
+        )
+        if (venda) {
+          const vendaCliId = String((venda as unknown as { client_id?: string }).client_id || '')
+          if (vendaCliId && vendaCliId === (form.client_id || '').trim()) {
+            finalCheck = {
+              valid: true,
+              message: `Pedido de venda nº ${numero} validado: venda do mesmo cliente.`,
+              linkedOrder: venda,
+            }
+          } else {
+            const diaVenda = String(
+              (venda as unknown as { order_date?: string }).order_date || venda.created || '',
+            )
+            const diaOk = sameDay(diaVenda, new Date())
+            let vendaPartner: Record<string, unknown> | null =
+              clients.find((c) => String(c.id || '') === vendaCliId) ?? null
+            if (!vendaPartner && vendaCliId) {
+              try {
+                vendaPartner = (await pb.collection('partners').getOne(vendaCliId)) as Record<
+                  string,
+                  unknown
+                >
+              } catch {
+                vendaPartner = null
+              }
+            }
+            const redeBonif = partnerNetworkId
+            const redeVenda = String(
+              (vendaPartner as Record<string, unknown> | null)?.network_id || '',
+            )
+            const mesmaRedeDireta = redeBonif !== '' && redeBonif === redeVenda
+            const estendeu = sameNetworkExtended(
+              {
+                id: (form.client_id || '').trim(),
+                rede_clientes_id: redeCliente,
+                customer_cnpj: form.customer_cnpj,
+              },
+              {
+                id: vendaCliId,
+                rede_clientes_id: String(
+                  (vendaPartner as Record<string, unknown> | null)?.rede_clientes_id || '',
+                ),
+                customer_cnpj:
+                  String((vendaPartner as Record<string, unknown> | null)?.cnpj || '') ||
+                  String((vendaPartner as Record<string, unknown> | null)?.cpf || '') ||
+                  venda.customer_cnpj ||
+                  '',
+              },
+              clientNetworks,
+            )
+            if (diaOk && (estendeu || mesmaRedeDireta)) {
+              finalCheck = {
+                valid: true,
+                message: `Pedido de venda nº ${numero} validado: cliente da mesma rede de clientes.`,
+                linkedOrder: venda,
+              }
+            }
+          }
+        }
+      }
+      setBonifLinkResult(finalCheck)
+      if (!finalCheck.valid) {
+        toast.error(finalCheck.message)
         return false
       }
-      toast.success(check.message)
+      toast.success(finalCheck.message)
       return true
     } catch {
       setBonifLinkResult({
@@ -654,6 +781,24 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
 
   // Ações de persistência com transição segura
   const handleSaveOrder = async (targetStatus: string) => {
+    // TABELA DE PREÇO EXCLUSIVA DE REDE (bloqueio impeditivo): vale para
+    // QUALQUER salvamento — cliente de uma rede só pode usar tabela geral ou
+    // da própria rede (price_tables.network_id vs partners.network_id).
+    const tabelaSel = (form.price_table_id || '').trim()
+    if (tabelaSel && partnerNetworkId) {
+      try {
+        const t = (await pb.collection('price_tables').getOne(tabelaSel)) as Record<string, unknown>
+        const redeTabela = String(t.network_id || '')
+        if (redeTabela && redeTabela !== partnerNetworkId) {
+          const msg = `A tabela de preço "${String(t.table_name || tabelaSel)}" é exclusiva de outra rede de clientes e não pode ser usada neste pedido.`
+          setValidationErrors([msg])
+          toast.error(msg)
+          return
+        }
+      } catch {
+        /* tabela não localizada: segue o fluxo normal do pedido */
+      }
+    }
     // Se for validar ou confirmar, executa o motor primeiro
     let commercialPending = false
     let flexPending = false
@@ -1395,13 +1540,18 @@ export function SalesOrderStandardEditor({ open, onOpenChange, order, onSaved }:
                     <SelectValue placeholder="Tabela de Preço" />
                   </SelectTrigger>
                   <SelectContent>
-                    {priceTables.map((pt) => (
+                    {priceTablesPermitidas.map((pt) => (
                       <SelectItem key={pt.id as string} value={pt.id as string}>
                         {(pt.table_name as string) || '—'}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {partnerNetworkId && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Cliente de rede: tabelas exclusivas de outras redes ficam indisponíveis.
+                  </p>
+                )}
               </div>
             </div>
 
