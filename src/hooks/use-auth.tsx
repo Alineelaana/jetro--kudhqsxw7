@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { ClientResponseError } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { getCurrentUserTenant } from '@/lib/multitenancy'
 
 export interface AuthUser {
   id?: string
@@ -35,6 +36,7 @@ interface AuthContextType {
       city?: string
       state?: string
     } | null,
+    empresaId?: string | null,
   ) => Promise<{ error: string | null; fieldErrors: FieldErrors }>
   mfaLoginVerify: (code: string) => Promise<{ error: string | null }>
   mfaCancel: () => void
@@ -86,6 +88,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [pendingChallengeToken, setPendingChallengeToken] = useState<string | null>(null)
   const [pendingPassword, setPendingPassword] = useState<string | null>(null)
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
+  const [pendingEmpresaId, setPendingEmpresaId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   const mustChangePassword = useMemo(() => {
@@ -178,7 +181,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       city?: string
       state?: string
     } | null,
+    empresaId?: string | null,
   ) => {
+    // Resolver vínculo do usuário com a empresa selecionada na tela de login
+    // (SUP passa sempre; usuário sem vínculo NÃO entra — ver Lógica da Tela /login)
+    const validarVinculoEmpresa = (record: Record<string, unknown> | null): string | null => {
+      if (!empresaId) return null
+      const tenant = getCurrentUserTenant(record)
+      if (tenant.isSup) return null
+      if (!tenant.empresasIds.includes(empresaId)) {
+        return 'Usuário sem vínculo com esta empresa. Verifique a empresa selecionada ou solicite acesso ao administrador.'
+      }
+      return null
+    }
     const trimmed = username.trim()
     const lowerTrimmed = trimmed.toLowerCase()
 
@@ -294,6 +309,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           error: 'Sua conta está inativa. Entre em contato com um administrador.',
           fieldErrors: {},
         }
+      }
+
+      // Bloqueio por vínculo: usuário sem relação com a empresa selecionada NÃO entra
+      const erroVinculo = validarVinculoEmpresa(record)
+      if (erroVinculo) {
+        pb.authStore.clear()
+        setUser(null)
+        setIsAuthenticated(false)
+        pb.send('/backend/v1/audit/auth', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'login_failed',
+            identity: email,
+            motivo: 'sem_vinculo_empresa',
+          }),
+          headers: { 'Content-Type': 'application/json' },
+        }).catch(() => {})
+        return { error: erroVinculo, fieldErrors: {} }
       }
 
       const mfaEnabled = record?.mfa_enabled === true
@@ -449,10 +482,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           const finalAuth = await pb
             .collection('users')
             .authWithPassword(pendingEmail, pendingPassword)
-          setUser(finalAuth.record as Record<string, unknown>)
+          const rec = finalAuth.record as Record<string, unknown> | null
+          const erroVinculo = validarVinculoEmpresa(rec)
+          if (erroVinculo) {
+            pb.authStore.clear()
+            setUser(null)
+            setIsAuthenticated(false)
+            setMfaRequired(false)
+            setPendingChallengeToken(null)
+            setPendingPassword(null)
+            setPendingEmail(null)
+            return { error: erroVinculo }
+          }
+          setUser(rec)
           setIsAuthenticated(true)
         } else if (challengeRes.user) {
-          setUser(challengeRes.user)
+          const recUser = challengeRes.user as Record<string, unknown> | null
+          const erroVinculo = validarVinculoEmpresa(recUser)
+          if (erroVinculo) {
+            pb.authStore.clear()
+            setUser(null)
+            setIsAuthenticated(false)
+            setMfaRequired(false)
+            setPendingChallengeToken(null)
+            setPendingPassword(null)
+            setPendingEmail(null)
+            return { error: erroVinculo }
+          }
+          setUser(recUser)
           setIsAuthenticated(true)
         }
 

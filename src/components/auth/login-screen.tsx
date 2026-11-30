@@ -78,7 +78,7 @@ export function LoginScreen() {
   const navigate = useNavigate()
   const location = useLocation()
   const { login, isAuthenticated, loading, mfaRequired, mfaLoginVerify, mfaCancel } = useAuth()
-  const { loginBrand } = useBrand()
+  const { loginBrand, setEmpresaAtivaId } = useBrand()
   const [empresaQuery, setEmpresaQuery] = useState('')
   const [selectedEmpresa, setSelectedEmpresa] = useState<EmpresaBrand | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -89,6 +89,8 @@ export function LoginScreen() {
   const [inactivityNotice, setInactivityNotice] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  // "Lembrar meu acesso": salva empresa + usuário no computador (NUNCA a senha)
+  const [rememberMe, setRememberMe] = useState(true)
   const searchRef = useRef<HTMLDivElement | null>(null)
 
   // Captura mensagem de inatividade se redirecionado pelo InactivityTracker
@@ -121,10 +123,11 @@ export function LoginScreen() {
     }
   }, [])
 
-  // Pré-preenchimento pelo "Lembrar login" (empresa + usuário, nunca senha)
+  // Pré-preenchimento pelo "Lembrar meu acesso" (empresa + usuário, nunca senha)
   useEffect(() => {
     const remembered = readRememberedLogin()
     if (!remembered) return
+    setRememberMe(!!(remembered.identity || remembered.empresaId))
     if (remembered.identity && !username) setUsername(remembered.identity)
     if (remembered.empresaId && !selectedEmpresa) {
       const found = empresas.find((e) => e.id === remembered.empresaId) || null
@@ -173,37 +176,42 @@ export function LoginScreen() {
     )
   }, [selectedEmpresa])
 
+  const esquecerLogin = (campos: Array<'empresaId' | 'empresaNome' | 'identity'>) => {
+    try {
+      const current = readRememberedLogin() || {}
+      for (const campo of campos) delete current[campo]
+      if (Object.keys(current).length === 0) {
+        localStorage.removeItem(REMEMBER_KEY)
+      } else {
+        localStorage.setItem(REMEMBER_KEY, JSON.stringify(current))
+      }
+    } catch {
+      /* segue sem lembrar */
+    }
+  }
+
   const handleSelectEmpresa = (empresa: EmpresaBrand) => {
     setSelectedEmpresa(empresa)
     setEmpresaQuery(empresaDisplayName(empresa))
     setSearchOpen(false)
     setError('')
-    writeRememberedLogin({ empresaId: empresa.id, empresaNome: empresaDisplayName(empresa) })
+    if (rememberMe) {
+      writeRememberedLogin({ empresaId: empresa.id, empresaNome: empresaDisplayName(empresa) })
+    } else {
+      esquecerLogin(['empresaId', 'empresaNome'])
+    }
   }
 
   const handleClearEmpresa = () => {
     setSelectedEmpresa(null)
     setEmpresaQuery('')
     setSearchOpen(false)
-    try {
-      const current = readRememberedLogin() || {}
-      delete current.empresaId
-      delete current.empresaNome
-      localStorage.setItem(REMEMBER_KEY, JSON.stringify(current))
-    } catch {
-      /* segue sem lembrar */
-    }
+    esquecerLogin(['empresaId', 'empresaNome'])
   }
 
   const handleClearIdentity = () => {
     setUsername('')
-    try {
-      const current = readRememberedLogin() || {}
-      delete current.identity
-      localStorage.setItem(REMEMBER_KEY, JSON.stringify(current))
-    } catch {
-      /* segue sem lembrar */
-    }
+    esquecerLogin(['identity'])
   }
 
   const clearErrors = () => {
@@ -214,7 +222,26 @@ export function LoginScreen() {
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUsername(e.target.value)
     clearErrors()
-    writeRememberedLogin({ identity: e.target.value.trim() })
+    if (rememberMe) {
+      writeRememberedLogin({ identity: e.target.value.trim() })
+    } else {
+      esquecerLogin(['identity'])
+    }
+  }
+
+  const handleRememberMeChange = (checked: boolean) => {
+    setRememberMe(checked)
+    if (!checked) {
+      esquecerLogin(['empresaId', 'empresaNome', 'identity'])
+    } else {
+      writeRememberedLogin({ identity: username.trim() })
+      if (selectedEmpresa) {
+        writeRememberedLogin({
+          empresaId: selectedEmpresa.id,
+          empresaNome: empresaDisplayName(selectedEmpresa),
+        })
+      }
+    }
   }
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -236,9 +263,10 @@ export function LoginScreen() {
     setSubmitting(true)
     setError('')
     setFieldErrors({})
-    // Vínculo usuário↔empresa validado no backend (auth_secure_login) e revalidado
-    // no cliente; o login de usuários multiempresa entra na empresa escolhida e a
-    // troca por outras empresas vinculadas continua sendo feita dentro do sistema.
+    // Vínculo usuário↔empresa validado no cliente (empresas_ids do record via
+    // getCurrentUserTenant; SUP passa sempre); o login de usuários multiempresa
+    // entra na empresa escolhida e a troca por outras empresas vinculadas
+    // continua sendo feita dentro do sistema (empresaAtivaId).
     const { error: loginError, fieldErrors: fErrors } = await login(
       username.trim(),
       password,
@@ -250,6 +278,9 @@ export function LoginScreen() {
       setError(loginError)
       setFieldErrors(fErrors || {})
     } else {
+      // Entrar na empresa escolhida na tela de login; a troca por outras
+      // empresas vinculadas continua sendo feita dentro do sistema.
+      setEmpresaAtivaId(selectedEmpresa.id)
       navigate('/admin')
     }
   }
@@ -481,8 +512,21 @@ export function LoginScreen() {
                   )}
                 </div>
 
-                {/* Esqueci a senha */}
-                <div className="flex justify-end">
+                {/* Lembrar meu acesso + Esqueci a senha */}
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    htmlFor="login-lembrar"
+                    className="flex items-center gap-2 text-sm text-[#063D30] cursor-pointer select-none"
+                  >
+                    <input
+                      id="login-lembrar"
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => handleRememberMeChange(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#063D30]/40 text-[#063D30] accent-[#063D30] focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-1 cursor-pointer"
+                    />
+                    Lembrar meu acesso
+                  </label>
                   <Link
                     to="/admin/recuperar-senha"
                     className="text-sm font-semibold text-[#116B50] hover:text-[#063D30] hover:underline transition-colors"
