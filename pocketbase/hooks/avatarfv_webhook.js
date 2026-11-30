@@ -11,13 +11,26 @@
 // { evento, numero_pedido, empresa_id, status, motivo, flex_ajustado,
 //   liberado_por, decidido_em, id_evento }
 //
+// Contrato FINAL do AvatarFV: status de pedido "faturado"|"rejeitado"|
+// "cortado"; decisão de liberação "aprovado"|"recusado". id_evento é gerado
+// em formato UUID ($security.randomString) e é a chave de idempotência dos
+// dois lados (índice único da outbox).
+//
 // Idempotência deles via id_evento; idempotência nossa: um evento por
 // (id_evento). Retry via cron: 1min/5min/30min/2h/6h — 5 tentativas.
-// Resposta 2xx = entregue; 4xx exceto 429 = falha permanente (não reenvia);
-// 429/5xx/timeout = reenvia conforme backoff.
+// Resposta 2xx = entregue; 400/403 (e qualquer 4xx exceto 429) = falha
+// permanente (não reenvia, resposta registrada em resposta_http);
+// 429/5xx/timeout/erro de rede = reenvia conforme backoff.
+//
+// AVATARFV_WEBHOOK_TOKEN: o valor é escolhido pelo usuário no painel Skip
+// Cloud e comunicado ao AvatarFV fora do sistema. Enquanto o segredo não
+// existir, o cron NÃO envia nada e registra UM aviso nos logs (por rodada
+// com eventos pendentes) — nunca o valor do token, e sem quebrar o cron
+// nem o boot.
 //
 // Regras de plataforma: lógica 100% INLINE nos callbacks (Hook scoping error
-// do JSVM), onRecordUpdate chama e.next() SEMPRE, cronAdd com função inline.
+// do JSVM), onRecordUpdate chama e.next() SEMPRE, cronAdd com função inline
+// usando $app global.
 
 // ---------- 1. Pedidos: faturado / rejeitado / cortado ----------
 onRecordUpdate((e) => {
@@ -46,17 +59,25 @@ onRecordUpdate((e) => {
     let evento = 'pedido.status'
     let status = 'faturado'
     if (mudouParaRejeitado) {
-      evento = 'pedido.status'
       status = 'rejeitado'
     } else if (mudouParaCorte) {
-      evento = 'pedido.status'
-      status = 'pedido_corte'
+      status = 'cortado'
     }
     const motivoBruto = rec.getString('restricao_motivo') || rec.getString('internal_notes') || ''
-    const idEvento = rec.id + '-' + status + '-' + Date.now()
+    const idEvento =
+      $security.randomString(8) +
+      '-' +
+      $security.randomString(4) +
+      '-4' +
+      $security.randomString(3) +
+      '-' +
+      $security.randomString(4) +
+      '-' +
+      $security.randomString(12)
     try {
       const col = e.app.findCollectionByNameOrId('webhook_outbox')
       const ev = new Record(col)
+      ev.set('direcao', 'out')
       ev.set('evento', evento)
       ev.set(
         'numero_pedido',
@@ -92,13 +113,14 @@ onRecordUpdate((e) => {
     try {
       const col = e.app.findCollectionByNameOrId('webhook_outbox')
       const ev = new Record(col)
+      ev.set('direcao', 'out')
       ev.set('evento', 'liberacao.comercial')
       ev.set(
         'numero_pedido',
         rec.getString('order_number') || rec.getString('integration_order_number') || '',
       )
       ev.set('empresa_id', rec.getString('empresa_id') || '')
-      ev.set('status', st === 'aprovada' ? 'liberado' : 'recusado')
+      ev.set('status', st === 'aprovada' ? 'aprovado' : 'recusado')
       ev.set('motivo', rec.getString('notes') || rec.getString('divergences') || '')
       ev.set('flex_ajustado', false)
       ev.set(
@@ -106,7 +128,18 @@ onRecordUpdate((e) => {
         rec.getString('responsavel_name') || rec.getString('requester_name') || '',
       )
       ev.set('decidido_em', new Date().toISOString())
-      ev.set('id_evento', rec.id + '-lib-' + st + '-' + Date.now())
+      ev.set(
+        'id_evento',
+        $security.randomString(8) +
+          '-' +
+          $security.randomString(4) +
+          '-4' +
+          $security.randomString(3) +
+          '-' +
+          $security.randomString(4) +
+          '-' +
+          $security.randomString(12),
+      )
       ev.set('url_destino', $os.getenv('AVATARFV_WEBHOOK_URL') || '')
       ev.set('entrega_status', 'pendente')
       ev.set('tentativas', 0)
@@ -126,9 +159,8 @@ onRecordUpdate((e) => {
 // (padrão dos demais crons deste projeto, ex. atendimento_sla_check.js).
 cronAdd('avatarfv_webhook_retry', '* * * * *', () => {
   const urlCfg = $os.getenv('AVATARFV_WEBHOOK_URL') || ''
-  const tokenCfg = $os.getenv('AVATARFV_WEBHOOK_TOKEN') || ''
-  if (urlCfg === '' || tokenCfg === '') {
-    // Sem URL/token configurados: nada a enviar, eventos aguardam na outbox.
+  if (urlCfg === '') {
+    // Sem URL de destino configurada: nada a fazer; eventos aguardam na outbox.
     return
   }
   const BACKOFFS = [60, 300, 1800, 7200, 21600] // segundos: 1min 5min 30min 2h 6h
@@ -145,6 +177,18 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', () => {
     console.log('webhook_outbox cron erro na consulta: ' + (errQ.message || errQ))
     pendentes = []
   }
+  if (pendentes.length === 0) return
+  const tokenCfg = $os.getenv('AVATARFV_WEBHOOK_TOKEN') || ''
+  if (tokenCfg === '') {
+    // Token ainda não criado no painel: NÃO envia, registra aviso (sem o
+    // valor de qualquer segredo) e deixa os eventos aguardando na outbox.
+    console.log(
+      'AVISO avatarfv_webhook_retry: ' +
+        pendentes.length +
+        ' evento(s) aguardando entrega — segredo AVATARFV_WEBHOOK_TOKEN ausente; nenhuma tentativa de envio será feita até ele ser criado no painel.',
+    )
+    return
+  }
   const agoraUnix = Math.floor(Date.now() / 1000)
   for (const ev of pendentes) {
     const tentativas = ev.getInt('tentativas') || 0
@@ -158,7 +202,7 @@ cronAdd('avatarfv_webhook_retry', '* * * * *', () => {
     const lastTry = ev.getString('ultima_tentativa_em') || ''
     if (lastTry !== '') {
       const lastUnix = Math.floor(new Date(lastTry).getTime() / 1000)
-      const espera = BACKOFFS[Math.min(tentativas, BACKOFFS.length - 1)]
+      const espera = BACKOFFS[Math.min(Math.max(tentativas - 1, 0), BACKOFFS.length - 1)]
       if (!isNaN(lastUnix) && agoraUnix - lastUnix < espera) continue
     }
     ev.set('ultima_tentativa_em', new Date().toISOString())

@@ -5,8 +5,8 @@ export const ROTINAS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/rotinas/liberacoes-comerciais',
     title: 'Liberações comerciais',
     moduleGroup: 'Rotinas',
-    docVersion: '1.2.0',
-    lastUpdated: '2026-11-29',
+    docVersion: '1.3.0',
+    lastUpdated: '2026-11-30',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -31,12 +31,12 @@ export const ROTINAS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dataSource: {
       title: 'Origem dos Dados',
       content:
-        '- Coleções PocketBase: `commercial_release_requests`, `commercial_release_divergences`, `commercial_release_decisions`, `notifications`, `empresas`.\n- Gatilho de notificação: hook `commercial_release_notify.js`.',
+        '- Coleções PocketBase: `commercial_release_requests`, `commercial_release_divergences`, `commercial_release_decisions`, `notifications`, `empresas`.\n- Gatilho de notificação: hook `commercial_release_notify.js`.\n- Emissor de webhook (hook `avatarfv_webhook.js`): ao aprovar ou recusar a solicitação (mudança de status para aprovada/recusada), grava um evento `liberacao.comercial` na fila `webhook_outbox` (status "aprovado"/"recusado", com autor da decisão em liberado_por e data ISO em decidido_em, id_evento UUID) entregue ao AvatarFV via cron `avatarfv_webhook_retry` (POST com header X-Webhook-Token; backoff 1min/5min/30min/2h/6h; 400/403 = falha definitiva sem reenvio).',
     },
     integrations: {
       title: 'Integrações',
       content:
-        '- Serviço de frontend: `src/services/commercial-approvals.ts` (listagem, detalhes, decisões) e `src/services/commercial-approvals-report.ts` (relatório Excel).\n- Endpoints pb_hooks: `POST /backend/v1/commercial-approvals/decide` e `POST /backend/v1/commercial-approvals/notify`; histórico via `GET /backend/v1/commercial-approvals/history/{id}`.\n- Ficha do cliente `/admin/comercial/clientes` (retorno=liberacoes) com destaque do cliente e botão de volta à fila.',
+        '- Serviço de frontend: `src/services/commercial-approvals.ts` (listagem, detalhes, decisões) e `src/services/commercial-approvals-report.ts` (relatório Excel).\n- Endpoints pb_hooks: `POST /backend/v1/commercial-approvals/decide` e `POST /backend/v1/commercial-approvals/notify`; histórico via `GET /backend/v1/commercial-approvals/history/{id}`.\n- Integração AvatarFV: decisão da liberação dispara webhook `liberacao.comercial` para a fila `webhook_outbox` (hook `avatarfv_webhook.js`), entregue pelo cron `avatarfv_webhook_retry` com header X-Webhook-Token.\n- Ficha do cliente `/admin/comercial/clientes` (retorno=liberacoes) com destaque do cliente e botão de volta à fila.',
     },
     permissions: {
       title: 'Permissões',
