@@ -23,7 +23,13 @@ export interface CadastroConfig {
   label: string
   collection: string
   isNew: boolean
-  existingComponent?: 'products' | 'services' | 'users' | 'partners' | 'priceTables'
+  existingComponent?:
+    | 'products'
+    | 'services'
+    | 'users'
+    | 'partners'
+    | 'priceTables'
+    | 'redesClientes'
   nameLabel?: string
   fields: CadastroField[]
 }

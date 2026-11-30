@@ -18,6 +18,11 @@ const PartnerManagement = lazy(() =>
 const PricingTables = lazy(() =>
   import('@/components/pricing/pricing-tables').then((m) => ({ default: m.PricingTables })),
 )
+const RedesClientesScreen = lazy(() =>
+  import('@/components/cadastros/redes-clientes-screen').then((m) => ({
+    default: m.RedesClientesScreen,
+  })),
+)
 
 function ExistingComponent({ type }: { type: string }) {
   const fallback = (
@@ -32,6 +37,7 @@ function ExistingComponent({ type }: { type: string }) {
       {type === 'users' && <UserManagement />}
       {type === 'partners' && <PartnerManagement />}
       {type === 'priceTables' && <PricingTables />}
+      {type === 'redesClientes' && <RedesClientesScreen />}
     </Suspense>
   )
 }

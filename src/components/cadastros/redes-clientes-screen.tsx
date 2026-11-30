@@ -149,13 +149,16 @@ export function RedesClientesScreen() {
       try {
         const us = await pb
           .collection('users')
-          .getFullList<Record & { name?: string; role?: string; perfil?: string }>(500, {
-            filter: "role = 'GERENTE' || role = 'SUPERVISOR' || role = 'COORDENADOR'",
-            sort: 'name',
-          })
+          .getFullList<Record<string, unknown> & { name?: string; role?: string; perfil?: string }>(
+            500,
+            {
+              filter: "role = 'GERENTE' || role = 'SUPERVISOR' || role = 'COORDENADOR'",
+              sort: 'name',
+            },
+          )
         setManagers(
           us.map((u) => ({
-            id: u.id,
+            id: String(u.id),
             name: String(u.name || u.email || u.id),
             role: String(u.role || u.perfil || ''),
           })),

@@ -4,6 +4,7 @@
  * passa a aceitar como "mesma rede" clientes vinculados à mesma rede da
  * feature "Redes de Clientes" (member_ids de client_networks).
  */
+import { sameNetwork } from './bonificacao-rules'
 import type { SalesOrderRecord } from './sales-types'
 
 export interface ClientNetworkLite {
