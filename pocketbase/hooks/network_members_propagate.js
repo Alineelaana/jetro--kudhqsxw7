@@ -13,8 +13,8 @@
 // Dispara APÓS a gravação bem-sucedida (AfterSuccess), garantindo que o
 // registro da rede já está persistido antes de propagar.
 
-onRecordAfterCreateSuccess(function (e) {
-  var networkId = String(e.record.getId() || '')
+onRecordAfterCreateSuccess((e) => {
+  const networkId = e.record.id
   if (networkId === '') return e.next()
   var memberIds = e.record.get('member_ids') || []
   if (!Array.isArray(memberIds)) memberIds = []
@@ -46,15 +46,18 @@ onRecordAfterCreateSuccess(function (e) {
   }
   for (var j = 0; j < naRede.length; j++) {
     var p = naRede[j]
-    if (alvo[String(p.getId() || '')]) continue
+    if (alvo[String(p.id || '')]) continue
     p.set('network_id', '')
     $app.saveNoValidate(p)
   }
   return e.next()
 }, 'client_networks')
 
-onRecordAfterUpdateSuccess(function (e) {
-  var networkId = String(e.record.getId() || '')
+onRecordAfterUpdateSuccess((e) => {
+  // Compara contra o valor ANTERIOR de member_ids (original), não o novo:
+  // membros adicionais já foram gravados acima; a limpeza abaixo remove
+  // network_id apenas dos clientes que deixaram a lista.
+  const networkId = e.record.id
   if (networkId === '') return e.next()
   var memberIds = e.record.get('member_ids') || []
   if (!Array.isArray(memberIds)) memberIds = []
@@ -83,15 +86,15 @@ onRecordAfterUpdateSuccess(function (e) {
   }
   for (var m = 0; m < naRede2.length; m++) {
     var p2 = naRede2[m]
-    if (alvo2[String(p2.getId() || '')]) continue
+    if (alvo2[String(p2.id || '')]) continue
     p2.set('network_id', '')
     $app.saveNoValidate(p2)
   }
   return e.next()
 }, 'client_networks')
 
-onRecordAfterDeleteSuccess(function (e) {
-  var networkId = String(e.record.getId() || '')
+onRecordAfterDeleteSuccess((e) => {
+  const networkId = e.record.id
   if (networkId === '') return e.next()
   var vinculados = []
   try {
