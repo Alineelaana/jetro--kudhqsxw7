@@ -48,7 +48,7 @@ migrate(
     const seen = {}
     let nextSeq = 1
     try {
-      const recs = $app.findRecordsByFilter('client_networks', '', '-created', 0, 0)
+      const recs = app.findRecordsByFilter('client_networks', '', '-created', 0, 0)
       // primeiro passo: inventaria códigos já em uso
       for (let i = 0; i < recs.length; i++) {
         const raw = String(recs[i].get('code') || '').trim()
@@ -72,11 +72,52 @@ migrate(
         seen[candidate] = true
         seen['dup_' + candidate] = true
         rec.set('code', candidate)
-        $app.save(rec)
+        app.save(rec)
       }
     } catch (err) {
       throw new Error('backfill de codigos em client_networks falhou: ' + String(err))
     }
+
+    // --- 2b) Contador em numerations alinhado com o maior código gravado ---
+    // Mesmo padrão do hook cadastro_code_next_redes.js: document_type
+    // 'client_networks', 4 dígitos, next_number = maior código + 1.
+    // Garante também o valor 'client_networks' no enum document_type.
+    try {
+      let maxNum = 0
+      const written = app.findRecordsByFilter('client_networks', '', '', 0, 0)
+      for (let i = 0; i < written.length; i++) {
+        const raw = String(written[i].get('code') || '').trim()
+        if (/^\d{4}$/.test(raw)) {
+          const n = parseInt(raw, 10)
+          if (!isNaN(n) && n > maxNum) maxNum = n
+        }
+      }
+      const numCol = app.findCollectionByNameOrId('numerations')
+      const dtField = numCol.fields.getByName('document_type')
+      if (dtField && dtField.values && dtField.values.indexOf('client_networks') === -1) {
+        try {
+          dtField.values.push('client_networks')
+          app.save(numCol)
+        } catch (_) {}
+      }
+      let counter = null
+      try {
+        counter = app.findFirstRecordByData('numerations', 'document_type', 'client_networks')
+      } catch (_) {}
+      if (!counter) {
+        counter = new Record(numCol)
+        counter.set('document_type', 'client_networks')
+        counter.set('company', '')
+        counter.set('branch', '')
+        counter.set('prefix', '')
+        counter.set('digit_count', 4)
+        counter.set('annual_reset', false)
+        counter.set('active', true)
+      }
+      const curNext = counter.getInt('next_number') || 0
+      if (curNext <= maxNum) counter.set('next_number', maxNum + 1)
+      app.save(counter)
+    } catch (_) {}
 
     // --- 3) Índice único do código — só depois dos dados normalizados ---
     try {
