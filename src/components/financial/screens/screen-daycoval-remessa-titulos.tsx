@@ -16,10 +16,13 @@ import {
   saveDaycovalRemessa,
   type DaycovalConfig,
   type DaycovalRemessaDraft,
+  type DaycovalBoleto,
   type TituloRemessa,
   DAYCOVAL_BANCO_CODIGO,
   DAYCOVAL_BANCO_NOME,
 } from '@/services/daycoval'
+import { DaycovalGerarDialog } from '@/components/financial/daycoval/daycoval-gerar-dialog'
+import { DaycovalBoletosImpressao } from '@/components/financial/daycoval/daycoval-boletos-impressao'
 
 function brl(value: string | number): string {
   const n = typeof value === 'string' ? parseFloat(value) : value
@@ -44,6 +47,8 @@ export function ScreenDaycovalRemessaTitulos() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [draftId, setDraftId] = useState<string | null>(null)
   const [filterCliente, setFilterCliente] = useState('')
+  const [gerarOpen, setGerarOpen] = useState(false)
+  const [boletosParaImprimir, setBoletosParaImprimir] = useState<DaycovalBoleto[] | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -143,9 +148,10 @@ export function ScreenDaycovalRemessaTitulos() {
         draftId || undefined,
       )
       setDraftId(saved.id)
+      setGerarOpen(true)
       toast({
         title: 'Seleção salva',
-        description: `${selecionados.length} título(s) — ${brl(totalSelecionado)} — guardados para gerar a remessa Daycoval (Etapa 2). A seleção permanece salva mesmo se a tela for fechada.`,
+        description: `${selecionados.length} título(s) — ${brl(totalSelecionado)} — prontos para gerar o arquivo CNAB400 e os boletos Daycoval.`,
       })
     } catch (err) {
       toast({
@@ -339,19 +345,51 @@ export function ScreenDaycovalRemessaTitulos() {
             )}
             Continuar para geração
           </Button>
+          <Button variant="outline" onClick={() => setGerarOpen(true)} disabled={selecionados.length === 0}>
+            <FileText className="mr-2 h-4 w-4" />
+            Gerar remessa CNAB400
+          </Button>
         </CardContent>
       </Card>
 
       {/* Nota Etapa 2 */}
       <div className="rounded-lg border bg-muted/40 p-4 text-xs text-muted-foreground">
         <p>
-          <strong>Escopo desta etapa:</strong> a seleção acima é <strong>persistida</strong> no
-          banco (coleção <code className="font-mono">financial_daycoval_remessas</code>, status{' '}
-          <code className="font-mono">rascunho</code>) e será usada na <strong>Etapa 2</strong>, que
-          gera o arquivo CNAB400 do Banco Daycoval e os boletos. A geração do arquivo ainda não é
-          executada aqui.
+          <strong>Fluxo:</strong> a seleção acima é <strong>persistida</strong> no banco (coleção{' '}
+          <code className="font-mono">financial_daycoval_remessas</code>, status{' '}
+          <code className="font-mono">rascunho</code>). Ao clicar em <strong>Continuar para
+          geração</strong>, o sistema monta o arquivo <strong>CNAB400</strong> do Banco Daycoval
+          (header tipo 0, detalhes tipo 1, registros tipo 4 de NF-e e trailer tipo 9), baixa o{' '}
+          <code className="font-mono">DAYDDMMS.TXT</code>, persiste a faixa de Nosso Número usada e
+          gera os boletos para impressão (linha digitável + código de barras).
         </p>
       </div>
+
+      {/* Modal de geração CNAB400 (Etapa 2) */}
+      <DaycovalGerarDialog
+        open={gerarOpen}
+        onOpenChange={setGerarOpen}
+        config={config}
+        draft={draftId ? ({ id: draftId } as DaycovalRemessaDraft) : null}
+        titulos={titulos}
+        selectedIds={selectedIds}
+        onGerada={() => {
+          // remessa virou 'gerada': limpa o rascunho local e recarrega os títulos
+          setDraftId(null)
+          setSelectedIds(new Set())
+          load()
+        }}
+        onImprimirBoletos={(boletos) => setBoletosParaImprimir(boletos)}
+      />
+
+      {/* Impressão de boletos (Etapa 3) */}
+      {boletosParaImprimir && boletosParaImprimir.length > 0 && (
+        <DaycovalBoletosImpressao
+          boletos={boletosParaImprimir}
+          config={config}
+          onClose={() => setBoletosParaImprimir(null)}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,236 @@
+import { useState } from 'react'
+import { useToast } from '@/hooks/use-toast'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Badge } from '@/components/ui/badge'
+import { Loader2, Download, Landmark, Printer } from 'lucide-react'
+import {
+  gerarNomeArquivoRemessa,
+  getProximaSequenciaDia,
+  finalizarRemessaGerada,
+  salvarBoletosGerados,
+  type DaycovalConfig,
+  type DaycovalRemessaDraft,
+  type DaycovalBoleto,
+  type TituloRemessa,
+} from '@/services/daycoval'
+import {
+  generateDaycovalCnab400,
+  type DaycovalTituloArquivo,
+} from '@/lib/cnab/daycoval400'
+import { buildBoletoDaycoval } from '@/lib/cnab/boleto-daycoval'
+
+interface Props {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  config: DaycovalConfig
+  draft: DaycovalRemessaDraft | null
+  titulos: TituloRemessa[]
+  /** Ids atualmente selecionados na tela (fonte da verdade da UI). */
+  selectedIds: Set<string>
+  onGerada: (arquivoNome: string) => void
+  onImprimirBoletos?: (boletos: DaycovalBoleto[]) => void
+}
+
+/** Modal Etapa 2: revisão + geração do arquivo CNAB400 + boletos. */
+export function DaycovalGerarDialog({
+  open,
+  onOpenChange,
+  config,
+  draft,
+  titulos,
+  selectedIds,
+  onGerada,
+  onImprimirBoletos,
+}: Props) {
+  const { toast } = useToast()
+  const [gerando, setGerando] = useState(false)
+
+  const selecionados = titulos.filter((t) => selectedIds.has(t.id))
+  const total = selecionados.reduce((acc, t) => acc + (parseFloat(t.valor_atualizado) || 0), 0)
+
+  const handleGerar = async () => {
+    if (selecionados.length === 0) return
+    setGerando(true)
+    try {
+      // 1. Sequência do dia
+      const sigla = config.sigla_arquivo || 'DAY'
+      const seqDia = await getProximaSequenciaDia(sigla)
+
+      // 2. Geração do arquivo CNAB400 (header 0 + detalhes 1 + tipo 4 NF-e + trailer 9).
+      // Cada título consome o Nosso Número sequencial a partir de nosso_numero_atual.
+      const agora = new Date()
+      const titulosArquivo: DaycovalTituloArquivo[] = selecionados.map((t) => ({
+        ...t,
+        valor: t.valor_atualizado || t.valor_original,
+        chave_nfe: (t as unknown as { chave_nfe?: string }).chave_nfe || '',
+      }))
+      const arquivo = generateDaycovalCnab400(config, titulosArquivo, seqDia, agora)
+      const arquivoNome = arquivo.filename
+
+      // 3. Boletos (linha digitável + código de barras ITF) para impressão
+      const boletosPayload = selecionados.map((t, i) => {
+        const nn = arquivo.titulosComNossoNumero[i]?.nosso_numero || ''
+        const boleto = buildBoletoDaycoval({
+          config,
+          numero_titulo: t.numero_titulo,
+          data_vencimento: t.data_vencimento,
+          valor: t.valor_atualizado || t.valor_original,
+          nosso_numero: nn,
+          sacado_nome: t.cliente,
+        })
+        return {
+          empresa: config.empresa,
+          empresa_nome: config.empresa_nome,
+          remessa_id: draft?.id || '',
+          titulo_id: t.id,
+          numero_titulo: t.numero_titulo,
+          cliente: t.cliente,
+          cnpj_sacado: (t as unknown as { cnpj_sacado?: string }).cnpj_sacado || '',
+          nosso_numero: nn,
+          nosso_numero_dv: boleto.nosso_numero_completo.split('-')[1] || '',
+          linha_digitavel: boleto.linha_digitavel,
+          codigo_barras: boleto.codigo_barras,
+          valor: Number(t.valor_atualizado || t.valor_original) || 0,
+          data_emissao: agora.toISOString().slice(0, 10),
+          data_vencimento: t.data_vencimento,
+          multa_percentual: config.multa_percentual,
+          chave_nfe: (t as unknown as { chave_nfe?: string }).chave_nfe || '',
+          arquivo_nome: arquivoNome,
+          status: 'emitido',
+        } as Omit<DaycovalBoleto, 'id'>
+      })
+      let boletosSalvos: DaycovalBoleto[] = []
+      try {
+        boletosSalvos = await salvarBoletosGerados(boletosPayload)
+      } catch {
+        // persistência de boletos é best-effort: arquivo já está pronto
+      }
+
+      // 4. Persiste remessa como 'gerada' com arquivo/sequência/faixa
+      if (draft?.id) {
+        await finalizarRemessaGerada(draft.id, {
+          arquivo_nome: arquivoNome,
+          sequencia_dia: seqDia,
+          nosso_numero_inicial_usado: arquivo.primeiroNossoNumero,
+          nosso_numero_final_usado: arquivo.ultimoNossoNumero,
+          gerada_por: config.empresa_nome || '',
+          gerada_em: agora.toISOString(),
+          conteudo_arquivo: arquivo.content,
+        })
+      }
+
+      // 5. Download do arquivo DAYDDMMS.TXT
+      const blob = new Blob([arquivo.content], { type: 'text/plain;charset=ISO-8859-1' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = arquivoNome
+      a.click()
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Remessa gerada',
+        description: `Arquivo ${arquivoNome} (${arquivo.quantidadeTitulos} título(s), ${brlFmt(
+          arquivo.valorTotal,
+        )}) baixado. Nosso Número ${arquivo.primeiroNossoNumero}–${arquivo.ultimoNossoNumero}.`,
+      })
+      onGerada(arquivoNome)
+      onOpenChange(false)
+      if (onImprimirBoletos && boletosSalvos.length > 0) {
+        onImprimirBoletos(boletosSalvos)
+      }
+    } catch (err) {
+      toast({
+        title: 'Erro ao gerar remessa',
+        description: err instanceof Error ? err.message : 'Falha inesperada na geração.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGerando(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Landmark className="h-5 w-5" />
+            Gerar remessa CNAB400 — Banco Daycoval (707)
+          </DialogTitle>
+          <DialogDescription>
+            Confira o resumo antes de gerar o arquivo e os boletos. Esta ação consome a faixa de
+            Nosso Número e grava a remessa como <strong>gerada</strong>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 text-sm">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <span className="text-muted-foreground">Títulos:</span>{' '}
+              <Badge variant="secondary">{selecionados.length}</Badge>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Total:</span>{' '}
+              <span className="font-bold text-emerald-700">{brlFmt(total)}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Cedente:</span> {config.codigo_cedente}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Convênio:</span> {config.convenio}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Carteira:</span> {config.carteira} · Op.{' '}
+              {config.operacao}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Multa:</span> {config.multa_percentual}%
+            </div>
+          </div>
+          <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+            Será gerado o arquivo <strong>CNAB400</strong> (header tipo 0, detalhes tipo 1, registros
+            tipo 4 de NF-e e trailer tipo 9), nome no padrão <code>DAYDDMMS.TXT</code>. Código de
+            emissão de boleto <strong>{config.codigo_emissao_boleto}</strong>; juros de mora e
+            protesto fixados pelo gerente (ZEROS no arquivo).
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={gerando}>
+            Cancelar
+          </Button>
+          <Button onClick={handleGerar} disabled={gerando || selecionados.length === 0}>
+            {gerando ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            Gerar arquivo e boletos
+          </Button>
+        </DialogFooter>
+        {onImprimirBoletos && (
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Printer className="h-3 w-3" /> Após gerar, os boletos ficam disponíveis para impressão.
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function brlFmt(v: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+    Number.isFinite(v) ? v : 0,
+  )
+}
+
+export default DaycovalGerarDialog

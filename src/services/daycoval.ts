@@ -60,6 +60,11 @@ export interface DaycovalRemessaDraft {
   arquivo_nome: string
   gerada_por: string
   observacoes: string
+  sequencia_dia?: number
+  nosso_numero_inicial_usado?: string
+  nosso_numero_final_usado?: string
+  gerada_em?: string
+  conteudo_arquivo?: string
   created?: string
   updated?: string
   [key: string]: unknown
@@ -135,6 +140,30 @@ export async function getDaycovalRemessaRascunho(): Promise<DaycovalRemessaDraft
   return list.length > 0 ? list[0] : null
 }
 
+/** Boleto gerado (coleção financial_daycoval_boletos) para a tela de impressão. */
+export interface DaycovalBoleto {
+  id: string
+  empresa: string
+  empresa_nome: string
+  remessa_id: string
+  titulo_id: string
+  numero_titulo: string
+  cliente: string
+  cnpj_sacado: string
+  nosso_numero: string
+  nosso_numero_dv: string
+  linha_digitavel: string
+  codigo_barras: string
+  valor: number
+  data_emissao: string
+  data_vencimento: string
+  multa_percentual: number
+  chave_nfe: string
+  arquivo_nome: string
+  status: string
+  [key: string]: unknown
+}
+
 /** Salva a seleção de títulos como rascunho persistido da remessa Daycoval. */
 export async function saveDaycovalRemessa(
   draft: Partial<DaycovalRemessaDraft>,
@@ -160,11 +189,89 @@ export async function saveDaycovalRemessa(
  * este nome na geração do CNAB400.
  */
 export function gerarNomeArquivoRemessa(
-  sigla: string,
-  sequenciaDoDia: number,
-  agora = new Date(),
+ sigla: string,
+ sequenciaDoDia: number,
+ agora = new Date(),
 ): string {
-  const dd = String(agora.getDate()).padStart(2, '0')
-  const mm = String(agora.getMonth() + 1).padStart(2, '0')
-  return `${sigla}${dd}${mm}${sequenciaDoDia}.TXT`
+ const dd = String(agora.getDate()).padStart(2, '0')
+ const mm = String(agora.getMonth() + 1).padStart(2, '0')
+ return `${sigla}${dd}${mm}${sequenciaDoDia}.TXT`
+}
+
+/** Próxima sequência do dia (S de DAYDDMMS.TXT) já usada hoje, para continuar a numeração. */
+export async function getProximaSequenciaDia(sigla: string, agora = new Date()): Promise<number> {
+ const dd = String(agora.getDate()).padStart(2, '0')
+ const mm = String(agora.getMonth() + 1).padStart(2, '0')
+ const prefixo = `${sigla}${dd}${mm}`
+ const merged = mergeTenantFilter('empresa', `arquivo_nome ~ "${prefixo}"`)
+ const list = (await pb.collection(REMESSA_COLLECTION).getList(1, 50, {
+   filter: merged || undefined,
+   sort: '-sequencia_dia',
+ })) as unknown as { items: DaycovalRemessaDraft[] }
+ let max = 0
+ for (const r of list.items) {
+   const s = Number(r.sequencia_dia ?? 0)
+   if (Number.isFinite(s) && s > max) max = s
+ }
+ return max + 1
+}
+
+/** Consome a faixa de Nosso Número: retorna o primeiro número disponível após 'atual'. */
+export function reservarFaixaNossoNumero(
+ atual: string,
+ quantidade: number,
+ inicial: string,
+ final: string,
+): { primeiro: string; ultimo: string; proximo: string } {
+ const toNum = (s: string) => Number(s.replace(/\D/g, '') || '0')
+ const pad = (n: number) => String(n).padStart(8, '0')
+ const ini = toNum(inicial) || 1
+ const fim = toNum(final) || 99999999
+ let next = Math.max(toNum(atual), ini)
+ const primeiro = pad(next)
+ const ultimo = pad(Math.min(next + Math.max(quantidade, 1) - 1, fim))
+ next = toNum(ultimo) + 1
+ if (next > fim) next = fim // faixa de testes esgotada — mantém no limite
+ return { primeiro, ultimo, proximo: pad(next) }
+}
+
+/** Finaliza a remessa: persiste status 'gerada', arquivo, sequência e faixa de Nosso Número. */
+export async function finalizarRemessaGerada(
+ remessaId: string,
+ dados: {
+   arquivo_nome: string
+   sequencia_dia: number
+   nosso_numero_inicial_usado: string
+   nosso_numero_final_usado: string
+   gerada_por: string
+   gerada_em?: string
+   conteudo_arquivo?: string
+ },
+): Promise<void> {
+ await pb.collection(REMESSA_COLLECTION).update(remessaId, {
+   ...dados,
+   status: 'gerada',
+ })
+}
+
+/** Persiste os boletos gerados de uma remessa (tela de impressão da Etapa 3). */
+export async function salvarBoletosGerados(boletos: Array<Omit<DaycovalBoleto, 'id'>>): Promise<DaycovalBoleto[]> {
+ const salvos: DaycovalBoleto[] = []
+ for (const b of boletos) {
+   const tenantData = withTenantData(b as Record<string, unknown>, 'empresa')
+   const rec = (await pb
+     .collection('financial_daycoval_boletos')
+     .create(tenantData)) as unknown as DaycovalBoleto
+   salvos.push(rec)
+ }
+ return salvos
+}
+
+/** Lista boletos já gerados da empresa logada (para reimpressão). */
+export async function getBoletosGerados(): Promise<DaycovalBoleto[]> {
+ const merged = mergeTenantFilter('empresa')
+ return (await pb.collection('financial_daycoval_boletos').getFullList({
+   filter: merged || undefined,
+   sort: '-created',
+ })) as unknown as DaycovalBoleto[]
 }
