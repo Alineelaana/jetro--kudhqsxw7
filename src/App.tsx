@@ -1127,6 +1127,14 @@ const App = () => (
                                     element={<Financial screen="cnab-retornos" />}
                                   />
                                   <Route
+                                    path="/admin/financeiro/daycoval-remessa"
+                                    element={<Financial screen="daycoval-remessa-titulos" />}
+                                  />
+                                  <Route
+                                    path="/admin/financeiro/daycoval-configuracao"
+                                    element={<Financial screen="daycoval-config" />}
+                                  />
+                                  <Route
                                     path="/admin/financeiro/planejamento-gestao"
                                     element={<Financial screen="planejamento-gestao" />}
                                   />
