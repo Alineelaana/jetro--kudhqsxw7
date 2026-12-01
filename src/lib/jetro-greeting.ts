@@ -1,5 +1,6 @@
 /**
  * Utilitários de saudação e boas-vindas do ERP Jetro
+ * Rodada de QA pós-entrega 0.0.846 — validação de lint/typecheck/build.
  *
  * REGRAS FIXAS E OBRIGATÓRIAS (não podem variar):
  * - 05:00 até 11:59 → "Bom dia"
