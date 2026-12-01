@@ -345,7 +345,11 @@ export function ScreenDaycovalRemessaTitulos() {
             )}
             Continuar para geração
           </Button>
-          <Button variant="outline" onClick={() => setGerarOpen(true)} disabled={selecionados.length === 0}>
+          <Button
+            variant="outline"
+            onClick={() => setGerarOpen(true)}
+            disabled={selecionados.length === 0}
+          >
             <FileText className="mr-2 h-4 w-4" />
             Gerar remessa CNAB400
           </Button>
@@ -357,11 +361,12 @@ export function ScreenDaycovalRemessaTitulos() {
         <p>
           <strong>Fluxo:</strong> a seleção acima é <strong>persistida</strong> no banco (coleção{' '}
           <code className="font-mono">financial_daycoval_remessas</code>, status{' '}
-          <code className="font-mono">rascunho</code>). Ao clicar em <strong>Continuar para
-          geração</strong>, o sistema monta o arquivo <strong>CNAB400</strong> do Banco Daycoval
-          (header tipo 0, detalhes tipo 1, registros tipo 4 de NF-e e trailer tipo 9), baixa o{' '}
-          <code className="font-mono">DAYDDMMS.TXT</code>, persiste a faixa de Nosso Número usada e
-          gera os boletos para impressão (linha digitável + código de barras).
+          <code className="font-mono">rascunho</code>). Ao clicar em{' '}
+          <strong>Continuar para geração</strong>, o sistema monta o arquivo{' '}
+          <strong>CNAB400</strong> do Banco Daycoval (header tipo 0, detalhes tipo 1, registros tipo
+          4 de NF-e e trailer tipo 9), baixa o <code className="font-mono">DAYDDMMS.TXT</code>,
+          persiste a faixa de Nosso Número usada e gera os boletos para impressão (linha digitável +
+          código de barras).
         </p>
       </div>
 

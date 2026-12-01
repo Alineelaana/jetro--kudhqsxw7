@@ -93,7 +93,8 @@ export function buildBoletoDaycoval(input: BoletoDaycovalInput): BoletoDaycoval 
 
   // Campo livre (25 posições), padrão Daycoval:
   // carteira(3)+NN(8)+DV(1)+agência(4)+conta(7)+contaDV(1)+1ª pos. operação(1)
-  const campoLivre = `${carteira}${nn8}${dvNN}${agencia}${conta}${contaDv}${operacao.slice(0, 1)}`.slice(0, 25)
+  const campoLivre =
+    `${carteira}${nn8}${dvNN}${agencia}${conta}${contaDv}${operacao.slice(0, 1)}`.slice(0, 25)
 
   // DV geral (pos. 5) sobre as 43 posições SEM o DV: banco+moeda+fator+valor+campoLivre
   const dv = modulo11Febraban(`${banco}${moeda}${fator}${valor10}${campoLivre}`)
@@ -126,8 +127,16 @@ export function buildBoletoDaycoval(input: BoletoDaycovalInput): BoletoDaycoval 
 /* ------------------------------------------------------------------ */
 
 const ITF_PATTERNS: Record<string, string> = {
-  '0': 'NNWWN', '1': 'WNNNW', '2': 'NWNNW', '3': 'WWNNN', '4': 'NNWNW',
-  '5': 'WNWNN', '6': 'NWWNN', '7': 'NNNWW', '8': 'WNNWN', '9': 'NWNWN',
+  '0': 'NNWWN',
+  '1': 'WNNNW',
+  '2': 'NWNNW',
+  '3': 'WWNNN',
+  '4': 'NNWNW',
+  '5': 'WNWNN',
+  '6': 'NWWNN',
+  '7': 'NNNWW',
+  '8': 'WNNWN',
+  '9': 'NWNWN',
 }
 
 /**
@@ -140,9 +149,7 @@ export function itfSvg(codigoBarras: string, height = 50): string {
   if (d.length === 0) return ''
   const data = d.length % 2 === 0 ? d : `0${d}`
   const START = '0000' // quiet zone inicial
-  const runs: Array<{ w: number; bar: boolean }> = [
-    { w: 4, bar: false },
-  ]
+  const runs: Array<{ w: number; bar: boolean }> = [{ w: 4, bar: false }]
   const push = (bar: boolean, w: number) => {
     const last = runs[runs.length - 1]
     if (last && last.bar === bar) last.w += w

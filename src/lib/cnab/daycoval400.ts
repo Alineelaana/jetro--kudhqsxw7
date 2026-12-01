@@ -134,7 +134,7 @@ export function generateDaycovalCnab400(
 
   const lines: string[] = []
   const convenio = padRightSpaces(config.convenio || '', 20)
-  const cnpjMatriz = digitsOnly(config.cnpj_cedente, '33516806000196')
+  const cnpjMatriz = digitsOnly(String(config.cnpj_cedente ?? ''), '33516806000196')
   const nomeCedente = sane(config.empresa_nome || 'GR INDUSTRIA DE ALIMENTOS S A')
   const carteira = digitsOnly(config.carteira, '121')
   const agencia = digitsOnly(config.agencia, '0001').padStart(4, '0')
@@ -178,10 +178,7 @@ export function generateDaycovalCnab400(
     10,
   )
   if (!Number.isFinite(nnAtual)) nnAtual = 1001
-  const nnFinal = parseInt(
-    (config.nosso_numero_final || '00001050').replace(/\D/g, ''),
-    10,
-  )
+  const nnFinal = parseInt((config.nosso_numero_final || '00001050').replace(/\D/g, ''), 10)
 
   let valorTotal = 0
   const titulosComNossoNumero: DaycovalArquivoResult['titulosComNossoNumero'] = []

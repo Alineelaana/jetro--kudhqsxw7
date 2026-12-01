@@ -9,11 +9,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import type { DaycovalBoleto, DaycovalConfig } from '@/services/daycoval'
-import {
-  buildBoletoDaycoval,
-  itfSvg,
-  type BoletoDaycoval,
-} from '@/lib/cnab/boleto-daycoval'
+import { buildBoletoDaycoval, itfSvg, type BoletoDaycoval } from '@/lib/cnab/boleto-daycoval'
 import { DAYCOVAL_BANCO_CODIGO } from '@/services/daycoval'
 
 interface Props {
@@ -156,10 +152,7 @@ export function DaycovalBoletosImpressao({ boletos, config, onClose }: Props) {
               value={`${config.agencia}-${config.agencia_dv} / ${config.conta}-${config.conta_dv}`}
             />
             <Field label="Carteira" value={config.carteira} />
-            <Field
-              label="Sacado"
-              value={`${boleto.cliente} — ${formatCnpj(boleto.cnpj_sacado)}`}
-            />
+            <Field label="Sacado" value={`${boleto.cliente} — ${formatCnpj(boleto.cnpj_sacado)}`} />
             <Field label="Nosso Número" value={calc.nosso_numero_completo} />
             <div className="grid grid-cols-3 gap-2">
               <Field label="N. do documento" value={boleto.numero_titulo} />

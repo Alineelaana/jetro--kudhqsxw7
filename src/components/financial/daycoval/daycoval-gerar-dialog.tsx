@@ -21,10 +21,7 @@ import {
   type DaycovalBoleto,
   type TituloRemessa,
 } from '@/services/daycoval'
-import {
-  generateDaycovalCnab400,
-  type DaycovalTituloArquivo,
-} from '@/lib/cnab/daycoval400'
+import { generateDaycovalCnab400, type DaycovalTituloArquivo } from '@/lib/cnab/daycoval400'
 import { buildBoletoDaycoval } from '@/lib/cnab/boleto-daycoval'
 
 interface Props {
@@ -197,10 +194,10 @@ export function DaycovalGerarDialog({
             </div>
           </div>
           <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-            Será gerado o arquivo <strong>CNAB400</strong> (header tipo 0, detalhes tipo 1, registros
-            tipo 4 de NF-e e trailer tipo 9), nome no padrão <code>DAYDDMMS.TXT</code>. Código de
-            emissão de boleto <strong>{config.codigo_emissao_boleto}</strong>; juros de mora e
-            protesto fixados pelo gerente (ZEROS no arquivo).
+            Será gerado o arquivo <strong>CNAB400</strong> (header tipo 0, detalhes tipo 1,
+            registros tipo 4 de NF-e e trailer tipo 9), nome no padrão <code>DAYDDMMS.TXT</code>.
+            Código de emissão de boleto <strong>{config.codigo_emissao_boleto}</strong>; juros de
+            mora e protesto fixados pelo gerente (ZEROS no arquivo).
           </div>
         </div>
 

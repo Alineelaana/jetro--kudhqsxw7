@@ -9,6 +9,11 @@ import type { ScreenDocEntry } from './types'
  * 4. Bancos e Conciliação (screen-bancos-conciliacao.tsx)
  * 5. Planejamento e Gestão (screen-planejamento-gestao.tsx)
  * 6. Configurações Financeiras (screen-configuracoes-financeiras.tsx)
+ * 7. Configuração CNAB (screen-cnab-configuracoes.tsx)
+ * 8. Remessa CNAB (screen-cnab-remessas.tsx)
+ * 9. Retorno CNAB (screen-cnab-retornos.tsx)
+ * 10. Configuração Daycoval (screen-daycoval-config.tsx)
+ * 11. Remessa Daycoval (screen-daycoval-remessa-titulos.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -529,38 +534,38 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/financeiro/daycoval-configuracao',
     title: 'Configuração Daycoval',
     moduleGroup: 'Financeiro',
-    docVersion: '1.0.0',
+    docVersion: '2.0.0',
     lastUpdated: '2026-12-01',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
       content:
-        'Parametrizar o convênio de cobrança do Banco Daycoval (código 707) para emissão de boletos e geração de remessa CNAB 400, exclusivamente para a empresa GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196, código de cedente 9104321), garantindo isolamento multiempresa.',
+        'Parametrizar por empresa o convênio de cobrança do Banco Daycoval (código FEBRABAN 707) usado na geração da remessa CNAB400 e dos boletos de cobrança. O convênio foi implantado exclusivamente para a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, código de cedente 9104321, convênio 190600910432100); demais empresas do ERP não possuem Daycoval e veem estado vazio explicativo.',
     },
     features: {
       title: 'Funcionalidades',
       content:
-        '- Formulário de configuração do convênio com os dados fixos fornecidos pelo banco: convênio 190600910432100, agência 0001-9, carteira 121, conta 1520982-4 e operação 2149404;\n- Código de emissão do boleto 6 (banco emite e registra, cliente envia arquivo de liquidação);\n- Percentual de multa por atraso de 2%;\n- Faixa de teste de Nosso Número 00001001 a 00001050 para homologação;\n- Parâmetros posicionais do CNAB 400: zeros nas posições 161–173 (juros informados por e-mail ao gerente) e 392–393 (protesto por e-mail);\n- Padrão do nome do arquivo de remessa: {sigla}DDMM{S}.TXT — ex.: DAY18111.TXT;\n- Estado vazio explicativo quando a empresa ativa ainda não possui configuração salva.',
+        '- Card "Convênio e Cedente" com 9 campos: Código da Empresa / Convênio (190600910432100), Código do Cedente (9104321), Operação (2149404), Carteira (121), Agência (0001), Dígito da Agência (9), Conta Corrente (1520982), Dígito da Conta (4) e Código de Emissão de Boleto da posição 108 do CNAB400 (padrão "6" — banco emite e registra, cliente envia arquivo de liquidação);\n- Card "Nosso Número e Arquivo de Remessa": Nosso Número inicial e final da faixa de testes (00001001 a 00001050), contador atual do Nosso Número (consome um número a cada título enviado na geração, Etapa 2) e Sigla do arquivo (padrão "DAY" — nome final no formato {sigla}DDMM{S}.TXT, ex.: DAY18111.TXT);\n- Card "Regras dos títulos": Multa padrão (%) de 2% e chave "Juros de mora (pos. 161–173) e prazo de protesto (pos. 392–393) ZERADOS no arquivo" (fixados pelo gerente no banco — juros e protesto informados por e-mail, não pelo arquivo);\n- Chave "Convênio ativo": habilita/desabilita a remessa Daycoval desta empresa;\n- Botão "Salvar configuração" no cabeçalho, com spinner de salvamento;\n- Nota institucional fixa lembrando o isolamento multitenant e a regra de zeros;\n- Estado vazio (borda tracejada, ícone de cadeado) quando a empresa ativa ainda não possui configuração salva, orientando preencher e salvar para criar o convênio.',
     },
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- A configuração é única por empresa: somente a GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196) possui convênio Daycoval (cedente 9104321);\n- Empresas sem configuração não enxergam a operação Daycoval — a tela de Remessa Daycoval exibe estado vazio explicando a exclusividade;\n- O isolamento multiempresa filtra todas as consultas pela empresa ativa.',
+        '- A configuração é ÚNICA por empresa (1 registro por empresa em financial_daycoval_config): somente a GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196) possui convênio Daycoval (cedente 9104321);\n- O seed de produção já vem gravado pela migração 0394; a tela edita o registro existente e só cria novo quando não há config para a empresa ativa;\n- Validação impeditiva de salvamento: Convênio e Código do Cedente são obrigatórios (toast "Campos obrigatórios" se ausentes);\n- Código de emissão de boleto default 6 e multa default 2 quando o campo chega vazio/inválido (Number(form) || default);\n- Juros de mora (posições 161–173) e prazo de protesto (posições 392–393) do CNAB400 ficam ZERADOS no arquivo por regra do gerente — mudar somente com orientação dele;\n- Isolamento multitenant: todas as consultas são filtradas pela empresa ativa (mergeTenantFilter/withTenantData no serviço @/services/daycoval) — nenhuma outra empresa vê nem herda a configuração.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        '1. O gestor acessa a rota /admin/financeiro/daycoval-configuracao.\n2. Confere/ajusta os parâmetros do convênio (agência, conta, carteira, operação, multa, faixa de Nosso Número).\n3. Salva a configuração, persistida na coleção financial_daycoval_config.\n4. A configuração vigente passa a alimentar a tela de Remessa Daycoval.',
+        '1. O gestor financeiro acessa a rota /admin/financeiro/daycoval-configuracao.\n2. A tela carrega a configuração existente da empresa ativa via getDaycovalConfig() (skeletons durante a carga).\n3. Confere/ajusta os parâmetros nos três cards (convênio/cedente, Nosso Número e arquivo, regras dos títulos).\n4. Clica em "Salvar configuração": o serviço faz update quando o registro já existe ou create com dados do tenant (banco 707 + nome) quando é a primeira gravação.\n5. A configuração vigente alimenta diretamente a tela de Remessa Daycoval (/admin/financeiro/daycoval-remessa) — sem config, aquela tela mostra estado vazio.',
     },
     dataSource: {
       title: 'Origem dos Dados',
       content:
-        '- Coleção PocketBase `financial_daycoval_config` (migração 0394), com seed da GR INDÚSTRIA DE ALIMENTOS S A;\n- Dados do convênio fornecidos pelo Banco Daycoval (código 707).',
+        '- Coleção PocketBase `financial_daycoval_config` (migração 0394, com seed da GR INDÚSTRIA DE ALIMENTOS S/A);\n- Dados do convênio fornecidos oficialmente pelo Banco Daycoval (código 707) — e-mail/manual do banco;\n- Serviço de dados: `@/services/daycoval` (getDaycovalConfig, saveDaycovalConfig).',
     },
     integrations: {
       title: 'Integrações',
       content:
-        '- Alimenta a tela de Remessa Daycoval (/admin/financeiro/daycoval-remessa) com os parâmetros do convênio;\n- Serviço de dados `@/services/daycoval`.',
+        '- Alimenta a tela Remessa Daycoval (/admin/financeiro/daycoval-remessa) com todos os parâmetros usados na geração CNAB400 (src/lib/cnab/daycoval400.ts) e dos boletos (src/lib/cnab/boleto-daycoval.ts): agência/conta, carteira, operação, código de emissão, multa, faixa e contador de Nosso Número e sigla do arquivo;\n- Nenhuma chamada externa direta: a transmissão do arquivo ao banco é manual (internet banking).',
     },
     permissions: {
       title: 'Permissões',
@@ -570,12 +575,12 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componente: `ScreenDaycovalConfig` (src/components/financial/screens/screen-daycoval-config.tsx);\n- Serviço: `@/services/daycoval`;\n- Coleções: `financial_daycoval_config` e `financial_daycoval_remessas`.',
+        '- Componente: `ScreenDaycovalConfig` (src/components/financial/screens/screen-daycoval-config.tsx);\n- Serviço: `@/services/daycoval`;\n- Coleção: `financial_daycoval_config`;\n- UI: Card, Input, Label, Switch, Separator, Badge, Skeleton, useToast.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Falha de carregamento ou salvamento exibida via toast, sem travar a interface;\n- Empresas sem configuração enxergam estado vazio explicativo em vez de erro.',
+        '- Falha ao carregar a configuração: toast destrutivo "Erro ao carregar configuração", sem travar a interface;\n- Salvamento sem Convênio ou Código do Cedente: bloqueado com toast "Campos obrigatórios";\n- Falha no salvamento: mensagem real do erro exibida em toast destrutivo e spinner encerrado;\n- Empresa sem configuração: estado vazio explicativo (não é erro).',
     },
   },
 
@@ -586,38 +591,38 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/financeiro/daycoval-remessa',
     title: 'Remessa Daycoval',
     moduleGroup: 'Financeiro',
-    docVersion: '1.0.0',
+    docVersion: '2.0.0',
     lastUpdated: '2026-12-01',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
       content:
-        'Selecionar múltiplos títulos do financeiro da empresa ativa e montar a remessa de cobrança do Banco Daycoval (código 707), persistindo a seleção como rascunho em financial_daycoval_remessas — etapa 1 do fluxo, antes da geração do arquivo CNAB 400.',
+        'Concentrar em uma única tela o fluxo completo da cobrança Banco Daycoval (707) da empresa GR INDÚSTRIA DE ALIMENTOS S/A: seleção de títulos em aberto do financeiro persistida como rascunho (Etapa 1), geração do arquivo CNAB400 com download e consumo da faixa de Nosso Número (Etapa 2, via modal) e impressão dos boletos com linha digitável e código de barras (Etapa 3, via modal).',
     },
     features: {
       title: 'Funcionalidades',
       content:
-        '- Seleção múltipla de títulos a receber em aberto da empresa ativa, com filtros (cliente, título ou documento), seleção de linha individual e "Selecionar todos (filtrados)";\n- Persistência da seleção na coleção `financial_daycoval_remessas` com status inicial "rascunho" — o rascunho é restaurado automaticamente ao reabrir a tela;\n- Rodapé com quantidade de títulos selecionados, valor total em R$ e badge "Etapa 1 — seleção (geração CNAB400 na Etapa 2)";\n- Nomenclatura do arquivo final previsto: {sigla}DDMM{S}.TXT — ex.: DAY18111.TXT;\n- Estado vazio explicativo para empresas sem configuração Daycoval (exclusividade da GR INDÚSTRIA);',
+        '- Cabeçalho com badge "Etapa 1 — seleção (geração CNAB400 na Etapa 2)" e resumo do cedente (código, convênio e carteira da config);\n- Filtro textual por cliente / título / documento e botão "Selecionar todos (filtrados)" / "Desmarcar todos";\n- JetroTable de títulos em aberto (`financial_receivables`, excluindo recebido/pago/cancelado/liquidado) com coluna de seleção individual (checkbox com aria-label por título), Título, Documento, Cliente/Sacado, Vencimento, Valor (usa valor_atualizado com fallback valor_original) e Status;\n- Persistência do rascunho: ao clicar em "Continuar para geração", a seleção é gravada/atualizada na coleção `financial_daycoval_remessas` com status "rascunho" (empresa, banco 707, quantidade, valor total, observação de etapa) e o modal de geração é aberto; ao reabrir a tela, o rascunho salvo é restaurado automaticamente (toasts "Seleção anterior restaurada" e badge "rascunho salvo no banco");\n- Rodapé com quantidade selecionada, valor total em R$ e botões "Continuar para geração" e "Gerar remessa CNAB400";\n- Modal "Gerar remessa CNAB400 — Banco Daycoval (707)" (Etapa 2): resumo revisável (títulos, total, cedente, convênio, carteira, operação, multa) e, ao confirmar, gera o arquivo CNAB400 (header tipo 0 + detalhes tipo 1 + registros tipo 4 de NF-e + trailer tipo 9, 400 posições, ISO-8859-1), calcula o próximo sequencial do dia, consome a faixa de Nosso Número a partir do contador da config, baixa o DAY{DDMM}{S}.TXT automaticamente ao confirmar no botão "Gerar arquivo e boletos";\n- Boletos (Etapa 3): cada título gera um boleto persistido em `financial_daycoval_boletos` (nosso número com DV módulo 10, linha digitável, código de barras ITF, multa, chave NF-e) e o modal de impressão exibe o recibo do sacado no modelo Daycoval com navegação Anterior/Próximo e impressão PDF (window.print); após gerar, o rascunho local é limpo e os títulos recarregados;\n- Estado vazio explicativo (ícone de banido) para empresas sem configuração Daycoval — exclusividade da GR INDÚSTRIA DE ALIMENTOS S/A;',
     },
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196, cedente 9104321) possui convênio Daycoval — as demais veem estado vazio;\n- A remessa nasce como rascunho: a geração do arquivo CNAB 400 (layout posicional com zeros nas posições 161–173 e 392–393) é etapa posterior;\n- Todas as consultas filtram pela empresa ativa (isolamento multitenant).',
+        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 9104321) possui convênio Daycoval: sem config, a tela exibe estado vazio e não permite operar;\n- "Continuar para geração" exige ao menos um título selecionado (toast "Nenhum título selecionado" caso contrário);\n- A remessa nasce como "rascunho" e é regravada por cima (update) nas próximas execuções, até a geração transformá-la em "gerada";\n- Cada título enviado consome um Nosso Número sequencial da faixa configurada (00001001–00001050 em homologação); a remessa gerada grava a faixa usada, o sequencial do dia e o conteúdo do arquivo em financial_daycoval_remessas;\n- O sequencial do dia (S do DAYDDMMS.TXT) é calculado consultando remessas anteriores do mesmo dia/sigla da empresa;\n- Juros de mora e protesto saem ZERADOS no arquivo (fixados pelo gerente do banco); multa de 2% e código de emissão 6 vêm da config;\n- Todas as consultas filtram pela empresa ativa (isolamento multitenant no serviço @/services/daycoval).',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        '1. O operador acessa a rota /admin/financeiro/daycoval-remessa.\n2. Filtra e marca os títulos a serem enviados ao banco.\n3. Confirma a seleção, gravando a remessa em financial_daycoval_remessas com status rascunho.\n4. Na etapa seguinte (fora desta tela), o rascunho é convertido no arquivo DAYDDMMS.TXT para transmissão ao banco.',
+        '1. O operador acessa /admin/financeiro/daycoval-remessa; a tela carrega config, rascunho salvo e títulos em aberto.\n2. Filtra, marca os títulos (individualmente ou "Selecionar todos (filtrados)") e confere o total no rodapé.\n3. "Continuar para geração" grava o rascunho em financial_daycoval_remessas e abre o modal de geração.\n4. No modal, confirma "Gerar arquivo e boletos": o CNAB400 é montado, o Nosso Número é atribuído por título, os boletos são persistidos, o arquivo DAYDDMMS.TXT é baixado e a remessa passa a status "gerada" com faixa/sequencial/arquivo gravados.\n5. O modal de impressão abre com os boletos gerados: navega entre títulos e imprime o recibo do sacado (PDF via Ctrl+P) para entrega ao cliente.\n6. O arquivo baixado é transmitido manualmente ao banco pelo internet banking.',
     },
     dataSource: {
       title: 'Origem dos Dados',
       content:
-        '- Coleções PocketBase: `financial_receivables` (títulos) e `financial_daycoval_remessas` (remessas rascunho);\n- Configuração do convênio em `financial_daycoval_config`.',
+        '- Coleções PocketBase: `financial_receivables` (títulos em aberto), `financial_daycoval_remessas` (rascunho/gerada), `financial_daycoval_boletos` (boletos emitidos) e `financial_daycoval_config` (parâmetros do convênio);\n- Geradores front-end: `src/lib/cnab/daycoval400.ts` (generateDaycovalCnab400, modulo10) e `src/lib/cnab/boleto-daycoval.ts` (buildBoletoDaycoval, itfSvg);\n- Serviço de dados: `@/services/daycoval`.',
     },
     integrations: {
       title: 'Integrações',
       content:
-        '- Contas a Receber (`financial_receivables`) e Configuração Daycoval (/admin/financeiro/daycoval-configuracao);\n- Serviço de dados `@/services/daycoval`.',
+        '- Contas a Receber (`financial_receivables`) como fonte dos títulos;\n- Configuração Daycoval (/admin/financeiro/daycoval-configuracao) fornece os parâmetros;\n- Componentes: `DaycovalGerarDialog` e `DaycovalBoletosImpressao` (src/components/financial/daycoval/);\n- Sem chamadas externas: download do arquivo e impressão ocorrem no navegador.',
     },
     permissions: {
       title: 'Permissões',
@@ -627,12 +632,12 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componente: `ScreenDaycovalRemessaTitulos` (src/components/financial/screens/screen-daycoval-remessa-titulos.tsx);\n- Serviço: `@/services/daycoval`;\n- Coleções: `financial_receivables` e `financial_daycoval_remessas`.',
+        '- Componente: `ScreenDaycovalRemessaTitulos` (src/components/financial/screens/screen-daycoval-remessa-titulos.tsx);\n- Modais: `DaycovalGerarDialog` (Etapa 2) e `DaycovalBoletosImpressao` (Etapa 3);\n- Libs: `@/lib/cnab/daycoval400` e `@/lib/cnab/boleto-daycoval`;\n- Coleções: `financial_receivables`, `financial_daycoval_remessas`, `financial_daycoval_boletos`, `financial_daycoval_config`.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Falhas de carregamento de títulos exibidas via toast, sem travar a interface;\n- Empresas sem configuração Daycoval veem estado vazio explicativo em vez de erro.',
+        '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Falha ao carregar config/títulos/rascunho: toast "Erro ao carregar" com mensagem explicativa, sem travar a interface;\n- Falha na geração: mensagem real do erro em toast destrutivo no modal, spinner encerrado e rascunho preservado;\n- Persistência dos boletos é best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
     },
   },
 }
