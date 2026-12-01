@@ -115,8 +115,17 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
   // Checa se usuário tem permissão para o item de menu ou tela
   // Regra Huram: SUP é 100% irrestrito. Para todos os demais, APENAS perfis_permissoes define o acesso.
   // Setor, cargo, função legada ou regras estáticas perm() NÃO podem ampliar acesso.
-  const canAccessEntry = (item: { route: string; perm?: (r: string) => boolean }): boolean => {
+  const canAccessEntry = (item: {
+    route: string
+    perm?: (r: string) => boolean
+    empresasOnly?: string[]
+  }): boolean => {
     if (!userRole) return false
+    // Empresas-exclusivas: item só aparece quando a empresa ativa está na lista
+    if (item.empresasOnly?.length) {
+      const ativa = empresaAtivaId || brand.empresaId
+      if (!ativa || !item.empresasOnly.includes(ativa)) return false
+    }
     if (userRole.toUpperCase() === 'SUP') return true
     return checkProfileScreenAccess(userRole, item.route, 'v')
   }
@@ -140,9 +149,11 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
       }
     }
     return results
-  }, [searchQuery, isSearching, userRole])
+  }, [searchQuery, isSearching, userRole, empresaAtivaId, brand.empresaId])
 
-  const favItems = ADMIN_MENU.flatMap((g) => g.items).filter((item) => isFavorite(item.route))
+  const favItems = ADMIN_MENU.flatMap((g) => g.items).filter(
+    (item) => isFavorite(item.route) && canAccessEntry(item),
+  )
 
   // Referências para os containers de scroll do sidebar
   const expandedNavRef = useRef<HTMLElement>(null)

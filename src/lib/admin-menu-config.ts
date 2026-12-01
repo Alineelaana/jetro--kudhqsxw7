@@ -82,11 +82,18 @@ import { canViewControladoria } from '@/lib/controladoria-permissions'
 import { canViewVR } from '@/lib/variable-remuneration-permissions'
 import { canViewAtendimentoModule } from '@/lib/atendimento-permissions'
 
+/** Id da matriz GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33.516.806/0001-96) no banco
+ * de dados — única empresa com convênio Daycoval. A marca de exibição dela no
+ * trocador de empresas é "GR INDÚSTRIA ES - FILIAL 11". */
+export const GR_INDUSTRIA_EMPRESA_ID = 't4wx2m5n5jucy9z'
+
 export interface MenuChild {
   label: string
   route: string
   icon?: LucideIcon
   perm?: (r: string | undefined) => boolean
+  /** Restringe o item a estas empresas (ids) — oculto para as demais. */
+  empresasOnly?: string[]
 }
 
 export interface MenuEntry {
@@ -94,6 +101,8 @@ export interface MenuEntry {
   icon: LucideIcon
   route: string
   perm?: (r: string | undefined) => boolean
+  /** Restringe o item a estas empresas (ids) — oculto para as demais. */
+  empresasOnly?: string[]
   children?: MenuChild[]
 }
 
@@ -500,6 +509,7 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             label: 'Configuração Daycoval',
             route: '/admin/financeiro/daycoval-configuracao',
             perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
           {
             label: 'Configurações Financeiras',
@@ -525,6 +535,7 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             label: 'Remessa Daycoval',
             route: '/admin/financeiro/daycoval-remessa',
             perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
           {
             label: 'Retorno CNAB',
