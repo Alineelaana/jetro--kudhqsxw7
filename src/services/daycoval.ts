@@ -128,12 +128,10 @@ export async function getTitulosParaRemessa(): Promise<TituloRemessa[]> {
 /** Busca o rascunho de remessa em aberto (status 'rascunho') da empresa logada. */
 export async function getDaycovalRemessaRascunho(): Promise<DaycovalRemessaDraft | null> {
   const merged = mergeTenantFilter('empresa', "status = 'rascunho'")
-  const list = (await pb
-    .collection(REMESSA_COLLECTION)
-    .getFullList({
-      filter: merged || undefined,
-      sort: '-created',
-    })) as unknown as DaycovalRemessaDraft[]
+  const list = (await pb.collection(REMESSA_COLLECTION).getFullList({
+    filter: merged || undefined,
+    sort: '-created',
+  })) as unknown as DaycovalRemessaDraft[]
   return list.length > 0 ? list[0] : null
 }
 

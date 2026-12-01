@@ -497,6 +497,11 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/financeiro/cnab-configuracoes',
           },
           {
+            label: 'Configuração Daycoval',
+            route: '/admin/financeiro/daycoval-configuracao',
+            perm: canViewFinancial,
+          },
+          {
             label: 'Configurações Financeiras',
             route: '/admin/financeiro/configuracoes-financeiras',
           },
@@ -515,6 +520,11 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           {
             label: 'Remessa CNAB',
             route: '/admin/financeiro/cnab-remessas',
+          },
+          {
+            label: 'Remessa Daycoval',
+            route: '/admin/financeiro/daycoval-remessa',
+            perm: canViewFinancial,
           },
           {
             label: 'Retorno CNAB',

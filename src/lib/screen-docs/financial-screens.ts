@@ -521,4 +521,118 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
         '- Detecção de arquivos corrompidos ou com layout inválido com notificação imediata;\n- Isolamento de erros na liquidação de títulos individuais sem interromper os demais.',
     },
   },
+
+  // -------------------------------------------------------------
+  // 10. CONFIGURAÇÃO DAYCOVAL
+  // -------------------------------------------------------------
+  '/admin/financeiro/daycoval-configuracao': {
+    route: '/admin/financeiro/daycoval-configuracao',
+    title: 'Configuração Daycoval',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-01',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Parametrizar o convênio de cobrança do Banco Daycoval (código 707) para emissão de boletos e geração de remessa CNAB 400, exclusivamente para a empresa GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196, código de cedente 9104321), garantindo isolamento multiempresa.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Formulário de configuração do convênio com os dados fixos fornecidos pelo banco: convênio 190600910432100, agência 0001-9, carteira 121, conta 1520982-4 e operação 2149404;\n- Código de emissão do boleto 6 (banco emite e registra, cliente envia arquivo de liquidação);\n- Percentual de multa por atraso de 2%;\n- Faixa de teste de Nosso Número 00001001 a 00001050 para homologação;\n- Parâmetros posicionais do CNAB 400: zeros nas posições 161–173 (juros informados por e-mail ao gerente) e 392–393 (protesto por e-mail);\n- Padrão do nome do arquivo de remessa: {sigla}DDMM{S}.TXT — ex.: DAY18111.TXT;\n- Estado vazio explicativo quando a empresa ativa ainda não possui configuração salva.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- A configuração é única por empresa: somente a GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196) possui convênio Daycoval (cedente 9104321);\n- Empresas sem configuração não enxergam a operação Daycoval — a tela de Remessa Daycoval exibe estado vazio explicando a exclusividade;\n- O isolamento multiempresa filtra todas as consultas pela empresa ativa.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O gestor acessa a rota /admin/financeiro/daycoval-configuracao.\n2. Confere/ajusta os parâmetros do convênio (agência, conta, carteira, operação, multa, faixa de Nosso Número).\n3. Salva a configuração, persistida na coleção financial_daycoval_config.\n4. A configuração vigente passa a alimentar a tela de Remessa Daycoval.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleção PocketBase `financial_daycoval_config` (migração 0394), com seed da GR INDÚSTRIA DE ALIMENTOS S A;\n- Dados do convênio fornecidos pelo Banco Daycoval (código 707).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Alimenta a tela de Remessa Daycoval (/admin/financeiro/daycoval-remessa) com os parâmetros do convênio;\n- Serviço de dados `@/services/daycoval`.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e edição: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenDaycovalConfig` (src/components/financial/screens/screen-daycoval-config.tsx);\n- Serviço: `@/services/daycoval`;\n- Coleções: `financial_daycoval_config` e `financial_daycoval_remessas`.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha de carregamento ou salvamento exibida via toast, sem travar a interface;\n- Empresas sem configuração enxergam estado vazio explicativo em vez de erro.',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 11. REMESSA DAYCOVAL
+  // -------------------------------------------------------------
+  '/admin/financeiro/daycoval-remessa': {
+    route: '/admin/financeiro/daycoval-remessa',
+    title: 'Remessa Daycoval',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-01',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Selecionar múltiplos títulos do financeiro da empresa ativa e montar a remessa de cobrança do Banco Daycoval (código 707), persistindo a seleção como rascunho em financial_daycoval_remessas — etapa 1 do fluxo, antes da geração do arquivo CNAB 400.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Seleção múltipla de títulos a receber em aberto da empresa ativa, com filtros (cliente, título ou documento), seleção de linha individual e "Selecionar todos (filtrados)";\n- Persistência da seleção na coleção `financial_daycoval_remessas` com status inicial "rascunho" — o rascunho é restaurado automaticamente ao reabrir a tela;\n- Rodapé com quantidade de títulos selecionados, valor total em R$ e badge "Etapa 1 — seleção (geração CNAB400 na Etapa 2)";\n- Nomenclatura do arquivo final previsto: {sigla}DDMM{S}.TXT — ex.: DAY18111.TXT;\n- Estado vazio explicativo para empresas sem configuração Daycoval (exclusividade da GR INDÚSTRIA);',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S A (CNPJ 33516806000196, cedente 9104321) possui convênio Daycoval — as demais veem estado vazio;\n- A remessa nasce como rascunho: a geração do arquivo CNAB 400 (layout posicional com zeros nas posições 161–173 e 392–393) é etapa posterior;\n- Todas as consultas filtram pela empresa ativa (isolamento multitenant).',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa a rota /admin/financeiro/daycoval-remessa.\n2. Filtra e marca os títulos a serem enviados ao banco.\n3. Confirma a seleção, gravando a remessa em financial_daycoval_remessas com status rascunho.\n4. Na etapa seguinte (fora desta tela), o rascunho é convertido no arquivo DAYDDMMS.TXT para transmissão ao banco.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `financial_receivables` (títulos) e `financial_daycoval_remessas` (remessas rascunho);\n- Configuração do convênio em `financial_daycoval_config`.',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Contas a Receber (`financial_receivables`) e Configuração Daycoval (/admin/financeiro/daycoval-configuracao);\n- Serviço de dados `@/services/daycoval`.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e operação: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenDaycovalRemessaTitulos` (src/components/financial/screens/screen-daycoval-remessa-titulos.tsx);\n- Serviço: `@/services/daycoval`;\n- Coleções: `financial_receivables` e `financial_daycoval_remessas`.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falhas de carregamento de títulos exibidas via toast, sem travar a interface;\n- Empresas sem configuração Daycoval veem estado vazio explicativo em vez de erro.',
+    },
+  },
 }
