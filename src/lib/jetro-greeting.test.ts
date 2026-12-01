@@ -8,7 +8,6 @@ import {
   getMensagemTratamento,
   extrairPrimeiroNome,
   TEXTO_AGENDA_CONFIRMAÇÃO,
-  TEXTO_EXCELENTE_DIA_TRABALHO,
   resolveSafeTimeZone,
   isValidTimeZone,
 } from './jetro-greeting'
@@ -124,16 +123,7 @@ export function runGreetingValidationSuite(): {
     actual: TEXTO_AGENDA_CONFIRMAÇÃO,
   })
 
-  const textoEsperadoTrabalho =
-    'Desejamos a você um excelente dia de trabalho! Sempre que precisar de ajuda, o HURAM On-line estará à sua disposição no canto direito da tela.'
-  results.push({
-    passed: TEXTO_EXCELENTE_DIA_TRABALHO === textoEsperadoTrabalho,
-    description: 'Texto de votos de excelente dia de trabalho e HURAM On-line à disposição',
-    expected: textoEsperadoTrabalho,
-    actual: TEXTO_EXCELENTE_DIA_TRABALHO,
-  })
-
-  // 6. TRATAMENTO SEGURO DE FUSO HORÁRIO
+  // 5. TRATAMENTO SEGURO DE FUSO HORÁRIO
   results.push({
     passed: isValidTimeZone('America/Sao_Paulo'),
     description: 'Fuso America/Sao_Paulo deve ser válido',

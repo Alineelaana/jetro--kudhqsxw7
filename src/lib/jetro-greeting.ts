@@ -205,14 +205,6 @@ export function extrairPrimeiroNome(
 export const TEXTO_AGENDA_CONFIRMAÇÃO =
   'Confira sua agenda e seu calendário corporativos abaixo, organize seus compromissos e mantenha suas atividades em dia.'
 
-export const TEXTO_EXCELENTE_DIA_TRABALHO =
-  'Desejamos a você um excelente dia de trabalho! Sempre que precisar de ajuda, o HURAM On-line estará à sua disposição no canto direito da tela.'
-
-/**
- * @deprecated Mantido para compatibilidade retrospectiva
- */
-export const TEXTO_BOM_TRABALHO = TEXTO_EXCELENTE_DIA_TRABALHO
-
 /**
  * Linha 1 de boas-vindas conforme TRATAMENTO cadastrado (mantido como fallback utilitário):
  * - Tratamento masculino: "Seja bem-vindo ao HURAM — Sistema Inteligente de Gestão!"

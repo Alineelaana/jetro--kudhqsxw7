@@ -13,7 +13,6 @@ import {
   getSaudacaoAtual,
   formatarSaudacaoCompleta,
   extrairPrimeiroNome,
-  TEXTO_AGENDA_CONFIRMAÇÃO,
   getMsAteProximaVirada,
   resolveSafeTimeZone,
   type SaudacaoInfo,
@@ -195,69 +194,67 @@ export function IntelligentHomeScreen() {
 
   return (
     <div
-      className="flex flex-col min-h-full p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto w-full pb-12 space-y-4"
+      className="flex flex-col min-h-full p-3 sm:p-5 lg:p-8 max-w-7xl mx-auto w-full pb-12 space-y-6"
       data-tour-id="admin-home-header"
     >
       {/* ==================================================================== */}
-      {/* BANNER DE SAUDAÇÃO PERSONALIZADO PELA MARCA DA EMPRESA ATIVA          */}
-      {/* APRESENTAÇÃO DE BOAS-VINDAS INTEGRADA COM A IDENTIDADE DO CABEÇALHO   */}
+      {/* BANNER DE SAUDAÇÃO — IDENTIDADE DA EMPRESA ATIVA, ACABAMENTO PREMIUM  */}
+      {/* Hierarquia tipográfica, dourado como acento, respiro generoso         */}
       {/* ==================================================================== */}
       <section
-        className={`relative overflow-hidden rounded-2xl border shadow-lg text-white ${animClasses}`}
+        className={`relative overflow-hidden rounded-2xl shadow-lg ${animClasses}`}
         style={{
-          background: `linear-gradient(135deg, ${bannerDarkShade} 0%, ${corPrimaria} 50%, ${bannerDarkShade} 100%)`,
-          borderColor: `${corSecundaria}4D`, // 30% opacidade
+          background: `linear-gradient(120deg, ${bannerDarkShade} 0%, ${corPrimaria} 55%, ${bannerMidShade} 100%)`,
         }}
         data-tour-id="admin-home-welcome"
       >
-        {/* Detalhes luminosos discretos de fundo baseados na paleta da empresa ativa */}
+        {/* Textura luminosa discreta baseada na paleta da empresa ativa */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full blur-3xl opacity-20"
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl opacity-20"
           style={{ backgroundColor: corSecundaria }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -bottom-16 h-64 w-64 rounded-full blur-2xl opacity-25"
+          className="pointer-events-none absolute -left-20 -bottom-20 h-56 w-56 rounded-full blur-3xl opacity-15"
           style={{ backgroundColor: corComplementar || bannerMidShade }}
         />
-        {/* Linha superior de acabamento com a cor secundária (mesmo acabamento do topbar) */}
+        {/* Filete superior dourado — acabamento de peça gráfica premium */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-0.5"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
           style={{
-            background: `linear-gradient(to right, transparent, ${corSecundaria}, transparent)`,
-            opacity: 0.7,
+            background: `linear-gradient(to right, transparent 0%, ${corSecundaria} 30%, ${corSecundaria} 70%, transparent 100%)`,
+            opacity: 0.85,
           }}
         />
 
-        <div className="relative px-5 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-            {/* Bloco de Saudação e Mensagens de Boas-Vindas */}
-            <div className="space-y-2.5 max-w-3xl">
+        <div className="relative px-6 py-7 sm:px-8 sm:py-8 lg:px-10 lg:py-9">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            {/* Bloco de Saudação */}
+            <div className="space-y-3 max-w-3xl">
               {/* Badge institucional discreta na cor secundária da empresa ativa */}
               <div
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-[0.14em] uppercase"
                 style={{
-                  backgroundColor: `${corSecundaria}22`,
-                  borderColor: `${corSecundaria}66`,
+                  backgroundColor: `${corSecundaria}1F`,
                   color: corSecundaria,
                   borderWidth: '1px',
                   borderStyle: 'solid',
+                  borderColor: `${corSecundaria}55`,
                 }}
               >
                 <Sparkles className="w-3 h-3" style={{ color: corSecundaria }} />
                 <span>{bannerBrandLabel}</span>
               </div>
 
-              {/* Saudação principal em destaque integrada com a foto de perfil do usuário */}
-              <div className="flex items-center gap-3 sm:gap-4 pt-1">
+              {/* Saudação principal em destaque, integrada à foto de perfil */}
+              <div className="flex items-center gap-4 sm:gap-5 pt-1.5">
                 <Avatar
-                  className="w-11 h-11 sm:w-13 sm:h-13 lg:w-14 lg:h-14 rounded-full border-2 shadow-md shrink-0"
+                  className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-full shrink-0"
                   style={{
-                    borderColor: `${corSecundaria}CC`,
                     backgroundColor: bannerDarkShade,
-                    boxShadow: `0 0 0 1px ${corSecundaria}59, 0 4px 12px rgba(0, 0, 0, 0.35)`,
+                    boxShadow: `0 0 0 2px ${corSecundaria}66, 0 8px 24px rgba(0, 0, 0, 0.35)`,
                   }}
                 >
                   {avatarUrl ? (
@@ -268,12 +265,10 @@ export function IntelligentHomeScreen() {
                     />
                   ) : null}
                   <AvatarFallback
-                    className="font-bold text-xs sm:text-sm lg:text-base tracking-wider"
+                    className="font-bold text-sm sm:text-base lg:text-lg tracking-wider"
                     style={{
                       background: `linear-gradient(135deg, ${corPrimaria} 0%, ${bannerDarkShade} 100%)`,
                       color: corSecundaria,
-                      borderColor: `${corSecundaria}66`,
-                      borderWidth: '1px',
                     }}
                   >
                     {userInitials}
@@ -281,53 +276,42 @@ export function IntelligentHomeScreen() {
                 </Avatar>
 
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
+                  <p
+                    className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] mb-1"
+                    style={{ color: `${corSecundaria}CC` }}
+                  >
+                    {saudacaoInfo.saudacao}
+                  </p>
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
                     {fraseSaudacao}
                   </h1>
                 </div>
               </div>
 
-              {/* Mensagens de boas-vindas e orientações */}
-              <div className="space-y-1.5 text-sm sm:text-base text-white/90 leading-relaxed">
-                <p className="text-white/95 text-xs sm:text-sm font-medium">
-                  {TEXTO_AGENDA_CONFIRMAÇÃO}
-                </p>
-                <p className="text-white/80 text-xs sm:text-sm pt-0.5">
-                  Desejamos a você um excelente dia de trabalho! Sempre que precisar de ajuda, o{' '}
-                  <button
-                    type="button"
-                    onClick={() => setIsFloatingOpen(true)}
-                    className="inline-flex items-center gap-1 font-bold hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
-                    style={{
-                      color: corSecundaria,
-                      textDecorationColor: `${corSecundaria}99`,
-                    }}
-                    title="Abrir assistente HURAM On-line no canto direito"
-                  >
-                    <span>HURAM On-line</span>
-                    <MessageSquare className="w-3.5 h-3.5 inline shrink-0" />
-                  </button>{' '}
-                  estará à sua disposição no canto direito da tela.
-                </p>
-              </div>
+              {/* Convite contextual — orientação única e discreta (sem frase longa de boas-vindas) */}
+              <p className="text-white/85 text-xs sm:text-sm font-medium pt-1 max-w-xl leading-relaxed">
+                Confira sua agenda corporativa abaixo e mantenha seus compromissos em dia.
+              </p>
             </div>
+
             {/* Ação rápida para abrir o HURAM On-line lateral */}
-            <div className="shrink-0 self-start sm:self-center">
+            <div className="shrink-0 self-start lg:self-center">
               <Button
                 type="button"
                 onClick={() => setIsFloatingOpen(true)}
-                className="text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer group"
+                className="text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer group"
                 style={{
-                  backgroundColor: corPrimaria,
+                  backgroundColor: `${corPrimaria}33`,
                   borderColor: `${corSecundaria}80`,
                   borderWidth: '1px',
                   borderStyle: 'solid',
+                  backdropFilter: 'blur(4px)',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = buttonHoverShade
+                  e.currentTarget.style.backgroundColor = `${corPrimaria}55`
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = corPrimaria
+                  e.currentTarget.style.backgroundColor = `${corPrimaria}33`
                 }}
                 title="Abrir painel do HURAM On-line"
               >
@@ -337,22 +321,30 @@ export function IntelligentHomeScreen() {
                 />
                 <span>Chamar HURAM On-line</span>
               </Button>
-            </div>{' '}
+            </div>
           </div>
         </div>
       </section>
 
       {/* ==================================================================== */}
-      {/* CALENDÁRIO E AGENDA CORPORATIVA JETRO (REPOSICIONADOS MAIS PARA CIMA) */}
+      {/* CALENDÁRIO E AGENDA CORPORATIVA JETRO (WIDGET PREMIUM REFINADO)        */}
       {/* ==================================================================== */}
       <section className="w-full" data-tour-id="admin-home-agenda">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+        <div className="mb-3 flex items-center justify-between px-1">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-block w-1 h-4 rounded-full"
+              style={{ backgroundColor: corSecundaria }}
+            />
             <CalendarIcon className="w-4 h-4" style={{ color: corPrimaria }} />
-            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-muted-foreground">
+            <h2 className="text-sm sm:text-base font-bold uppercase tracking-[0.12em] text-foreground">
               Calendário e Agenda Corporativa
             </h2>
           </div>
+          <p className="hidden md:block text-xs text-muted-foreground font-medium">
+            Horário oficial de Brasília
+          </p>
         </div>
 
         <JetroCalendar

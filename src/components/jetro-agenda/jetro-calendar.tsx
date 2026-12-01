@@ -321,67 +321,67 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
   }, [currentYear, currentMonth])
 
   return (
-    <div className="w-full bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+    <div className="w-full bg-white rounded-2xl border border-[#E4EAE6] overflow-hidden shadow-[0_1px_2px_rgba(6,61,48,0.04),0_12px_32px_rgba(6,61,48,0.07)]">
       <TooltipProvider>
         {/* ==================================================================== */}
         {/* CABEÇALHO DO CALENDÁRIO / AGENDA HURAM — Padrão Corporativo Refinado */}
         {/* ==================================================================== */}
         <div className="p-4 sm:p-5 border-b border-gray-200/90 bg-white">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            {/* Título e Mês/Ano em Destaque — Padrão claro e sem fundos pesados */}
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#005B2E]/10 border border-[#005B2E]/20 flex items-center justify-center text-[#005B2E] shrink-0 shadow-2xs">
-                <CalendarIcon className="w-5 h-5 text-[#005B2E]" />
-              </div>
+            {/* Título tipográfico premium: mês em destaque, ano em acento dourado */}
+            <div className="flex items-center gap-4">
+              <span
+                aria-hidden="true"
+                className="hidden sm:block w-px self-stretch bg-gradient-to-b from-transparent via-[#C69B45]/60 to-transparent"
+              />
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight">
-                    {MONTH_NAMES_PT[currentMonth]} de {currentYear}
-                  </h2>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-700 border border-gray-200">
-                    Agenda Corporativa
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#9A7B1C] mb-0.5">
+                  Agenda Corporativa
+                </p>
+                <h2 className="text-xl sm:text-2xl font-bold text-[#063D30] tracking-tight leading-none">
+                  {MONTH_NAMES_PT[currentMonth]}
+                  <span className="ml-2 text-base sm:text-lg font-semibold text-[#66736D]">
+                    {currentYear}
                   </span>
-                </div>
-                <p className="text-xs text-gray-500 font-medium flex items-center gap-1 mt-0.5">
+                </h2>
+                <p className="text-[11px] text-gray-500 font-medium flex items-center gap-1.5 mt-1.5">
                   <Clock className="w-3.5 h-3.5 text-gray-400" />
-                  Horário Oficial de Brasília • Feriados nacionais oficiais integrados
+                  Horário oficial de Brasília • Feriados nacionais integrados
                 </p>
               </div>
             </div>
 
             {/* Ações e Navegação: Anterior | Hoje | Próximo | Minhas Tarefas | Novo Compromisso */}
             <div className="flex flex-wrap items-center gap-2">
-              {/* Controles de Navegação: Anterior | Hoje | Próximo */}
-              <div className="inline-flex items-center bg-gray-50 rounded-lg p-0.5 border border-gray-200 shadow-2xs">
+              {/* Navegação entre meses — botões limpos, ícone puro com rótulo acessível */}
+              <div className="inline-flex items-center bg-white rounded-xl p-1 border border-gray-200 shadow-2xs gap-0.5">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handlePrevMonth}
+                  aria-label="Mês anterior"
                   title="Mês anterior"
-                  className="h-8 px-2.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-white rounded-md transition-colors"
+                  className="h-8 w-8 p-0 text-gray-600 hover:text-[#063D30] hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-                  Anterior
+                  <ChevronLeft className="w-4 h-4" />
                 </Button>
-                <div className="w-px h-4 bg-gray-200 mx-0.5" />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handleGoToday}
-                  className="h-8 px-3 text-xs font-bold text-gray-800 hover:text-[#005B2E] hover:bg-white rounded-md transition-colors"
+                  className="h-8 px-3.5 text-xs font-bold tracking-wide text-[#063D30] hover:bg-[#063D30]/5 rounded-lg transition-colors"
                 >
                   Hoje
                 </Button>
-                <div className="w-px h-4 bg-gray-200 mx-0.5" />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handleNextMonth}
+                  aria-label="Próximo mês"
                   title="Próximo mês"
-                  className="h-8 px-2.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-white rounded-md transition-colors"
+                  className="h-8 w-8 p-0 text-gray-600 hover:text-[#063D30] hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  Próximo
-                  <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  <ChevronRight className="w-4 h-4" />
                 </Button>
               </div>
 
@@ -442,27 +442,27 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
           {/* Barra de Filtros e Legenda de Categorias — mais compacta e neutra */}
           <div className="mt-3.5 pt-3.5 border-t border-gray-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             {/* Legenda de Categorias com cores corporativas suaves e texto escuro */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-gray-500 font-bold text-[10px] uppercase tracking-wider mr-1">
-                Legenda:
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+              <span className="text-gray-400 font-bold text-[10px] uppercase tracking-[0.14em] mr-0.5">
+                Legenda
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600" /> Tarefas
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <span className="w-2 h-2 rounded-full bg-blue-500" /> Tarefas
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-purple-50 text-purple-900 border border-purple-200 text-[10px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-600" /> Reuniões
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <span className="w-2 h-2 rounded-full bg-purple-500" /> Reuniões
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-950 border border-amber-200 text-[10px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]" /> Compromissos
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <span className="w-2 h-2 rounded-full bg-[#C9A227]" /> Compromissos
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-[#004d26] border border-emerald-200 text-[10px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#005B2E]" /> Lembretes
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <span className="w-2 h-2 rounded-full bg-[#005B2E]" /> Lembretes
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-red-50 text-red-900 border border-red-200 text-[10px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-600" /> Urgentes
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <span className="w-2 h-2 rounded-full bg-red-500" /> Urgentes
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 text-rose-900 border border-rose-200 text-[10px] font-semibold">
-                <Flag className="w-2.5 h-2.5 text-rose-600" /> Feriados
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
+                <Flag className="w-3 h-3 text-rose-500" /> Feriados
               </span>
             </div>
 
@@ -536,22 +536,17 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
         {/* ==================================================================== */}
         <div className="w-full">
           {/* Cabeçalho dos Dias da Semana com contraste impecável */}
-          <div className="grid grid-cols-7 border-b border-gray-200 bg-gray-50/90 text-center font-bold text-xs uppercase tracking-wider text-gray-700">
+          <div className="grid grid-cols-7 border-b border-gray-200 bg-[#F8FAF9] text-center text-[11px] font-bold uppercase tracking-[0.16em] text-gray-500">
             {WEEKDAYS_PT.map((day) => (
-              <div
-                key={day.full}
-                className={`py-2.5 px-1 border-r last:border-r-0 border-gray-200 ${
-                  day.isWeekend ? 'bg-slate-100/70 text-slate-800' : 'text-gray-800'
-                }`}
-              >
-                <span className="hidden sm:inline font-bold">{day.full}</span>
-                <span className="sm:hidden font-bold">{day.short}</span>
+              <div key={day.full} className={`py-3 px-1 ${day.isWeekend ? 'text-gray-400' : ''}`}>
+                <span className="hidden sm:inline">{day.full}</span>
+                <span className="sm:hidden">{day.short}</span>
               </div>
             ))}
           </div>
 
           {/* Grade dos Dias com divisores e células confortáveis */}
-          <div className="grid grid-cols-7 auto-rows-fr bg-gray-200 gap-px">
+          <div className="grid grid-cols-7 auto-rows-fr bg-gray-100 gap-px">
             {calendarGrid.map((cell) => {
               const maxVisible = 2
               const visibleAppts = cell.appointments.slice(0, maxVisible)
@@ -565,32 +560,32 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
                   onClick={() => {
                     setSelectedChecklistDate(cell.dateStr)
                   }}
-                  className={`min-h-[105px] sm:min-h-[125px] p-1.5 sm:p-2 bg-white flex flex-col justify-between transition-all cursor-pointer group hover:bg-emerald-50/20 ${
-                    !cell.isCurrentMonth ? 'bg-gray-50/80 text-gray-400' : ''
-                  } ${cell.isWeekend && cell.isCurrentMonth ? 'bg-slate-50/60' : ''} ${
-                    isSelectedDay ? 'ring-2 ring-inset ring-[#005B2E] bg-emerald-50/30' : ''
+                  className={`min-h-[105px] sm:min-h-[125px] p-2 sm:p-2.5 bg-white flex flex-col justify-between transition-colors duration-200 cursor-pointer group hover:bg-[#063D30]/[0.03] ${
+                    !cell.isCurrentMonth ? 'bg-gray-50/70 text-gray-400' : ''
+                  } ${cell.isWeekend && cell.isCurrentMonth ? 'bg-[#F8FAF9]' : ''} ${
+                    isSelectedDay ? 'ring-2 ring-inset ring-[#C69B45] bg-[#C69B45]/[0.06]' : ''
                   } ${
                     cell.isToday && !isSelectedDay
-                      ? 'border-2 border-emerald-500/60 bg-emerald-50/15'
+                      ? 'ring-1 ring-inset ring-[#C69B45]/50 bg-[#C69B45]/[0.04]'
                       : ''
                   }`}
                 >
                   {/* Cabeçalho da Célula: Número do Dia + Indicador discreto */}
                   <div className="flex items-start justify-between gap-1 mb-1">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <span
-                        className={`text-xs sm:text-sm font-bold flex items-center justify-center rounded-md transition-all ${
+                        className={`text-xs sm:text-sm font-bold flex items-center justify-center transition-all ${
                           cell.isToday
-                            ? 'px-1.5 py-0.5 bg-[#005B2E] text-white shadow-2xs font-extrabold'
+                            ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#063D30] text-white shadow-sm font-extrabold'
                             : cell.isCurrentMonth
-                              ? 'text-gray-900 group-hover:text-[#005B2E]'
+                              ? 'text-gray-800 group-hover:text-[#063D30]'
                               : 'text-gray-400'
                         }`}
                       >
                         {cell.dayNumber}
                       </span>
                       {cell.isToday && (
-                        <span className="hidden md:inline text-[9px] font-bold text-[#005B2E] uppercase tracking-wide">
+                        <span className="hidden md:inline text-[9px] font-extrabold text-[#9A7B1C] uppercase tracking-[0.14em]">
                           Hoje
                         </span>
                       )}
@@ -701,7 +696,7 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
                           e.stopPropagation()
                           setDayDetailsDate(cell.dateStr)
                         }}
-                        className="w-full text-center text-[10px] font-bold text-[#005B2E] hover:text-[#01361D] bg-emerald-50/70 hover:bg-emerald-100/80 rounded py-0.5 transition-colors cursor-pointer"
+                        className="w-full text-center text-[10px] font-bold text-[#063D30] hover:text-[#01361D] bg-[#063D30]/5 hover:bg-[#063D30]/10 rounded-md py-0.5 transition-colors cursor-pointer"
                       >
                         + Ver mais ({remainingCount})
                       </button>
@@ -715,17 +710,21 @@ export function JetroCalendar({ currentUser }: JetroCalendarProps) {
 
         {/* Rodapé Informativo dos Feriados do Mês — discreto e com alto contraste */}
         {currentMonthHolidays.length > 0 && (
-          <div className="p-3 sm:p-4 bg-gray-50/80 border-t border-gray-200 flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-bold text-gray-800 flex items-center gap-1">
-              <Flag className="w-3.5 h-3.5 text-rose-600" />
-              Feriados oficiais em {MONTH_NAMES_PT[currentMonth]}:
+          <div className="p-3 sm:p-4 bg-[#F8FAF9] border-t border-gray-100 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-gray-600 flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em]">
+              <Flag className="w-3.5 h-3.5 text-rose-500" />
+              Feriados de {MONTH_NAMES_PT[currentMonth]}
             </span>
             {currentMonthHolidays.map((h) => (
               <span
                 key={h.date}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-rose-200 text-gray-800 font-medium text-[11px] shadow-2xs"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700 font-medium text-[11px]"
               >
-                <strong className="text-rose-700">Dia {h.day}:</strong> {h.name}
+                <strong className="text-[#9A7B1C] font-bold">Dia {h.day}</strong>
+                <span className="text-gray-300" aria-hidden="true">
+                  ·
+                </span>
+                {h.name}
               </span>
             ))}
           </div>

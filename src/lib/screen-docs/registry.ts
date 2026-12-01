@@ -38,6 +38,63 @@ import { AUTH_SCREEN_DOCS } from './auth-screens'
 
 export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
+  // TELA INICIAL / DASHBOARD PÓS-LOGIN (BANNER DE SAUDAÇÃO + AGENDA)
+  // -------------------------------------------------------------
+  '/admin': {
+    route: '/admin',
+    title: 'Tela Inicial',
+    moduleGroup: 'Geral',
+    docVersion: '2.0.0',
+    lastUpdated: '2026-11-30',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Ser o ponto de partida do dia do usuário após o login: apresentar uma saudação personalizada (Bom dia / Boa tarde / Boa noite) com foto de perfil no banner institucional da empresa ativa e concentrar a Agenda Corporativa — calendário mensal premium com compromissos, tarefas, convites e feriados nacionais — no horário oficial de Brasília. Redesenho visual v2: acabamento de peça gráfica premium (hierarquia tipográfica, whitespace generoso, cards com sombras suaves e cantos arredondados consistentes) usando a identidade verde/branco/dourado do HURAM com o dourado apenas como acento, neutro para todas as empresas (nenhuma logomarca fixa — as cores seguem a marca da empresa ativa).',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Banner de Saudação Premium (v2 — texto longo de boas-vindas ELIMINADO): badge institucional discreta ("{Marca} — Sistema Inteligente de Gestão"), foto de perfil do usuário (com fallback elegante para iniciais), rótulo do período ("Bom dia"/"Boa tarde"/"Boa noite" com ícone) e saudação principal "Bom dia, {PrimeiroNome}!" em destaque. Uma única linha de orientação curta convida a conferir a agenda corporativa abaixo.\n- Foto de Perfil Revalidada: sincronizada com o PocketBase ao focar a aba ou ao voltar para a tela (visibilitychange), com cache-busting por versão.\n- Botão "Chamar HURAM On-line": abre o painel lateral do assistente HURAM On-line (mesma ação do balão flutuante do canto direito).\n- Calendário e Agenda Corporativa (widget JetroCalendar refatorado como widget premium): navegação entre meses com botões limpos (ícone puro + acessível) e botão "Hoje"; cabeçalho tipográfico (mês em destaque, ano discreto); grade mensal domingo a sábado com o dia atual em círculo verde-escuro (#063D30) e contorno dourado sutil, dias com compromissos marcados por pílulas coloridas por status, finais de semana em fundo alternado, hover suave nas células.\n- Filtros rápidos por Tipo, Prioridade e Status; legenda de categorias em pontos de cor discretos.\n- Botões "Convites", "Convites Recusados", "Minhas Tarefas (N)" e "Novo Compromisso".\n- Checklist de Tarefas do dia selecionado (abaixo da grade) com marcação de conclusão rápida e botão "+" no hover de cada dia para criar compromisso naquela data.\n- Rodapé informativo dos feriados nacionais do mês exibido.\n- Saúdação reavaliada automaticamente: ao voltar para a aba, na virada de período (05:00/12:00/18:00) e como salvaguarda a cada 30 segundos — sem necessidade de F5.\n- Respeita a preferência de redução de animações da Central de Personalização (motion-reduce).',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Fuso horário: todos os cálculos de data, saudação e calendário usam o horário oficial de Brasília (America/Sao_Paulo) via serviço `src/services/holidays` (getBrasiliaDate/getBrasiliaYearMonth); se o usuário tiver `fuso_horario`/`timezone` cadastrado e válido, ele tem prioridade — caso contrário, fallback seguro para Brasília.\n- Períodos de saudação: Bom dia até 12:00, Boa tarde até 18:00, Boa noite depois; calculados no fuso do cliente, nunca no servidor.\n- Nome exibido: primeiro nome real extraído do cadastro (users.name, fallback e-mail); nunca fixo ou fictício.\n- Cores do banner seguem a marca da EMPRESA ATIVA (use-brand): padrão HURAM verde #063D30 + dourado #C69B45; Gran Romano marrom; Dec Eldorado azul royal. Nenhuma logomarca fixa é renderizada na tela — redesign neutro para multitenancy.\n- Dourado (#C69B45) é usado somente como acento (filete superior do banner, dia selecionado, contorno do dia atual), nunca como massa.\n- Feriados nacionais brasileiros oficiais integrados por ano (getHolidaysMapForYear) e destacados com pílula rosa discreta + tooltip com descrição.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O usuário autenticado acessa a rota /admin (rota raiz "/" redireciona para /admin quando há sessão).\n2. O banner de saudação é renderizado com o período correto do fuso do usuário e a foto de perfil revalidada do PocketBase.\n3. O calendário carrega os compromissos do usuário (fetchUserAppointments) e monta a grade mensal de Brasília com feriados, filtros e legenda.\n4. O usuário navega entre meses, seleciona dias (checklist do dia atualiza), filtra por tipo/prioridade/status, marca tarefas como concluídas, gerencia convites ou cria novos compromissos (botão "+" no dia ou "Novo Compromisso").\n5. O botão "Chamar HURAM On-line" abre o assistente lateral para suporte.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `users` (nome, e-mail, avatar, fuso horário) via cliente `src/lib/pocketbase/client.ts`.\n- Compromissos/convites da agenda via serviço `src/services/jetro-agenda.ts` (fetchUserAppointments, toggleAppointmentStatus).\n- Feriados nacionais via `src/services/holidays.ts`.\n- Marca/cores da empresa ativa via hook `src/hooks/use-brand.tsx` (shadeHexColor para variações do gradiente).\n- Preferências de animação via hook `src/hooks/use-user-preferences.ts`.',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- HURAM On-line (assistente flutuante) via hook `use-jetro-online` (setIsFloatingOpen).\n- Componentes da agenda: JetroCalendar, AppointmentModal, TasksListViewModal, DayTasksChecklist, InvitationsManagementDialog (pasta src/components/jetro-agenda/).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Tela acessível a todo usuário autenticado com sessão válida (roteamento pós-login); não há gate de perfil específico — a agenda mostra os compromissos do próprio usuário logado.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente principal: `src/components/intelligent-home-screen.tsx`.\n- Calendário: `src/components/jetro-agenda/jetro-calendar.tsx`.\n- Utilitários: `src/lib/jetro-greeting.ts` (getSaudacaoAtual, formatarSaudacaoCompleta, extrairPrimeiroNome, getMsAteProximaVirada, resolveSafeTimeZone), `src/lib/brand-assets.ts` (HURAM_PALETTE), shadcn/ui (Avatar, Button, Select, Tooltip).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao revalidar o perfil/avatar do usuário: ignorada silenciosamente — a tela segue com os dados em cache (graceful degradation).\n- Fuso horário inválido ou ausente no cadastro: fallback seguro para America/Sao_Paulo (resolveSafeTimeZone).\n- Falha ao carregar compromissos: registrada em console e a grade segue vazia, com botão de recarregar (RefreshCw) disponível.\n- Foto de perfil ausente: fallback para iniciais do nome sobre gradiente da marca.',
+    },
+  },
+
+  // -------------------------------------------------------------
   // PEDIDO DE VENDA (FLUXO PADRONIZADO E PAINEL OFICIAL)
   // -------------------------------------------------------------
   '/admin/vendas/pedidos': {
