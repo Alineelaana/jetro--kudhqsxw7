@@ -32,7 +32,8 @@ interface Props {
   titulos: TituloRemessa[]
   /** Ids atualmente selecionados na tela (fonte da verdade da UI). */
   selectedIds: Set<string>
-  onGerada: (arquivoNome: string) => void
+  /** Chamada após gerar: recebe os boletos salvos (pode ser [] se persistência falhou). */
+  onGerada: (boletos: DaycovalBoleto[]) => void
   onImprimirBoletos?: (boletos: DaycovalBoleto[]) => void
 }
 
@@ -139,7 +140,7 @@ export function DaycovalGerarDialog({
           arquivo.valorTotal,
         )}) baixado. Nosso Número ${arquivo.primeiroNossoNumero}–${arquivo.ultimoNossoNumero}.`,
       })
-      onGerada(arquivoNome)
+      onGerada(boletosSalvos)
       onOpenChange(false)
       if (onImprimirBoletos && boletosSalvos.length > 0) {
         onImprimirBoletos(boletosSalvos)

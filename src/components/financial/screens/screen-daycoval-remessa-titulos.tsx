@@ -8,7 +8,16 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { JetroTable } from '@/components/jetro-table/jetro-table'
 import type { JetroColumnDef } from '@/components/jetro-table/types'
-import { Landmark, CheckSquare, Square, ArrowRight, Loader2, FileText, Ban } from 'lucide-react'
+import {
+  Landmark,
+  CheckSquare,
+  Square,
+  ArrowRight,
+  Loader2,
+  FileText,
+  Ban,
+  FileDown,
+} from 'lucide-react'
 import {
   getDaycovalConfig,
   getTitulosParaRemessa,
@@ -23,6 +32,7 @@ import {
 } from '@/services/daycoval'
 import { DaycovalGerarDialog } from '@/components/financial/daycoval/daycoval-gerar-dialog'
 import { DaycovalBoletosImpressao } from '@/components/financial/daycoval/daycoval-boletos-impressao'
+import { exportarBoletosDiaPdf, sequenciaFromArquivoNome } from '@/lib/cnab/boleto-daycoval-pdf'
 
 function brl(value: string | number): string {
   const n = typeof value === 'string' ? parseFloat(value) : value
@@ -49,6 +59,8 @@ export function ScreenDaycovalRemessaTitulos() {
   const [filterCliente, setFilterCliente] = useState('')
   const [gerarOpen, setGerarOpen] = useState(false)
   const [boletosParaImprimir, setBoletosParaImprimir] = useState<DaycovalBoleto[] | null>(null)
+  const [boletosGerados, setBoletosGerados] = useState<DaycovalBoleto[]>([])
+  const [exportando, setExportando] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -102,6 +114,31 @@ export function ScreenDaycovalRemessaTitulos() {
     () => selecionados.reduce((acc, t) => acc + (parseFloat(t.valor_atualizado) || 0), 0),
     [selecionados],
   )
+
+  /** Exporta TODOS os boletos da remessa ativa em um único PDF (um por página A4). */
+  const handleExportarPdf = async () => {
+    if (!config || boletosGerados.length === 0) return
+    setExportando(true)
+    try {
+      const nome = await exportarBoletosDiaPdf(
+        boletosGerados,
+        config,
+        sequenciaFromArquivoNome(boletosGerados[0]?.arquivo_nome || ''),
+      )
+      toast({
+        title: 'PDF exportado',
+        description: `${nome} — ${boletosGerados.length} boleto(s), um por página.`,
+      })
+    } catch (err) {
+      toast({
+        title: 'Erro ao exportar PDF',
+        description: err instanceof Error ? err.message : 'Falha inesperada na exportação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const toggleTitulo = (id: string) => {
     setSelectedIds((prev) => {
@@ -353,6 +390,21 @@ export function ScreenDaycovalRemessaTitulos() {
             <FileText className="mr-2 h-4 w-4" />
             Gerar remessa CNAB400
           </Button>
+          {boletosGerados.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={handleExportarPdf}
+              disabled={exportando}
+              aria-label="Exportar todos os boletos da remessa em um único PDF"
+            >
+              {exportando ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="mr-2 h-4 w-4" />
+              )}
+              Exportar boletos em PDF único ({boletosGerados.length})
+            </Button>
+          )}
         </CardContent>
       </Card>
 
@@ -378,8 +430,9 @@ export function ScreenDaycovalRemessaTitulos() {
         draft={draftId ? ({ id: draftId } as DaycovalRemessaDraft) : null}
         titulos={titulos}
         selectedIds={selectedIds}
-        onGerada={() => {
-          // remessa virou 'gerada': limpa o rascunho local e recarrega os títulos
+        onGerada={(boletos) => {
+          // remessa virou 'gerada': guarda os boletos p/ PDF único, limpa o rascunho e recarrega
+          setBoletosGerados(boletos)
           setDraftId(null)
           setSelectedIds(new Set())
           load()

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Printer, X, Landmark } from 'lucide-react'
+import { Printer, X, Landmark, FileDown, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/hooks/use-toast'
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import type { DaycovalBoleto, DaycovalConfig } from '@/services/daycoval'
 import { buildBoletoDaycoval, itfSvg, type BoletoDaycoval } from '@/lib/cnab/boleto-daycoval'
+import { exportarBoletosDiaPdf, sequenciaFromArquivoNome } from '@/lib/cnab/boleto-daycoval-pdf'
 import { DAYCOVAL_BANCO_CODIGO } from '@/services/daycoval'
 
 interface Props {
@@ -39,7 +41,9 @@ function dateBR(iso: string): string {
  * valor, multa, NF-e referenciada).
  */
 export function DaycovalBoletosImpressao({ boletos, config, onClose }: Props) {
+  const { toast } = useToast()
   const [idx, setIdx] = useState(0)
+  const [exportando, setExportando] = useState(false)
 
   useEffect(() => {
     setIdx(0)
@@ -67,6 +71,30 @@ export function DaycovalBoletosImpressao({ boletos, config, onClose }: Props) {
 
   if (!boleto || !calc) return null
 
+  /** Exporta TODOS os boletos da remessa em um único PDF (um por página A4). */
+  const handleExportarPdf = async () => {
+    setExportando(true)
+    try {
+      const nome = await exportarBoletosDiaPdf(
+        boletos,
+        config,
+        sequenciaFromArquivoNome(boleto.arquivo_nome),
+      )
+      toast({
+        title: 'PDF exportado',
+        description: `${nome} — ${boletos.length} boleto(s), um por página.`,
+      })
+    } catch (err) {
+      toast({
+        title: 'Erro ao exportar PDF',
+        description: err instanceof Error ? err.message : 'Falha inesperada na exportação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportando(false)
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto print:max-w-none print:max-h-none print:border-0">
@@ -76,8 +104,9 @@ export function DaycovalBoletosImpressao({ boletos, config, onClose }: Props) {
             Boletos Daycoval — {boletos.length} título(s) gerado(s)
           </DialogTitle>
           <DialogDescription>
-            Modelo Daycoval: linha digitável, código de barras e dados do cedente. Use "Imprimir"
-            (Ctrl+P) para gerar o PDF e entregar ao cliente.
+            Modelo Daycoval: linha digitável, código de barras e dados do cedente. Use "Exportar PDF
+            único" (um boleto por página A4, arquivo BOLETOS_DAY&#123;DDMM&#125;&#123;S&#125;.PDF)
+            ou "Imprimir" (Ctrl+P) para gerar o PDF e entregar ao cliente.
           </DialogDescription>
         </DialogHeader>
 
@@ -104,6 +133,20 @@ export function DaycovalBoletosImpressao({ boletos, config, onClose }: Props) {
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportarPdf}
+              disabled={exportando}
+              aria-label="Exportar todos os boletos em um único PDF"
+            >
+              {exportando ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="mr-2 h-4 w-4" />
+              )}
+              Exportar PDF único
+            </Button>
             <Button size="sm" onClick={() => window.print()}>
               <Printer className="mr-2 h-4 w-4" />
               Imprimir
