@@ -528,6 +528,63 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   },
 
   // -------------------------------------------------------------
+  // 12. HISTÓRICO DE REMESSAS DAYCOVAL
+  // -------------------------------------------------------------
+  '/admin/financeiro/daycoval-historico': {
+    route: '/admin/financeiro/daycoval-historico',
+    title: 'Histórico de Remessas Daycoval',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-07',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Listar, para a empresa ativa, todas as remessas de boletos Banco Daycoval (707) já geradas — com data de geração, nome do arquivo TXT (ex.: DAY18111.TXT), sequência do dia, quantidade de títulos, valor total e status — e permitir reler cada remessa: baixar novamente o arquivo TXT gravado, exportar o PDF único dos boletos (BOLETOS_DAY{DDMM}{S}.PDF, gerador nativo sem bibliotecas) e inspecionar os títulos incluídos. O histórico é exclusivo da GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 9104321), única empresa com convênio Daycoval no ERP.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- JetroTable de remessas (status "gerada" da empresa ativa, da mais recente para a mais antiga) com colunas: expansor de títulos, Data de geração, Arquivo (fonte mono), Sequência, Títulos, Valor total (R$) e Status;\n- Coluna de ações por remessa com botões "TXT" (baixa novamente o arquivo gravado em conteudo_arquivo, com spinner por linha e desabilitado quando o conteúdo não foi persistido) e "PDF" (regera o BOLETOS_DAY{DDMM}{S}.PDF a partir dos boletos persistidos da remessa);\n- Expansão de linha mostra os títulos da remessa (número, cliente/sacado, vencimento e valor) e a faixa de Nosso Número consumida;\n- Filtro textual por nome de arquivo ou sequência;\n- Badge de cedente/convênio no cabeçalho (dados da config);\n- Estado vazio explicativo quando a empresa ativa não possui configuração Daycoval (ícone de banido), coerente com o gating de menu por empresa.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Somente remessas com status "gerada" aparecem (rascunhos não são histórico); todas as consultas filtram pela empresa ativa (mergeTenantFilter no serviço @/services/daycoval);\n- O item de menu e a rota são restritos à GR INDÚSTRIA DE ALIMENTOS S/A via empresasOnly (GR_INDUSTRIA_EMPRESA_ID), como nas demais telas Daycoval;\n- O TXT rebaixado é o conteúdo EXATO gravado na geração (campo conteudo_arquivo da remessa) — nada é regerado, garantindo que o arquivo enviado ao banco seja sempre o mesmo;\n- O nome do PDF segue a convenção BOLETOS_DAY{DDMM}{S}.PDF, com S derivado do sequencial gravado na remessa (fallback: sequenciaFromArquivoNome extraído do nome do TXT);\n- O PDF único é gerado pelo gerador nativo de src/lib/cnab/boleto-daycoval-pdf.ts (SEM bibliotecas — jsPDF quebra o build deste projeto e é proibido aqui), um boleto por página A4, barras ITF vetoriais;\n- Boletos da remessa são localizados por remessa_id ou pelo nome do arquivo (campo arquivo_nome), cobrindo remessas persistidas antes de o vínculo por id existir.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa /admin/financeiro/daycoval-historico; a tela carrega em paralelo a config Daycoval, as remessas geradas da empresa e os boletos persistidos (skeletons durante a carga).\n2. Localiza a remessa desejada pelo filtro de arquivo/sequência ou pela listagem.\n3. "TXT": baixa novamente o arquivo gravado (Blob text/plain, nome original DAY{DDMM}{S}.TXT).\n4. "PDF": regera o PDF único dos boletos da remessa (nome BOLETOS_DAY{DDMM}{S}.PDF) e o baixa.\n5. Ícone de expansão abre a linha de títulos com número, sacado, vencimento e valor de cada título e a faixa de Nosso Número usada.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `financial_daycoval_remessas` (remessas status "gerada": arquivo, sequência, quantidade, valor total, faixa de Nosso Número e conteúdo do TXT em conteudo_arquivo), `financial_daycoval_boletos` (boletos por remessa) e `financial_daycoval_config` (badge do cedente/convênio);\n- Serviço: `@/services/daycoval` (getRemessasGeradas, getBoletosGerados, getDaycovalConfig);\n- Gerador de PDF: `@/lib/cnab/boleto-daycoval-pdf` (exportarBoletosDiaPdf, sequenciaFromArquivoNome).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Tela Remessa Daycoval (/admin/financeiro/daycoval-remessa): origem dos registros listados aqui e caminho para gerar novas remessas;\n- Configuração Daycoval (/admin/financeiro/daycoval-configuracao): parâmetros exibidos no cabeçalho;\n- Sem chamadas externas: download de TXT/PDF e impressão ocorrem no navegador; transmissão ao banco segue manual (internet banking).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL) + restrição por empresa (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID] no item do menu).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenDaycovalHistorico` (src/components/financial/screens/screen-daycoval-historico.tsx), renderizado pela página Financeiro (screen="daycoval-historico");\n- Serviço: `@/services/daycoval`;\n- Libs: `@/lib/cnab/boleto-daycoval-pdf`;\n- Coleções: `financial_daycoval_remessas`, `financial_daycoval_boletos`, `financial_daycoval_config`;\n- UI: Card, Button, Input, Label, Badge, Skeleton, JetroTable e useToast.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao carregar config/remessas/boletos: toast destrutivo "Erro ao carregar", com os dados já obtidos mantidos;\n- Download de TXT sem conteudo_arquivo gravado: botão desabilitado e toast explicando que o conteúdo não foi persistido (registrar pela tela de Remessa);\n- Exportação de PDF sem boletos vinculados à remessa: toast destrutivo "Nenhum boleto para exportar";\n- Falha na exportação do PDF: mensagem real do erro em toast destrutivo;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
+    },
+  },
+
+  // -------------------------------------------------------------
   // 10. CONFIGURAÇÃO DAYCOVAL
   // -------------------------------------------------------------
   '/admin/financeiro/daycoval-configuracao': {

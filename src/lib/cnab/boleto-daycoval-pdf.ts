@@ -30,8 +30,10 @@ function pdfEscape(s: string): string {
     if (ch === '\\') out += '\\\\'
     else if (ch === '(') out += '\\('
     else if (ch === ')') out += '\\)'
-    else if (c === 0x2013 || c === 0x2014 || c === 0x2022) out += '-' // –—• → hífen
-    else if (c < 0x100) out += ch // ASCII + latim-1 (é á ç Õ · etc.)
+    else if (c === 0x2013 || c === 0x2014 || c === 0x2022)
+      out += '-' // –—• → hífen
+    else if (c < 0x100)
+      out += ch // ASCII + latim-1 (é á ç Õ · etc.)
     else out += '?'
   }
   return out
@@ -385,7 +387,9 @@ export async function exportarBoletosDiaPdf(
         .join(' ')}] /Count ${pages.length} >>`,
     },
     { body: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>' },
-    { body: '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>' },
+    {
+      body: '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>',
+    },
   ]
   for (let i = 0; i < pages.length; i++) {
     const contentId = 6 + i * 2

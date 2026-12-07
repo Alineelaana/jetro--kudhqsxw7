@@ -277,3 +277,12 @@ export async function getBoletosGerados(): Promise<DaycovalBoleto[]> {
     sort: '-created',
   })) as unknown as DaycovalBoleto[]
 }
+
+/** Remessas já finalizadas (status 'gerada') para o Histórico de Remessas Daycoval. */
+export async function getRemessasGeradas(): Promise<DaycovalRemessaDraft[]> {
+  const merged = mergeTenantFilter('empresa', "status = 'gerada'")
+  return (await pb.collection(REMESSA_COLLECTION).getFullList({
+    filter: merged || undefined,
+    sort: '-gerada_em',
+  })) as unknown as DaycovalRemessaDraft[]
+}

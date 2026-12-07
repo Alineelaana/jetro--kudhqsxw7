@@ -512,6 +512,12 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
           {
+            label: 'Histórico de Remessas Daycoval',
+            route: '/admin/financeiro/daycoval-historico',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
+          {
             label: 'Configurações Financeiras',
             route: '/admin/financeiro/configuracoes-financeiras',
           },
