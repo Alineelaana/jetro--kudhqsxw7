@@ -11,6 +11,7 @@ import { ScreenCnabRetornos } from '@/components/financial/screens/screen-cnab-r
 import { ScreenDaycovalConfig } from '@/components/financial/screens/screen-daycoval-config'
 import { ScreenDaycovalRemessaTitulos } from '@/components/financial/screens/screen-daycoval-remessa-titulos'
 import { ScreenDaycovalHistorico } from '@/components/financial/screens/screen-daycoval-historico'
+import { ScreenDaycovalRetorno } from '@/components/financial/screens/screen-daycoval-retorno'
 
 const TITLES: Record<string, string> = {
   central: 'Central Financeira',
@@ -25,6 +26,7 @@ const TITLES: Record<string, string> = {
   'daycoval-config': 'Remessa Boletos Daycoval — Configuração',
   'daycoval-remessa-titulos': 'Remessa Daycoval — Seleção de Títulos',
   'daycoval-historico': 'Histórico de Remessas Daycoval',
+  'daycoval-retorno': 'Retorno Daycoval',
   // Legados para exibição
   dashboard: 'Central Financeira',
   receivables: 'Contas a Receber e Cobrança',
@@ -98,6 +100,9 @@ export default function Financial({ screen }: { screen: string }) {
 
       case 'daycoval-historico':
         return <ScreenDaycovalHistorico />
+
+      case 'daycoval-retorno':
+        return <ScreenDaycovalRetorno />
 
       default:
         return <ScreenCentralFinanceira />

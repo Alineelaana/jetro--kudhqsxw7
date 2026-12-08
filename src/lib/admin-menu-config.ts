@@ -547,6 +547,12 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             label: 'Retorno CNAB',
             route: '/admin/financeiro/cnab-retornos',
           },
+          {
+            label: 'Retorno Daycoval',
+            route: '/admin/financeiro/daycoval-retorno',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
         ],
       },
     ],

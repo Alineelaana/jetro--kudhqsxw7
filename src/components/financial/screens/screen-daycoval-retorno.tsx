@@ -16,7 +16,6 @@ import {
   Ban,
   AlertTriangle,
   CheckCircle2,
-  CircleSlash,
   Info,
 } from 'lucide-react'
 import {
@@ -175,7 +174,6 @@ export function ScreenDaycovalRetorno() {
         description: err instanceof Error ? err.message : 'Falha inesperada na leitura.',
         variant: 'destructive',
       })
-      ave
     }
   }
 
@@ -578,10 +576,7 @@ function DetalheLinha({ detalhe }: { detalhe: DaycovalRetornoDetalhe }) {
         </Badge>
         Linha {detalhe.linha} · Nosso Número{' '}
         <span className="font-mono font-semibold">{detalhe.nossoNumero || '—'}</span> · Código{' '}
-        <span className="font-mono">
-          {detalhe.codigoOcornciaBruto || detalhe.codigoOcorrenciaBruto}
-        </span>{' '}
-        — {detalhe.motivo}
+        <span className="font-mono">{detalhe.codigoOcorrenciaBruto}</span> — {detalhe.motivo}
       </span>
     </li>
   )

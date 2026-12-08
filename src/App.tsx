@@ -1139,6 +1139,10 @@ const App = () => (
                                     element={<Financial screen="daycoval-historico" />}
                                   />
                                   <Route
+                                    path="/admin/financeiro/daycoval-retorno"
+                                    element={<Financial screen="daycoval-retorno" />}
+                                  />
+                                  <Route
                                     path="/admin/financeiro/planejamento-gestao"
                                     element={<Financial screen="planejamento-gestao" />}
                                   />

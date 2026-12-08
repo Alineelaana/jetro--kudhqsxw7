@@ -14,6 +14,8 @@ import type { ScreenDocEntry } from './types'
  * 9. Retorno CNAB (screen-cnab-retornos.tsx)
  * 10. Configuração Daycoval (screen-daycoval-config.tsx)
  * 11. Remessa Daycoval (screen-daycoval-remessa-titulos.tsx)
+ * 12. Histórico de Remessas Daycoval (screen-daycoval-historico.tsx)
+ * 13. Retorno Daycoval (screen-daycoval-retorno.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -581,6 +583,63 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Tratamento de Erros',
       content:
         '- Falha ao carregar config/remessas/boletos: toast destrutivo "Erro ao carregar", com os dados já obtidos mantidos;\n- Download de TXT sem conteudo_arquivo gravado: botão desabilitado e toast explicando que o conteúdo não foi persistido (registrar pela tela de Remessa);\n- Exportação de PDF sem boletos vinculados à remessa: toast destrutivo "Nenhum boleto para exportar";\n- Falha na exportação do PDF: mensagem real do erro em toast destrutivo;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 13. RETORNO DAYCOVAL (IMPORTAR ARQUIVO DE RETORNO)
+  // -------------------------------------------------------------
+  '/admin/financeiro/daycoval-retorno': {
+    route: '/admin/financeiro/daycoval-retorno',
+    title: 'Retorno Daycoval',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-07',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Importar o arquivo de retorno bancário (.TXT/.RET, CNAB400) do Banco Daycoval (707) referente aos boletos enviados pela remessa, decodificar as ocorrências do banco, exibir um resumo (total processado, liquidadas, baixas e rejeições com código e descrição) e aplicar a baixa/liquidação nos títulos correspondentes do Contas a Receber (os mesmos títulos usados pela Remessa Daycoval), com registro de auditoria da importação. Exclusivo da GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 9104321).',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Upload do arquivo de retorno (.TXT/.RET) lido como texto e processado pelo parser CNAB400 em src/lib/cnab/daycoval-retorno.ts (parseDaycovalRetorno);\n- Resumo do processamento em cards: total de registros processados, títulos liquidados (códigos 06/07/08/16/17), baixados (09/10) e rejeições/devoluções com código e descrição da ocorrência;\n- Conferência do valor pago contra o valor do título (aviso de divergência quando difere);\n- Botão "Aplicar baixa/liquidação": atualiza os títulos correspondentes em financial_receivables para status liquidado/baixado com data de pagamento;\n- Registro de auditoria da importação em financial_daycoval_retornos (empresa, usuário, arquivo, totais e o que foi aplicado);\n- Estado vazio explicativo quando a empresa ativa não possui configuração Daycoval, coerente com o gating das demais telas Daycoval.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Classificação dos códigos de ocorrência 707: 06/07/08/16/17 = liquidado; 09/10 = baixado; rejeições/devoluções NÃO alteram o título (apenas informativo); código desconhecido = informativo;\n- Idempotência: hash FNV-1a do conteúdo + nome do arquivo — o mesmo arquivo não é processado duas vezes;\n- Títulos localizados pelo nosso número (nosso_numero do boleto gravado na remessa) com fallback para número do documento;\n- Valor pago divergente do título: o título é liquidado pelo valor do arquivo e a divergência fica sinalizada no resumo para conferência;\n- Somente a GR INDÚSTRIA DE ALIMENTOS S/A vê o item de menu (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID], igual às telas Remessa/Histórico/Configuração);\n- Isolamento multitenant: importação e consultas filtram pela empresa ativa.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa /admin/financeiro/daycoval-retorno e seleciona o arquivo de retorno baixado do internet banking Daycoval.\n2. O parser CNAB400 processa o arquivo e a tela exibe o resumo: processadas, liquidadas, baixas e rejeições (com código e descrição).\n3. O operador confere os totais e clica em "Aplicar baixa/liquidação": os títulos correspondentes do financeiro são atualizados (status e data de pagamento) e a importação é gravada em financial_daycoval_retornos.\n4. O resultado final é exibido em toast e o resumo permanece na tela para conferência.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Arquivo de retorno bancário Daycoval (.TXT/.RET, CNAB400, banco 707);\n- Parser: src/lib/cnab/daycoval-retorno.ts (parseDaycovalRetorno + códigos de ocorrência);\n- Coleções PocketBase: `financial_receivables` (títulos atualizados na aplicação), `financial_daycoval_retornos` (auditoria das importações, migração 0396) e `financial_daycoval_config` (valiação do convênio);\n- Serviço: `@/services/daycoval-retorno` (processarArquivo, aplicarBaixas).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Remessa Daycoval (/admin/financeiro/daycoval-remessa): origem dos títulos/boletos (nosso número) conferidos aqui;\n- Histórico de Remessas (/admin/financeiro/daycoval-historico) e Configuração Daycoval (/admin/financeiro/daycoval-configuracao): mesmo gating de empresa e mesma config;\n- Sem chamadas externas: o processamento é local no navegador e a gravação usa o PocketBase do projeto.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e operação: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL) + restrição por empresa (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID] no item do menu).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenDaycovalRetorno` (src/components/financial/screens/screen-daycoval-retorno.tsx), renderizado pela página Financeiro (screen="daycoval-retorno");\n- Parser: `@/lib/cnab/daycoval-retorno`;\n- Serviço: `@/services/daycoval-retorno`;\n- Coleções: `financial_receivables`, `financial_daycoval_retornos`;\n- UI: Card, Button, Badge, Skeleton, useToast.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Arquivo vazio ou fora do layout CNAB400/Daycoval: toast destrutivo "Arquivo inválido", sem alterar títulos;\n- Arquivo já importado (mesmo hash+nome): importação bloqueada com aviso de duplicidade (idempotência);\n- Título não localizado no financeiro: listado no resumo como não localizado e NÃO sofre baixa automática;\n- Falha ao aplicar baixa em um título: erro isolado em toast, os demais títulos seguem (best-effort);\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
     },
   },
 
