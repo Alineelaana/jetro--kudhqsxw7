@@ -82,8 +82,8 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/financeiro/contas-a-receber-cobranca',
     title: 'Contas a Receber e Cobrança',
     moduleGroup: 'Financeiro',
-    docVersion: '2.0.0',
-    lastUpdated: '2026-04-01',
+    docVersion: '2.1.0',
+    lastUpdated: '2026-12-08',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
@@ -93,12 +93,12 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     features: {
       title: 'Funcionalidades',
       content:
-        '- 6 Abas Internas estruturadas:\n  1. "Títulos": grade analítica completa com busca, filtros por status/cliente, indicadores no topo (Total Aberto, Vencidos, Recebido Mês, Negociado), badges de status e formulário de novo título;\n  2. "Parcelas": controle de vencimentos por período (Hoje, 7 dias, 15 dias, 30 dias, Vencidas), cálculo automático de juros/multa por dias de atraso e ação de liquidação individual;\n  3. "Régua de Cobrança": automação parametrizada com disparos antes do vencimento (-3 dias), no dia (D-0), atraso moderado (+5 dias) e cobrança jurídica (+15 dias) via WhatsApp, E-mail e SMS;\n  4. "Renegociações": assistente de acordos de dívida com cálculo de desconto, entrada e parcelamento em até 12x com geração de novo título;\n  5. "Meios de Recebimento": gestão operacional de Boletos (emissão/remessa), PIX Dinâmico (QR Code e chave Copia e Cola), Cartões (taxa MDR e antecipação de recebíveis) e Cheques (custódia, compensação e devoluções);\n  6. "Histórico": log de auditoria de interações e ações de cobrança por cliente.\n- Exportação para Excel e PDF via `ExportActions` com filtros ativos.',
+        '- 6 Abas Internas estruturadas:\n  1. "Títulos": grade analítica completa com busca, filtros por status/cliente, indicadores no topo (Total Aberto, Vencidos, Recebido Mês, Negociado), badges de status e formulário de novo título com Nº gerado automaticamente (somente-leitura, sequencial único via contador no servidor) e campo Cliente/Sacado com busca na base (lista de clientes cadastrados da empresa ativa, vínculo gravado em client_id);\n  2. "Parcelas": controle de vencimentos por período (Hoje, 7 dias, 15 dias, 30 dias, Vencidas), cálculo automático de juros/multa por dias de atraso e ação de liquidação individual;\n  3. "Régua de Cobrança": automação parametrizada com disparos antes do vencimento (-3 dias), no dia (D-0), atraso moderado (+5 dias) e cobrança jurídica (+15 dias) via WhatsApp, E-mail e SMS;\n  4. "Renegociações": assistente de acordos de dívida com cálculo de desconto, entrada e parcelamento em até 12x com geração de novo título;\n  5. "Meios de Recebimento": gestão operacional de Boletos (emissão/remessa), PIX Dinâmico (QR Code e chave Copia e Cola), Cartões (taxa MDR e antecipação de recebíveis) e Cheques (custódia, compensação e devoluções);\n  6. "Histórico": log de auditoria de interações e ações de cobrança por cliente.\n- Exportação para Excel e PDF via `ExportActions` com filtros ativos.',
     },
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Juros e multa moratórios são calculados automaticamente sobre títulos vencidos segundo os parâmetros configurados (padrão 2% de multa + 1% de juros ao mês pro-rata die).\n- A liquidação total de uma parcela atualiza o saldo devedor e comuta o status para "Recebido", registrando a data e forma de pagamento.\n- Renegociações cancelam os títulos vencidos originais e geram uma nova série parcelada atrelada ao número do acordo.\n- Cheques devolvidos alteram automaticamente o status para "Devolvido" e reabrem a cobrança do cliente correspondente.',
+        '- Juros e multa moratórios são calculados automaticamente sobre títulos vencidos segundo os parâmetros configurados (padrão 2% de multa + 1% de juros ao mês pro-rata die).\n- O Nº do Título é atribuído automaticamente no servidor (hook `onRecordCreate` de `financial_receivables`, contador em `numerations`/document_type "titulos_receber", formato "PRV-PV-NNNNNN"): o campo é somente-leitura no modal e, se um número já gravado for informado, o servidor regenera — nunca há duplicidade, mesmo com dois usuários simultâneos.\n- O campo Cliente/Sacado busca clientes da coleção `partners` (cliente = true) da empresa ativa; ao selecionar, o título grava o nome no campo `cliente` e o vínculo na coleção em `client_id` (client_id vazio apenas quando o texto digitado não corresponde a cadastro).\n- A liquidação total de uma parcela atualiza o saldo devedor e comuta o status para "Recebido", registrando a data e forma de pagamento.\n- Renegociações cancelam os títulos vencidos originais e geram uma nova série parcelada atrelada ao número do acordo.\n- Cheques devolvidos alteram automaticamente o status para "Devolvido" e reabrem a cobrança do cliente correspondente.',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',

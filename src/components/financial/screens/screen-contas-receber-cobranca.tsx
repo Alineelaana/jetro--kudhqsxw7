@@ -58,6 +58,8 @@ import {
   Save,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { ClienteSearchSelect } from '../cliente-search-select'
+import { getNextNumeroTitulo } from '@/services/financial-receivable-numeracao'
 
 export function ScreenContasReceberCobranca() {
   const [activeTab, setActiveTab] = useState('titulos')
@@ -178,6 +180,14 @@ export function ScreenContasReceberCobranca() {
       data_emissao: new Date().toISOString().split('T')[0],
     })
     setFormOpen(true)
+    // Nº do título é gerado automaticamente no servidor (sequencial único)
+    getNextNumeroTitulo()
+      .then((numero) => {
+        if (numero) setForm((f) => ({ ...f, numero_titulo: numero }))
+      })
+      .catch(() => {
+        // Sem número sugerido o servidor gera na gravação — não bloqueia o modal
+      })
   }
 
   const handleOpenEdit = (rec: any) => {
@@ -187,8 +197,8 @@ export function ScreenContasReceberCobranca() {
   }
 
   const handleSaveTitle = async () => {
-    if (!form.numero_titulo || !form.cliente || !form.valor_original) {
-      toast.error('Preencha os campos obrigatórios (Título, Cliente e Valor).')
+    if (!form.cliente || !form.valor_original) {
+      toast.error('Preencha os campos obrigatórios (Cliente e Valor).')
       return
     }
 
@@ -201,6 +211,14 @@ export function ScreenContasReceberCobranca() {
 
     setSaving(true)
     try {
+      if (!editingTitle) {
+        // Cliente pode ser digitado sem seleção: sem vínculo, grava client_id vazio
+        if (!form.client_id) {
+          toast.info(
+            'Cliente digitado sem vínculo ao cadastro. Prefira selecionar um cliente da lista de busca.',
+          )
+        }
+      }
       if (editingTitle) {
         // Se mudou valor ou vencimento, exige justificativa
         const mudouValor = editingTitle.valor_original !== form.valor_original
@@ -229,8 +247,13 @@ export function ScreenContasReceberCobranca() {
       }
       setFormOpen(false)
       loadData()
-    } catch {
-      toast.error('Erro ao salvar título a receber.')
+    } catch (err: any) {
+      const msg = String(err?.response?.message || err?.message || '')
+      if (msg.toLowerCase().includes('número') || msg.toLowerCase().includes('numero')) {
+        toast.error(msg)
+      } else {
+        toast.error('Erro ao salvar título a receber.')
+      }
     } finally {
       setSaving(false)
     }
@@ -999,23 +1022,29 @@ export function ScreenContasReceberCobranca() {
 
           <div className="grid grid-cols-2 gap-3 text-xs py-2">
             <div className="space-y-1">
-              <Label className="text-xs">Nº Título / Documento *</Label>
+              <Label htmlFor="novo-titulo-numero" className="text-xs">
+                Nº Título / Documento *
+              </Label>
               <Input
+                id="novo-titulo-numero"
                 value={form.numero_titulo || ''}
-                onChange={(e) => setForm({ ...form, numero_titulo: e.target.value })}
-                placeholder="Ex: TIT-10294"
-                className="h-8 text-xs focus-visible:ring-[#005B2E]"
+                readOnly
+                disabled={!!editingTitle}
+                aria-readonly="true"
+                placeholder="Gerado automaticamente"
+                title="Número gerado automaticamente pelo sistema — sequencial único"
+                className="h-8 text-xs focus-visible:ring-[#005B2E] bg-muted/60 cursor-not-allowed"
               />
+              <p className="text-[10px] text-muted-foreground">
+                Gerado automaticamente pelo sistema — sequencial único.
+              </p>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Cliente / Sacado *</Label>
-              <Input
-                value={form.cliente || ''}
-                onChange={(e) => setForm({ ...form, cliente: e.target.value })}
-                placeholder="Nome do cliente ou razão social"
-                className="h-8 text-xs focus-visible:ring-[#005B2E]"
-              />
-            </div>
+            <ClienteSearchSelect
+              value={editingTitle ? editingTitle.cliente || '' : form.cliente || ''}
+              onChange={(nome, clienteId) =>
+                setForm((f) => ({ ...f, cliente: nome, client_id: clienteId }))
+              }
+            />
             <div className="space-y-1">
               <Label className="text-xs">Valor Nominal (R$) *</Label>
               <Input
