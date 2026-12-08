@@ -536,8 +536,8 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/financeiro/daycoval-historico',
     title: 'Histórico de Remessas Daycoval',
     moduleGroup: 'Financeiro',
-    docVersion: '1.0.0',
-    lastUpdated: '2026-12-07',
+    docVersion: '1.1.0',
+    lastUpdated: '2026-12-08',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
@@ -707,8 +707,8 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/financeiro/daycoval-remessa',
     title: 'Remessa Daycoval',
     moduleGroup: 'Financeiro',
-    docVersion: '2.2.0',
-    lastUpdated: '2026-12-01',
+    docVersion: '2.3.0',
+    lastUpdated: '2026-12-08',
     author: 'Engenharia de Software Huram',
     objective: {
       title: 'Objetivo',
@@ -723,7 +723,7 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     businessRules: {
       title: 'Regras de Negócio',
       content:
-        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 9104321) possui convênio Daycoval: sem config, a tela exibe estado vazio e não permite operar;\n- "Continuar para geração" exige ao menos um título selecionado (toast "Nenhum título selecionado" caso contrário);\n- A remessa nasce como "rascunho" e é regravada por cima (update) nas próximas execuções, até a geração transformá-la em "gerada";\n- Cada título enviado consome um Nosso Número sequencial da faixa configurada (00001001–00001050 em homologação); a remessa gerada grava a faixa usada, o sequencial do dia e o conteúdo do arquivo em financial_daycoval_remessas;\n- O sequencial do dia (S do DAYDDMMS.TXT) é calculado consultando remessas anteriores do mesmo dia/sigla da empresa;\n- Juros de mora e protesto saem ZERADOS no arquivo (fixados pelo gerente do banco); multa de 2% e código de emissão 6 vêm da config;\n- Todas as consultas filtram pela empresa ativa (isolamento multitenant no serviço @/services/daycoval).',
+        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 9104321) possui convênio Daycoval: sem config, a tela exibe estado vazio e não permite operar;\n- "Continuar para geração" exige ao menos um título selecionado (toast "Nenhum título selecionado" caso contrário);\n- Chave da NF-e: `financial_receivables` NÃO tem campo próprio — a chave de 44 dígitos é extraída do texto livre de `observacoes` (regex de 44 dígitos numéricos, ex.: "Chave: 32261133…0487") no serviço getTitulosParaRemessa;\n- CNPJ do sacado: buscado pelo `client_id` do título na coleção de cadastro `partners` (campo cnpj) e levado ao CNAB400 (posições 04–17 quando emissão por filial e 202–215 do sacado);\n- Registro tipo 4 (chave da NF-e) é OBRIGATÓRIO pelo banco: título sem chave válida de 44 dígitos interrompe a geração com erro claro citando o número do título (nenhum registro parcial é gravado);\n- A remessa nasce como "rascunho" e é regravada por cima (update) nas próximas execuções, até a geração transformá-la em "gerada";\n- Cada título enviado consome um Nosso Número sequencial da faixa configurada (00001001–00001050 em homologação); a remessa gerada grava a faixa usada, o sequencial do dia e o conteúdo do arquivo em financial_daycoval_remessas;\n- O sequencial do dia (S do DAYDDMMS.TXT) é calculado consultando remessas anteriores do mesmo dia/sigla da empresa;\n- Juros de mora e protesto saem ZERADOS no arquivo (fixados pelo gerente do banco); multa de 2% e código de emissão 6 vêm da config;\n- Todas as consultas filtram pela empresa ativa (isolamento multitenant no serviço @/services/daycoval).',
     },
     workflow: {
       title: 'Fluxo de Funcionamento',
@@ -733,7 +733,7 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dataSource: {
       title: 'Origem dos Dados',
       content:
-        '- Coleções PocketBase: `financial_receivables` (títulos em aberto), `financial_daycoval_remessas` (rascunho/gerada), `financial_daycoval_boletos` (boletos emitidos) e `financial_daycoval_config` (parâmetros do convênio);\n- Geradores front-end: `src/lib/cnab/daycoval400.ts` (generateDaycovalCnab400, modulo10), `src/lib/cnab/boleto-daycoval.ts` (buildBoletoDaycoval, itfSvg) e `src/lib/cnab/boleto-daycoval-pdf.ts` (exportarBoletosDiaPdf — PDF único A4 gerado nativamente, sem bibliotecas externas: fonte Helvetica/Courier padrão do PDF, barras ITF como retângulos vetoriais, conteúdo comprimido com FlateDecode quando o navegador suporta; e sequenciaFromArquivoNome);\n- Serviço de dados: `@/services/daycoval`.',
+        '- Coleções PocketBase: `financial_receivables` (títulos em aberto — chave da NF-e extraída do texto de observacoes; CNPJ do sacado resolvido via client_id), `partners` (cadastro de clientes: cnpj), `financial_daycoval_remessas` (rascunho/gerada), `financial_daycoval_boletos` (boletos emitidos, com chave_nfe e cnpj_sacado) e `financial_daycoval_config` (parâmetros do convênio);\n- Geradores front-end: `src/lib/cnab/daycoval400.ts` (generateDaycovalCnab400, modulo10), `src/lib/cnab/boleto-daycoval.ts` (buildBoletoDaycoval, itfSvg) e `src/lib/cnab/boleto-daycoval-pdf.ts` (exportarBoletosDiaPdf — PDF único A4 gerado nativamente, sem bibliotecas externas: fonte Helvetica/Courier padrão do PDF, barras ITF como retângulos vetoriais, conteúdo comprimido com FlateDecode quando o navegador suporta; e sequenciaFromArquivoNome);\n- Serviço de dados: `@/services/daycoval` (getTitulosParaRemessa enriquece cada título com chave_nfe e cnpj_sacado).',
     },
     integrations: {
       title: 'Integrações',
@@ -748,12 +748,12 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componente: `ScreenDaycovalRemessaTitulos` (src/components/financial/screens/screen-daycoval-remessa-titulos.tsx);\n- Modais: `DaycovalGerarDialog` (Etapa 2) e `DaycovalBoletosImpressao` (Etapa 3);\n- Libs: `@/lib/cnab/daycoval400`, `@/lib/cnab/boleto-daycoval` e `@/lib/cnab/boleto-daycoval-pdf`;\n- Coleções: `financial_receivables`, `financial_daycoval_remessas`, `financial_daycoval_boletos`, `financial_daycoval_config`.',
+        '- Componente: `ScreenDaycovalRemessaTitulos` (src/components/financial/screens/screen-daycoval-remessa-titulos.tsx);\n- Modais: `DaycovalGerarDialog` (Etapa 2, com tradução de erros via translatePbMessage) e `DaycovalBoletosImpressao` (Etapa 3);\n- Libs: `@/lib/cnab/daycoval400`, `@/lib/cnab/boleto-daycoval` e `@/lib/cnab/boleto-daycoval-pdf`;\n- Coleções: `financial_receivables`, `partners` (CNPJ do sacado), `financial_daycoval_remessas`, `financial_daycoval_boletos`, `financial_daycoval_config`.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Falha ao carregar config/títulos/rascunho: toast "Erro ao carregar" com mensagem explicativa, sem travar a interface;\n- Falha na geração: mensagem real do erro em toast destrutivo no modal, spinner encerrado e rascunho preservado;\n- Persistência dos boletos é best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue (nesse caso o botão de PDF único não aparece na tela até nova geração);\n- Exportação de PDF sem boletos: exportarBoletosDiaPdf recusa lista vazia ("Nenhum boleto para exportar"), exibido em toast destrutivo;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
+        '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Título sem chave de NF-e válida (44 dígitos) nas observações: geração interrompida ANTES de gravar qualquer registro, com toast citando o número do título ("Título X: chave de acesso da NF-e ausente ou inválida…");\n- Faixa de Nosso Número esgotada: geração abortada com erro explicando a necessidade de nova faixa junto ao banco;\n- Falha na geração: a mensagem é TRADUZIDA via translatePbMessage (src/lib/pocketbase/translate.ts) e detalhada campo a campo quando o PocketBase devolve erros de validação (err.data.response) em toast destrutivo no modal; o erro original também vai ao console; spinner encerrado e rascunho preservado;\n- Persistência dos boletos é best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue (nesse caso o botão de PDF único não aparece na tela até nova geração);\n- Exportação de PDF sem boletos: exportarBoletosDiaPdf recusa lista vazia ("Nenhum boleto para exportar"), exibido em toast destrutivo;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
     },
   },
 }

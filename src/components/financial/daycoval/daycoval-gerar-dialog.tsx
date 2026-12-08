@@ -23,6 +23,7 @@ import {
 } from '@/services/daycoval'
 import { generateDaycovalCnab400, type DaycovalTituloArquivo } from '@/lib/cnab/daycoval400'
 import { buildBoletoDaycoval } from '@/lib/cnab/boleto-daycoval'
+import { translatePbMessage } from '@/lib/pocketbase/translate'
 
 interface Props {
   open: boolean
@@ -68,7 +69,7 @@ export function DaycovalGerarDialog({
       const titulosArquivo: DaycovalTituloArquivo[] = selecionados.map((t) => ({
         ...t,
         valor: t.valor_atualizado || t.valor_original,
-        chave_nfe: (t as unknown as { chave_nfe?: string }).chave_nfe || '',
+        chave_nfe: t.chave_nfe || '',
       }))
       const arquivo = generateDaycovalCnab400(config, titulosArquivo, seqDia, agora)
       const arquivoNome = arquivo.filename
@@ -91,7 +92,7 @@ export function DaycovalGerarDialog({
           titulo_id: t.id,
           numero_titulo: t.numero_titulo,
           cliente: t.cliente,
-          cnpj_sacado: (t as unknown as { cnpj_sacado?: string }).cnpj_sacado || '',
+          cnpj_sacado: t.cnpj_sacado || '',
           nosso_numero: nn,
           nosso_numero_dv: boleto.nosso_numero_completo.split('-')[1] || '',
           linha_digitavel: boleto.linha_digitavel,
@@ -100,7 +101,7 @@ export function DaycovalGerarDialog({
           data_emissao: agora.toISOString().slice(0, 10),
           data_vencimento: t.data_vencimento,
           multa_percentual: config.multa_percentual,
-          chave_nfe: (t as unknown as { chave_nfe?: string }).chave_nfe || '',
+          chave_nfe: t.chave_nfe || '',
           arquivo_nome: arquivoNome,
           status: 'emitido',
         } as Omit<DaycovalBoleto, 'id'>
@@ -146,11 +147,23 @@ export function DaycovalGerarDialog({
         onImprimirBoletos(boletosSalvos)
       }
     } catch (err) {
+      const raw = err instanceof Error ? err.message : err instanceof String ? String(err) : ''
+      const mensagem = traduzirErroGeracao(err)
+      console.error('[daycoval] falha ao gerar remessa:', err)
       toast({
         title: 'Erro ao gerar remessa',
-        description: err instanceof Error ? err.message : 'Falha inesperada na geração.',
+        description: mensagem || 'Falha inesperada na geração.',
         variant: 'destructive',
       })
+      if (raw && raw !== mensagem) {
+        // Erros do PocketBase chegam com response em err.data — extrair campo a campo.
+        const detalhes = extrairDetalhesPb(err)
+        toast({
+          title: 'Detalhe do erro',
+          description: detalhes || raw,
+          variant: 'destructive',
+        })
+      }
     } finally {
       setGerando(false)
     }
@@ -229,6 +242,28 @@ function brlFmt(v: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
     Number.isFinite(v) ? v : 0,
   )
+}
+
+/** Traduz a mensagem crua (PocketBase em inglês) e enriquece erros de geração. */
+function traduzirErroGeracao(err: unknown): string {
+  const raw = err instanceof Error ? err.message : err instanceof String ? String(err) : ''
+  const traduzida = translatePbMessage(raw)
+  const det = extrairDetalhesPb(err)
+  return [traduzida, det].filter(Boolean).join(' — ')
+}
+
+/** Extrai mensagem de validação de err.data.response (clientexception do pb). */
+function extrairDetalhesPb(err: unknown): string {
+  if (!err || typeof err !== 'object') return ''
+  const data = (err as { data?: { response?: Record<string, unknown> | string } }).data
+  if (!data?.response) return ''
+  if (typeof data.response === 'string') return translatePbMessage(data.response)
+  const parts: string[] = []
+  for (const [campo, valor] of Object.entries(data.response)) {
+    if (Array.isArray(valor)) parts.push(`${campo}: ${valor.join(', ')}`)
+    else if (valor) parts.push(`${campo}: ${String(valor)}`)
+  }
+  return parts.join('; ')
 }
 
 export default DaycovalGerarDialog

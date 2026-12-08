@@ -32,7 +32,7 @@ export interface DaycovalConfig {
   [key: string]: unknown
 }
 
-/** Título em aberto apto à remessa (espelho de financial_receivables). */
+/** Título em aberto apto à remessa (espelho de financial_receivables enriquecido). */
 export interface TituloRemessa {
   id: string
   numero_titulo: string
@@ -42,6 +42,12 @@ export interface TituloRemessa {
   valor_original: string
   valor_atualizado: string
   status: string
+  /** Vínculo do título com o cadastro do cliente (partners). */
+  client_id: string
+  /** CNPJ do sacado (do cadastro do cliente, coleção partners). */
+  cnpj_sacado: string
+  /** Chave de acesso da NF-e (44 dígitos, extraída do texto de observacoes). */
+  chave_nfe: string
 }
 
 /**
@@ -72,6 +78,43 @@ export interface DaycovalRemessaDraft {
 
 const CONFIG_COLLECTION = 'financial_daycoval_config'
 const REMESSA_COLLECTION = 'financial_daycoval_remessas'
+
+/**
+ * Extrai a chave de acesso da NF-e (44 dígitos numéricos) embutida no texto
+ * livre de observações do título (ex.: "... Chave: 32261133...0487").
+ * financial_receivables NÃO tem campo próprio de chave — ela vive no texto.
+ */
+export function extrairChaveNfe(texto: string | undefined | null): string {
+  const m = String(texto || '').match(/\d{44}/)
+  return m ? m[0] : ''
+}
+
+/**
+ * Busca o CNPJ dos sacados na coleção de cadastro (partners) a partir dos
+ * client_id gravados nos títulos. Retorna um mapa client_id → cnpj.
+ * Falhas (permissão/rede) não derrubam a carga: devolve o que conseguir vazio.
+ */
+async function getCnpjsPorClientIds(clientIds: string[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {}
+  const ids = [...new Set(clientIds.filter(Boolean))]
+  if (ids.length === 0) return map
+  try {
+    const filter = ids.map((id) => `id = "${id}"`).join(' || ')
+    const recs = (await pb
+      .collection('partners')
+      .getFullList({ filter, fields: 'id,cnpj' })) as unknown as Array<{
+      id: string
+      cnpj?: string
+    }>
+    for (const p of recs) {
+      if (p?.id) map[p.id] = String(p.cnpj || '')
+    }
+  } catch {
+    // CNPJ fica vazio — o gerador ainda monta o arquivo e o erro claro,
+    // se houver, é reportado no modal de geração.
+  }
+  return map
+}
 
 /**
  * Busca a configuração Daycoval da(s) empresa(s) do usuário logado.
@@ -108,6 +151,9 @@ export async function saveDaycovalConfig(
 /**
  * Lista títulos EM ABERTO aptos à remessa Daycoval da empresa logada
  * (coleção financeira real: financial_receivables). Exclui liquidados/cancelados.
+ * Enriquecido com a chave da NF-e (extraída de observacoes) e o CNPJ do
+ * sacado (buscado pelo client_id na coleção partners) — ambos exigidos pelo
+ * layout Daycoval CNAB400 (registro tipo 4 e posições 04–17/202–215).
  */
 export async function getTitulosParaRemessa(): Promise<TituloRemessa[]> {
   const merged = mergeTenantFilter(
@@ -118,16 +164,26 @@ export async function getTitulosParaRemessa(): Promise<TituloRemessa[]> {
     filter: merged || undefined,
     sort: 'data_vencimento',
   })) as unknown as Array<Record<string, unknown>>
-  return list.map((r) => ({
-    id: String(r.id),
-    numero_titulo: String(r.numero_titulo || ''),
-    documento: String(r.numero_nota_fiscal || r.numero_pedido || r.documento_origem || ''),
-    cliente: String(r.cliente || ''),
-    data_vencimento: String(r.data_vencimento || ''),
-    valor_original: String(r.valor_original || '0'),
-    valor_atualizado: String(r.valor_atualizado || r.valor_original || '0'),
-    status: String(r.status || ''),
-  }))
+
+  const clientIds = list.map((r) => String(r.client_id || ''))
+  const cnpjs = await getCnpjsPorClientIds(clientIds)
+
+  return list.map((r) => {
+    const clientId = String(r.client_id || '')
+    return {
+      id: String(r.id),
+      numero_titulo: String(r.numero_titulo || ''),
+      documento: String(r.numero_nota_fiscal || r.numero_pedido || r.documento_origem || ''),
+      cliente: String(r.cliente || ''),
+      data_vencimento: String(r.data_vencimento || ''),
+      valor_original: String(r.valor_original || '0'),
+      valor_atualizado: String(r.valor_atualizado || r.valor_original || '0'),
+      status: String(r.status || ''),
+      client_id: clientId,
+      cnpj_sacado: cnpjs[clientId] || '',
+      chave_nfe: extrairChaveNfe(r.observacoes as string | undefined),
+    }
+  })
 }
 
 /** Busca o rascunho de remessa em aberto (status 'rascunho') da empresa logada. */
