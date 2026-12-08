@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T21:21:02.066Z",
+  "generatedAt": "2026-12-08T21:40:27.575Z",
   "collections": [
     {
       "name": "users",
@@ -9712,7 +9712,8 @@
             "chamados",
             "outros",
             "governance_documents",
-            "client_networks"
+            "client_networks",
+            "titulos_receber"
           ]
         },
         {

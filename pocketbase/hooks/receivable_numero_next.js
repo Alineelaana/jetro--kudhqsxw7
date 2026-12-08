@@ -1,19 +1,27 @@
 // receivable_numero_next.js — Numeração automática e única de títulos a receber
 // (financial_receivables.numero_titulo, prefixo padrão "PRV-PV-", ex.: PRV-PV-000009).
 //
-// O contador vive na coleção `numerations` (document_type "titulos_receber") e é
-// incrementado NO SERVIDOR, em hook — dois usuários criando títulos ao mesmo
-// tempo nunca recebem o mesmo número, porque a atribuição final acontece no
-// onRecordCreate, que também rejeita número duplicado já gravado.
+// O contador vive na coleção `numerations` (document_type "titulos_receber" —
+// valor adicionado ao select pela migração 0397) e é incrementado NO SERVIDOR:
+// dois usuários criando títulos ao mesmo tempo nunca recebem o mesmo número,
+// porque a atribuição final acontece no onRecordCreate, que também rejeita
+// número duplicado já gravado.
 //
-// NOTA DE ESCOPO: PocketBase JSVM executa callbacks em um pool de VMs separado —
-// funções/constantes de topo de arquivo NÃO são visíveis dentro dos callbacks.
-// Toda a lógica fica inline no corpo de cada callback (mesmo padrão de audit_auth.js).
+// NOTAS DE ESCOPO (JSVM PocketBase v0.23+):
+//   • A assinatura dos hooks é (handler, ...tags) — NUNCA tag primeiro
+//     (ordem invertida não registra o handler e falha em silêncio: foi a causa
+//     raiz do título criado sem número — ver migração 0397).
+//   • NENHUMA declaração de topo pode ser referenciada dentro dos callbacks
+//     (pool de VMs separado): constantes também entram inline.
+//   • Todo callback precisa chamar e.next().
+
 routerAdd(
   'GET',
   '/backend/v1/financial/receivable-numero/next',
   (e) => {
-    const docType = 'titulos_receber'
+    const PREFIXO = 'PRV-PV-'
+    const PAD = 6
+    const DOC_TYPE = 'titulos_receber'
 
     // maxTituloNumero (inline)
     let maxNum = 0
@@ -36,20 +44,20 @@ routerAdd(
       }
     } catch (_) {}
 
-    // ensureCounter (inline)
+    // ensureCounter (inline) — cria o contador sem avançá-lo
     let counter = null
     try {
-      counter = $app.findFirstRecordByData('numerations', 'document_type', docType)
+      counter = $app.findFirstRecordByData('numerations', 'document_type', DOC_TYPE)
     } catch (_) {}
     if (!counter) {
       const col = $app.findCollectionByNameOrId('numerations')
       counter = new Record(col)
-      counter.set('document_type', docType)
+      counter.set('document_type', DOC_TYPE)
       counter.set('company', '')
       counter.set('branch', '')
       counter.set('prefix', '')
       counter.set('next_number', maxNum + 1)
-      counter.set('digit_count', 6)
+      counter.set('digit_count', PAD)
       counter.set('annual_reset', false)
       counter.set('active', true)
       $app.save(counter)
@@ -58,11 +66,11 @@ routerAdd(
       $app.save(counter)
     }
 
-    const nextSeq = (counter.getInt('next_number') || 1) + 1
-    counter.set('next_number', nextSeq)
-    $app.save(counter)
+    // PRÉVIA (não consome): o número só é reservado de fato no onRecordCreate
+    // no momento da gravação — evitar buracos na sequência.
+    const nextSeq = counter.getInt('next_number') || 1
     return e.json(200, {
-      number: 'PRV-PV-' + String(nextSeq).padStart(6, '0'),
+      number: PREFIXO + String(nextSeq).padStart(PAD, '0'),
       sequence: nextSeq,
     })
   },
@@ -71,8 +79,11 @@ routerAdd(
 
 // Criação: se o front não mandar número, gera; se mandar duplicado, regenera
 // (nunca quebra o salvamento do usuário por colisão de numeração).
-onRecordCreate('financial_receivables', (e) => {
-  const docType = 'titulos_receber'
+onRecordCreate((e) => {
+  const PREFIXO = 'PRV-PV-'
+  const PAD = 6
+  const DOC_TYPE = 'titulos_receber'
+
   let numero = String(e.record.get('numero_titulo') || '').trim()
 
   // numeroDuplicado (inline)
@@ -120,17 +131,17 @@ onRecordCreate('financial_receivables', (e) => {
     // ensureCounter (inline)
     let counter = null
     try {
-      counter = $app.findFirstRecordByData('numerations', 'document_type', docType)
+      counter = $app.findFirstRecordByData('numerations', 'document_type', DOC_TYPE)
     } catch (_) {}
     if (!counter) {
       const col = $app.findCollectionByNameOrId('numerations')
       counter = new Record(col)
-      counter.set('document_type', docType)
+      counter.set('document_type', DOC_TYPE)
       counter.set('company', '')
       counter.set('branch', '')
       counter.set('prefix', '')
       counter.set('next_number', maxNum + 1)
-      counter.set('digit_count', 6)
+      counter.set('digit_count', PAD)
       counter.set('annual_reset', false)
       counter.set('active', true)
       $app.save(counter)
@@ -139,12 +150,14 @@ onRecordCreate('financial_receivables', (e) => {
       $app.save(counter)
     }
 
-    // proximoSequencial (inline)
+    // reserva e incrementa de verdade (o GET next é só prévia)
     const nextSeq = (counter.getInt('next_number') || 1) + 1
     counter.set('next_number', nextSeq)
     $app.save(counter)
-    e.record.set('numero_titulo', 'PRV-PV-' + String(nextSeq).padStart(6, '0'))
+    e.record.set('numero_titulo', PREFIXO + String(nextSeq).padStart(PAD, '0'))
   }
+  // número fora do padrão (ex.: TR-xxx do faturamento) é preservado
+  // apenas se não colidir — já verificado acima.
 
   e.next()
-})
+}, 'financial_receivables')
