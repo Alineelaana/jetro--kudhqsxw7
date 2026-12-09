@@ -3,6 +3,11 @@ import pb from '@/lib/pocketbase/client'
 /**
  * Serviço de IMPORTAÇÃO DE PRODUTOS (padrão Sankhya/TGFPRO)
  * - Lê a planilha XLSX no navegador via import dinâmico da lib `xlsx` (aba 2 = dados de cadastro).
+ * - Detecção DINÂMICA da linha de cabeçalho: planilhas reais trazem linhas de título decorativas
+ *   ("Cadastro completo de produtos Gran Romano") e colunas sem título (xlsx: __EMPTY) antes do
+ *   cabeçalho verdadeiro — adotamos como cabeçalho a linha que contém as colunas-chave
+ *   (REFERENCIA/Código + Descrição), e linhas puramente decorativas são descartadas (não contam
+ *   como erro).
  * - Normaliza os cabeçalhos e mapeia para a coleção `products` (arquitetura mestre, migração 0319).
  * - Multitenancy: vínculo produto ↔ empresa via `product_company_links` (unique product_id+empresa_id).
  * - Upsert por código/REFERENCIA: atualiza o produto existente preservando campos não previstos
@@ -20,8 +25,14 @@ export interface ParsedImportRow {
 
 export interface ParsedWorkbook {
   sheetName: string
+  /** Linha (1-based) da aba onde o cabeçalho real foi detectado. */
+  headerRowIndex: number
   headers: string[]
   unmappedHeaders: string[]
+  /** Quantidade de colunas sem título (__EMPTY etc.) descartadas silenciosamente. */
+  emptyColumnCount: number
+  /** Linhas decorativas (título/rodapé, sem dados) descartadas antes da validação. */
+  skippedRowCount: number
   rows: ParsedImportRow[]
   validCount: number
   errorCount: number
@@ -113,7 +124,7 @@ const FIELD_ALIASES: Record<string, string[]> = {
   profit_margin: ['MARGEM', 'MARGEMLUCRO', 'MARGEMDELUClucro', 'MARGEMDELLUCRO', 'PERCENTUALLUCRO'],
   category: ['GRUPO', 'GRUPOPRODUTO', 'CATEGORIA', 'FAMILIA'],
   subcategory: ['SUBGRUPO', 'SUBCATEGORIA', 'SUBFAMILIA'],
-  brand: ['MARCA'],
+  brand: ['MARCA', 'CODMARCA', 'NOMEMARCA'],
   fabricante: ['FABRICANTE'],
   modelo: ['MODELO'],
   main_supplier: ['FORNECEDOR', 'FORNECEDORPRINCIPAL', 'RAZAOSOCIALFORNECEDOR'],
@@ -128,10 +139,37 @@ const FIELD_ALIASES: Record<string, string[]> = {
     'MASTERCASE',
     'QTDEPORCAIXA',
     'QTDMASTER',
+    'QTDEMB',
   ],
   location: ['LOCALESTOQUE', 'LOCAL', 'LOCALIZACAO', 'ENDERECOESTOQUE'],
   internal_observations: ['OBSERVACAO', 'OBS', 'OBSERVACOES', 'OBSERVACAOINTERNA'],
 }
+
+/**
+ * Aliases Sankhya/TGFPRO (nomes reais da planilha do usuário) que entram como FALLBACK:
+ * o alias específico tem prioridade quando a mesma célula alimenta dois campos
+ * (ex.: CODVOL → unit e UNIDADE → dim_unit).
+ */
+const FIELD_FALLBACK_ALIASES: Partial<Record<string, string[]>> = {
+  code: ['CODPROD'],
+  name: ['DESCRPROD'],
+  description_complementar: ['COMPLDESC'],
+  unit: ['CODVOL', 'CODVOLCOMPRA'],
+  origin: ['ORIGPROD'],
+  dim_length: ['ALTURA'],
+  dim_width: ['LARGURA'],
+  dim_depth: ['ESPESSURA'],
+  dim_unit: ['UNIDADE'],
+  weight_gross: ['PESOBRUTO'],
+  weight_net: ['PESOLIQ'],
+}
+
+/** Colunas-chave que identificam a linha de cabeçalho real da aba. */
+const HEADER_KEY_ALIASES = [...FIELD_ALIASES.code, ...FIELD_ALIASES.name]
+const HEADER_SECONDARY_ALIASES = [...HEADER_KEY_ALIASES, 'NCM', 'CODVOL', 'ORIGPROD', 'CODIPI']
+
+/** Colunas sem título geradas pelo SheetJS para células órfãs (__EMPTY, __EMPTY_1...). */
+const EMPTY_COLUMN_PATTERN = /^__EMPTY(_\d+)?$/
 
 const ITEM_TYPE_VALUES = [
   'Não Classificado',
@@ -164,26 +202,76 @@ function normHeader(value: unknown): string {
     .toUpperCase()
 }
 
-function buildHeaderMap(headers: string[]): { map: Record<string, string>; unmapped: string[] } {
+function resolveFieldForHeader(norm: string): string | null {
+  for (const [fieldName, aliases] of Object.entries(FIELD_ALIASES)) {
+    if (aliases.includes(norm)) return fieldName
+  }
+  for (const [fieldName, aliases] of Object.entries(FIELD_FALLBACK_ALIASES)) {
+    if (aliases?.includes(norm)) return fieldName
+  }
+  return null
+}
+
+function buildHeaderMap(headers: string[]): {
+  map: Record<string, string>
+  unmapped: string[]
+  emptyColumnCount: number
+} {
   const map: Record<string, string> = {}
   const unmapped: string[] = []
+  let emptyColumnCount = 0
   for (const header of headers) {
-    const norm = normHeader(header)
-    if (!norm) continue
-    let field: string | null = null
-    for (const [fieldName, aliases] of Object.entries(FIELD_ALIASES)) {
-      if (aliases.includes(norm)) {
-        field = fieldName
-        break
-      }
+    // Colunas sem título (__EMPTY*) são descartadas silenciosamente (só contadas),
+    // para não poluir a lista de colunas ignoradas com centenas de entradas.
+    if (EMPTY_COLUMN_PATTERN.test(header)) {
+      emptyColumnCount++
+      continue
     }
+    const norm = normHeader(header)
+    if (!norm) {
+      emptyColumnCount++
+      continue
+    }
+    const field = resolveFieldForHeader(norm)
     if (field && !map[norm]) {
       map[norm] = field
     } else if (!field) {
       unmapped.push(header)
     }
   }
-  return { map, unmapped }
+  return { map, unmapped, emptyColumnCount }
+}
+
+/**
+ * Detecta a linha de cabeçalho real da aba: varre as primeiras linhas (via sheet_to_json
+ * com header:1, matriz bruta) e adota como cabeçalho a primeira que contiver as colunas-chave
+ * (código/REFERENCIA + descrição) — ignora linhas de título decorativas e linhas em branco.
+ * Retorna null quando nenhuma linha qualifica (aba sem dados no padrão esperado).
+ */
+function detectHeaderRow(matrix: unknown[][]): { index: number; headers: string[] } | null {
+  for (let i = 0; i < matrix.length; i++) {
+    const cells = matrix[i] ?? []
+    const normalized = cells.map((c) => normHeader(c))
+    const nonEmpty = normalized.filter(Boolean)
+    if (nonEmpty.length < 2) continue // linha decorativa/vazia (título com 1 célula preenchida)
+    const primaryHits = normalized.filter((h) => h && HEADER_KEY_ALIASES.includes(h)).length
+    const secondaryHits = normalized.filter((h) => h && HEADER_SECONDARY_ALIASES.includes(h)).length
+    // Cabeçalho real: ao menos uma coluna-chave + outra coluna conhecida (ex.: NCM/CODVOL)
+    if (primaryHits >= 1 && secondaryHits >= 2) {
+      return { index: i, headers: cells.map((c) => String(c ?? '').trim()) }
+    }
+  }
+  return null
+}
+
+/**
+ * Uma linha de dados é decorativa (título/rodapé) quando é texto solto: nenhuma coluna
+ * reconhecida, ou pouquíssimas células preenchidas e sem código (um produto real tem
+ * código + descrição + demais atributos preenchidos; título/rodapé não tem código).
+ */
+function isDecorativeRow(filledCount: number, data: Record<string, string>): boolean {
+  if (Object.keys(data).length === 0) return true
+  return !data.code && filledCount <= 2
 }
 
 function normalizeDecimal(value: string): string {
@@ -228,7 +316,7 @@ function validateFiscal(row: ParsedImportRow): void {
   for (const field of ['icms_aliquot', 'ipi', 'pis', 'cofins', 'price', 'cost_price']) {
     const v = data[field]
     if (v && Number.isNaN(Number(v))) {
-      row.errors.push(`Valor numérico inválido no campo ${field}: "${v}"`)
+      row.errors.push(`Valor numérico inválido em ${FIELD_LABELS[field] ?? field}: "${v}"`)
     }
   }
 }
@@ -247,21 +335,62 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
     throw new Error('Não foi possível ler a aba de dados da planilha.')
   }
 
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+  // Matriz bruta (header:1) para detectar DINAMICAMENTE a linha de cabeçalho real —
+  // planilhas do Sankhya trazem linhas de título decorativas antes dos cabeçalhos.
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
     defval: '',
     raw: false,
   })
-  const headers = rawRows.length > 0 ? Object.keys(rawRows[0]) : []
-  const { map, unmapped } = buildHeaderMap(headers)
+  const detected = detectHeaderRow(matrix)
+  if (!detected) {
+    throw new Error(
+      'Não encontramos a linha de cabeçalho na aba de dados: procure as colunas Código/REFERENCIA (ou CODPROD) e Descrição (ou DESCRPROD). Confira se o arquivo é a planilha padrão Sankhya/TGFPRO.',
+    )
+  }
+  const headers = detected.headers
+  const { map, unmapped, emptyColumnCount } = buildHeaderMap(headers)
 
-  const rows: ParsedImportRow[] = rawRows.map((raw, index) => buildParsedRow(raw, index + 2, map))
+  // Colunas nomeadas (ignora as __EMPTY* e as sem título, que só entram na contagem)
+  const namedColumns = headers
+    .map((header, colIndex) => ({ header, colIndex }))
+    .filter((c) => c.header !== '' && !EMPTY_COLUMN_PATTERN.test(c.header))
+
+  const rows: ParsedImportRow[] = []
+  let skippedRowCount = 0
+  for (let i = detected.index + 1; i < matrix.length; i++) {
+    const cells = matrix[i] ?? []
+    const raw: Record<string, unknown> = {}
+    let filled = 0
+    for (const { header, colIndex } of namedColumns) {
+      const value = String(cells[colIndex] ?? '').trim()
+      if (!value) continue
+      raw[header] = value
+      filled++
+    }
+    if (filled === 0) {
+      skippedRowCount++ // linha em branco (separadora/rodapé) — não é erro
+      continue
+    }
+    const parsedRow = buildParsedRow(raw, i + 1, map)
+    // Linha decorativa (título/rodapé): texto solto sem código — ignorada, sem contar como erro.
+    if (isDecorativeRow(filled, parsedRow.data)) {
+      skippedRowCount++
+      continue
+    }
+    finalizeParsedRow(parsedRow)
+    rows.push(parsedRow)
+  }
   markDuplicatesInSheet(rows)
 
   const validCount = rows.filter((r) => r.errors.length === 0).length
   return {
     sheetName,
+    headerRowIndex: detected.index + 1,
     headers,
     unmappedHeaders: unmapped,
+    emptyColumnCount,
+    skippedRowCount,
     rows,
     validCount,
     errorCount: rows.length - validCount,
@@ -307,9 +436,10 @@ export const ALL_IMPORT_FIELDS = Object.keys(FIELD_LABELS)
 
 /** Sugestão automática de mapeamento cabeçalho→campo ('' = coluna ignorada). */
 export function suggestMapping(headers: string[]): Record<string, string> {
-  const { map } = buildHeaderMap(headers)
+  const realHeaders = headers.filter((h) => h !== '' && !EMPTY_COLUMN_PATTERN.test(h))
+  const { map } = buildHeaderMap(realHeaders)
   const suggestion: Record<string, string> = {}
-  for (const header of headers) {
+  for (const header of realHeaders) {
     suggestion[header] = map[normHeader(header)] ?? ''
   }
   return suggestion

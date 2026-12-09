@@ -79,6 +79,22 @@ export function ProductsImportScreen() {
 
   const validRows = useMemo(() => rows.filter((r) => r.errors.length === 0), [rows])
   const errorRows = useMemo(() => rows.filter((r) => r.errors.length > 0), [rows])
+  /** Motivos distintos de erro (frequência), para resumir por que as linhas falharam. */
+  const errorReasons = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const row of errorRows) {
+      for (const reason of row.errors) {
+        counts.set(reason, (counts.get(reason) ?? 0) + 1)
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [errorRows])
+  /** Colunas ignoradas resumidas: primeiras + contagem do restante (nunca centenas de nomes). */
+  const unmappedSummary = useMemo(() => {
+    const list = parsed?.unmappedHeaders ?? []
+    if (list.length <= 12) return { text: list.join(', '), hidden: 0 }
+    return { text: list.slice(0, 12).join(', '), hidden: list.length - 12 }
+  }, [parsed])
 
   const reset = () => {
     setStep('select')
@@ -277,8 +293,15 @@ export function ProductsImportScreen() {
                 Planilha: {fileName} — aba "{parsed.sheetName}"
               </CardTitle>
               <CardDescription>
-                {parsed.headers.length} colunas lidas. Colunas não reconhecidas são ignoradas:{' '}
-                {parsed.unmappedHeaders.length > 0 ? parsed.unmappedHeaders.join(', ') : 'nenhuma'}
+                Cabeçalho detectado na linha {parsed.headerRowIndex} da aba.{' '}
+                {parsed.headers.filter(Boolean).length} colunas nomeadas lidas
+                {parsed.emptyColumnCount > 0
+                  ? ` (${parsed.emptyColumnCount} colunas vazias sem título foram ignoradas)`
+                  : ''}
+                . Colunas não reconhecidas são ignoradas:{' '}
+                {parsed.unmappedHeaders.length > 0
+                  ? `${unmappedSummary.text}${unmappedSummary.hidden > 0 ? ` — e mais ${unmappedSummary.hidden} coluna(s) menos relevantes` : ''}`
+                  : 'nenhuma'}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-1.5">
@@ -342,9 +365,28 @@ export function ProductsImportScreen() {
               <CardTitle className="text-base">Prévia da importação (linha a linha)</CardTitle>
               <CardDescription>
                 Linhas com erro NÃO são gravadas — corrija a planilha e reenvie antes de confirmar.
+                {parsed.skippedRowCount > 0 &&
+                  ` ${parsed.skippedRowCount} linha(s) de título/rodapé ou em branco foram ignoradas (não contam como erro).`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              {errorRows.length > 0 && (
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTitle>
+                    Motivos dos erros ({errorRows.length} linha(s) com problema)
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {errorReasons.map(([reason, count]) => (
+                        <li key={reason}>
+                          {reason} — {count} linha(s)
+                        </li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-xs">
                   <thead>
@@ -356,7 +398,9 @@ export function ProductsImportScreen() {
                           {col.label}
                         </th>
                       ))}
-                      <th className="px-2 py-2 text-left font-semibold">Erros</th>
+                      <th className="px-2 py-2 text-left font-semibold">
+                        Motivo do erro / Motivo do status
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -397,8 +441,16 @@ export function ProductsImportScreen() {
                               {row.data[col.field] ?? ''}
                             </td>
                           ))}
-                          <td className="px-2 py-1.5 text-red-700 dark:text-red-400">
-                            {hasError ? row.errors.join('; ') : ''}
+                          <td className="px-2 py-1.5">
+                            {hasError ? (
+                              <ul className="list-disc space-y-0.5 pl-4 text-red-700 dark:text-red-400">
+                                {row.errors.map((reason, idx) => (
+                                  <li key={idx}>{reason}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="text-muted-foreground">OK — sem erros</span>
+                            )}
                           </td>
                         </tr>
                       )
@@ -411,9 +463,9 @@ export function ProductsImportScreen() {
                   <AlertTriangle className="h-4 w-4" />
                   <AlertTitle>Linhas com erro serão ignoradas</AlertTitle>
                   <AlertDescription>
-                    {errorRows.length} linha(s) contêm erro (NCM inválido, campos obrigatórios
-                    faltando, código duplicado na planilha etc.). Corrija e reenvie, ou confirme
-                    para importar somente as {validRows.length} linha(s) válida(s).
+                    {errorRows.length} linha(s) contêm erro (veja os motivos acima e na coluna
+                    "Motivo do erro" da tabela). Corrija e reenvie, ou confirme para importar
+                    somente as {validRows.length} linha(s) válida(s).
                   </AlertDescription>
                 </Alert>
               )}
