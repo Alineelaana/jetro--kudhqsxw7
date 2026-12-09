@@ -467,7 +467,7 @@ export function CadastroStandardScreen({ config }: Props) {
             ]}
             data={filtered}
             emptyMessage="Nenhum registro encontrado. Clique em 'Novo Cadastro' para começar."
-            exportTitle={`${config.label} — Cadastros Jetro`}
+            exportTitle={`${config.label} — Cadastros Huram`}
             exportFilename={`cadastro-${config.collection}.xlsx`}
           />
         </div>

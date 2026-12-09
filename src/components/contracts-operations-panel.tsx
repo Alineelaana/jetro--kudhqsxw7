@@ -305,7 +305,7 @@ export function ContractsOperationsPanel() {
               ]}
               data={filtered}
               emptyMessage="Nenhum contrato/operação encontrado."
-              exportTitle="Contratos e Operações — Jetro"
+              exportTitle="Contratos e Operações — Huram"
               exportFilename="contratos-operacoes.xlsx"
             />
           )}

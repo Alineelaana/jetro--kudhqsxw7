@@ -57,7 +57,7 @@ export default function NovoChamadoScreen() {
   const [chamadoCriadoNumero, setChamadoCriadoNumero] = useState<string | null>(null)
   const [chamadoCriadoId, setChamadoCriadoId] = useState<string | null>(null)
 
-  // Carregar setores reais do Jetro
+  // Carregar setores reais do Huram
   useEffect(() => {
     async function loadInitial() {
       try {
@@ -357,7 +357,7 @@ export default function NovoChamadoScreen() {
             Abertura de Chamado Corporativo
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Preencha as informações detalhadas para encaminhamento ao setor competente do Jetro ERP.
+            Preencha as informações detalhadas para encaminhamento ao setor competente do Huram ERP.
           </p>
         </div>
         <Button

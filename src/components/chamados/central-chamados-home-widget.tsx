@@ -77,7 +77,7 @@ export function CentralChamadosHomeWidget() {
             <h2 className="text-base font-black tracking-tight text-white flex items-center gap-2">
               Central de Chamados Corporativa
               <span className="text-[10px] bg-[#C9A227] text-slate-950 font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                Jetro
+                Huram
               </span>
             </h2>
             <p className="text-xs text-white/80">

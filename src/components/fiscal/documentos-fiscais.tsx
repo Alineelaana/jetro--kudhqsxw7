@@ -562,7 +562,7 @@ export function DocumentosFiscais() {
           data={filtered}
           rowKey={(r) => (r.id as string) || String(Math.random())}
           emptyMessage="Nenhum documento corresponde aos filtros selecionados."
-          exportTitle="Documentos Fiscais — Jetro ERP"
+          exportTitle="Documentos Fiscais — Huram ERP"
           exportFilename="documentos-fiscais-jetro.xlsx"
         />
       )}

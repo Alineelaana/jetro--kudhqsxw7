@@ -217,7 +217,7 @@ export function FinancialPayables() {
           columns={columns}
           data={filtered}
           emptyMessage="Nenhum título a pagar corresponde aos filtros."
-          exportTitle="Contas a Pagar — Jetro ERP"
+          exportTitle="Contas a Pagar — Huram ERP"
           exportFilename="contas-a-pagar-jetro.xlsx"
         />
       )}

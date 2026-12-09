@@ -215,7 +215,7 @@ export function FinancialReceivables() {
           columns={columns}
           data={filtered}
           emptyMessage="Nenhum título a receber corresponde aos filtros."
-          exportTitle="Contas a Receber — Jetro ERP"
+          exportTitle="Contas a Receber — Huram ERP"
           exportFilename="contas-a-receber-jetro.xlsx"
         />
       )}

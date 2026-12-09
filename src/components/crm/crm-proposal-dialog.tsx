@@ -70,7 +70,7 @@ export function CrmProposalDialog({
           validity_date: proposal.validity_date || '',
           status: proposal.status || 'Em Elaboração',
           observations: proposal.rejected_reason || '',
-          company: proposal.company || 'Jetro',
+          company: proposal.company || 'Huram',
           filial: proposal.filial || 'Matriz',
         })
         const rawItems = Array.isArray(proposal.items) ? proposal.items : []
@@ -99,7 +99,7 @@ export function CrmProposalDialog({
         setForm({
           status: 'Em Elaboração',
           responsible_name: user?.name || '',
-          company: 'Jetro',
+          company: 'Huram',
           filial: 'Matriz',
           validity_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
         })

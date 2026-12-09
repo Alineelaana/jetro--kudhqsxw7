@@ -211,7 +211,7 @@ export function FinancialGenericScreen({ config }: { config: FinancialScreenConf
           columns={columns}
           data={filtered}
           emptyMessage="Nenhum registro corresponde aos filtros."
-          exportTitle={`${config.title} — Jetro ERP`}
+          exportTitle={`${config.title} — Huram ERP`}
           exportFilename={`${config.collection}-jetro.xlsx`}
         />
       )}

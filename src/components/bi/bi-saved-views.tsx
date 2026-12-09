@@ -253,7 +253,7 @@ export function BiSavedViews() {
             ]}
             data={reports}
             emptyMessage="Nenhum relatório salvo."
-            exportTitle="Relatórios Salvos — BI Jetro"
+            exportTitle="Relatórios Salvos — BI Huram"
             exportFilename="bi-relatorios-salvos.xlsx"
           />
         </CardContent>

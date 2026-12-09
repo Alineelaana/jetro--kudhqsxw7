@@ -236,7 +236,7 @@ export function FiscalGenericScreen({ config }: { config: FiscalScreenConfig }) 
           data={filtered}
           rowKey={(r) => (r.id as string) || String(Math.random())}
           emptyMessage="Nenhum registro corresponde aos filtros."
-          exportTitle={`${config.title} — Jetro ERP`}
+          exportTitle={`${config.title} — Huram ERP`}
           exportFilename={`${config.collection}-jetro.xlsx`}
         />
       )}

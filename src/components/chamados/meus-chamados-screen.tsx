@@ -469,7 +469,7 @@ export default function MeusChamadosScreen() {
         </div>
       </div>
 
-      {/* Tabela Padrão do ERP Jetro (respeitando preferências de zebrado, linhas por página e customização) */}
+      {/* Tabela Padrão do ERP Huram (respeitando preferências de zebrado, linhas por página e customização) */}
       <div className="bg-card rounded-xl border border-border shadow-xs overflow-hidden">
         <JetroTable
           screenId="central-chamados-meus"
@@ -477,7 +477,7 @@ export default function MeusChamadosScreen() {
           data={filteredData}
           loading={loading}
           enableExport={true}
-          exportTitle="Central de Chamados — Jetro ERP"
+          exportTitle="Central de Chamados — Huram ERP"
           exportFilename="meus-chamados.xlsx"
           emptyMessage="Nenhum chamado encontrado para os critérios selecionados."
         />

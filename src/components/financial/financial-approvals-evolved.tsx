@@ -426,7 +426,7 @@ export function FinancialApprovalsEvolved() {
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Governança financeira centralizada: limites, prazos autorizados, bloqueios e alçadas de
-            crédito no Jetro ERP.
+            crédito no Huram ERP.
           </p>
         </div>
         <Button
@@ -582,7 +582,7 @@ export function FinancialApprovalsEvolved() {
             loading={loading}
             pageSize={10}
             preferenceKey="financeiro_aprovacoes_credito_grid"
-            exportTitle="Aprovacoes_Credito_Clientes_Jetro"
+            exportTitle="Aprovacoes_Credito_Clientes_Huram"
           />
         </TabsContent>
 
@@ -593,7 +593,7 @@ export function FinancialApprovalsEvolved() {
             loading={loading}
             pageSize={10}
             preferenceKey="financeiro_aprovacoes_todas_grid"
-            exportTitle="Aprovacoes_Financeiras_Jetro"
+            exportTitle="Aprovacoes_Financeiras_Huram"
           />
         </TabsContent>
       </Tabs>
@@ -760,7 +760,7 @@ export function FinancialApprovalsEvolved() {
                   D. Bloqueio Operacional de Vendas a Prazo
                 </span>
                 <p className="text-[11px] text-rose-800">
-                  O bloqueio tem efeito real na validação de pedidos a prazo no Jetro ERP, sem
+                  O bloqueio tem efeito real na validação de pedidos a prazo no Huram ERP, sem
                   travar vendas à vista permitidas.
                 </p>
 

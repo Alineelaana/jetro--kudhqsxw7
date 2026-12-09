@@ -621,7 +621,7 @@ export function CadastroClientesOficialScreen() {
     if (!rotaId && rotas.length > 0) {
       toast({
         title: 'Rota logística é obrigatória',
-        description: 'Selecione uma rota cadastrada no Jetro.',
+        description: 'Selecione uma rota cadastrada no Huram.',
         variant: 'destructive',
       })
       return
@@ -1083,7 +1083,7 @@ export function CadastroClientesOficialScreen() {
             Cadastro de Clientes (Validação Comercial & Manutenção Oficial)
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Base oficial e definitiva do Jetro ERP. Integração sem redigitação da fila de
+            Base oficial e definitiva do Huram ERP. Integração sem redigitação da fila de
             pré-cadastros ao cadastro oficial.
           </p>
         </div>
@@ -1279,7 +1279,7 @@ export function CadastroClientesOficialScreen() {
             loading={loading}
             pageSize={10}
             preferenceKey="comercial_fila_precadastro_grid"
-            exportTitle="Fila_PreCadastros_Comercial_Jetro"
+            exportTitle="Fila_PreCadastros_Comercial_Huram"
           />
         </TabsContent>
 
@@ -1291,7 +1291,7 @@ export function CadastroClientesOficialScreen() {
             loading={loading}
             pageSize={10}
             preferenceKey="comercial_clientes_oficiais_grid"
-            exportTitle="Cadastro_Oficial_Clientes_Jetro"
+            exportTitle="Cadastro_Oficial_Clientes_Huram"
           />
         </TabsContent>
       </Tabs>
@@ -1320,7 +1320,7 @@ export function CadastroClientesOficialScreen() {
                 Crédito: Pendente de Análise Financeira
               </span>
               <p className="text-amber-800">
-                Regra Jetro: O Comercial conclui o cadastro oficial gerando código definitivo.
+                Regra Huram: O Comercial conclui o cadastro oficial gerando código definitivo.
                 Vendas a prazo permanecem bloqueadas até aprovação pelo Financeiro.
               </p>
             </div>
@@ -1634,7 +1634,7 @@ export function CadastroClientesOficialScreen() {
                   </Label>
                   <Select value={rotaId} onValueChange={setRotaId}>
                     <SelectTrigger className="h-9 text-xs border-[#005B2E]">
-                      <SelectValue placeholder="Selecione a Rota Cadastrada no Jetro..." />
+                      <SelectValue placeholder="Selecione a Rota Cadastrada no Huram..." />
                     </SelectTrigger>
                     <SelectContent>
                       {rotas.map((r) => (
@@ -1885,7 +1885,7 @@ export function CadastroClientesOficialScreen() {
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs">
             <p className="text-muted-foreground">
-              Rejeições cadastrais são registradas no log imutável de governança comercial do Jetro.
+              Rejeições cadastrais são registradas no log imutável de governança comercial do Huram.
             </p>
             <div className="space-y-1">
               <Label className="text-xs font-bold">Justificativa da Rejeição *</Label>

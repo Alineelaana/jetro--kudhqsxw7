@@ -219,7 +219,7 @@ export default function RelatorioChamadosModal({
 
     const printWindow = window.open('', '_blank')
     if (!printWindow) {
-      alert('Por favor, permita pop-ups para gerar o Relatório PDF do Jetro.')
+      alert('Por favor, permita pop-ups para gerar o Relatório PDF do Huram.')
       return
     }
 
@@ -228,7 +228,7 @@ export default function RelatorioChamadosModal({
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Relatório Executivo de Chamados — Jetro ERP</title>
+  <title>Relatório Executivo de Chamados — Huram ERP</title>
   <style>
     @page {
       size: A4 portrait;
@@ -257,7 +257,7 @@ export default function RelatorioChamadosModal({
     .page-container:last-child {
       page-break-after: avoid;
     }
-    .header-jetro {
+    .header-huram {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -452,7 +452,7 @@ export default function RelatorioChamadosModal({
     }
 
     /* Rodapé */
-    .footer-jetro {
+    .footer-huram {
       position: absolute;
       bottom: 0;
       left: 0;
@@ -485,11 +485,11 @@ export default function RelatorioChamadosModal({
     incluirResumoExecutivo
       ? `
   <div class="page-container">
-    <div class="header-jetro">
+    <div class="header-huram">
       <div class="brand">
-        <div class="brand-logo">JETRO</div>
+        <div class="brand-logo">HURAM</div>
         <div>
-          <h1 class="brand-title">Central de Chamados — ERP Jetro</h1>
+          <h1 class="brand-title">Central de Chamados — ERP Huram</h1>
           <p class="brand-sub">Sistema Integrado de Gestão Empresarial</p>
         </div>
       </div>
@@ -645,8 +645,8 @@ export default function RelatorioChamadosModal({
         : ''
     }
 
-    <div class="footer-jetro">
-      <span>Jetro ERP • Gestão Integrada de Processos e Chamados</span>
+    <div class="footer-huram">
+      <span>Huram ERP • Gestão Integrada de Processos e Chamados</span>
       <span>Página 1 de ${3}</span>
     </div>
   </div>
@@ -659,11 +659,11 @@ export default function RelatorioChamadosModal({
     incluirProdutividade
       ? `
   <div class="page-container">
-    <div class="header-jetro">
+    <div class="header-huram">
       <div class="brand">
-        <div class="brand-logo">JETRO</div>
+        <div class="brand-logo">HURAM</div>
         <div>
-          <h1 class="brand-title">Central de Chamados — ERP Jetro</h1>
+          <h1 class="brand-title">Central de Chamados — ERP Huram</h1>
           <p class="brand-sub">Produtividade & Participação de Colaboradores</p>
         </div>
       </div>
@@ -766,8 +766,8 @@ export default function RelatorioChamadosModal({
       </table>
     </div>
 
-    <div class="footer-jetro">
-      <span>Jetro ERP • Gestão Integrada de Processos e Chamados</span>
+    <div class="footer-huram">
+      <span>Huram ERP • Gestão Integrada de Processos e Chamados</span>
       <span>Página 2 de ${3}</span>
     </div>
   </div>
@@ -780,11 +780,11 @@ export default function RelatorioChamadosModal({
     incluirDetalhamento
       ? `
   <div class="page-container">
-    <div class="header-jetro">
+    <div class="header-huram">
       <div class="brand">
-        <div class="brand-logo">JETRO</div>
+        <div class="brand-logo">HURAM</div>
         <div>
-          <h1 class="brand-title">Central de Chamados — ERP Jetro</h1>
+          <h1 class="brand-title">Central de Chamados — ERP Huram</h1>
           <p class="brand-sub">Detalhamento Operacional de Chamados</p>
         </div>
       </div>
@@ -871,8 +871,8 @@ export default function RelatorioChamadosModal({
         : ''
     }
 
-    <div class="footer-jetro">
-      <span>Jetro ERP • Gestão Integrada de Processos e Chamados</span>
+    <div class="footer-huram">
+      <span>Huram ERP • Gestão Integrada de Processos e Chamados</span>
       <span>Página 3 de ${3}</span>
     </div>
   </div>
@@ -906,7 +906,7 @@ export default function RelatorioChamadosModal({
             Gerar Relatório Executivo PDF
           </DialogTitle>
           <DialogDescription>
-            Exporte o relatório gerencial completo com identidade corporativa Jetro em 3 blocos
+            Exporte o relatório gerencial completo com identidade corporativa Huram em 3 blocos
             analíticos.
           </DialogDescription>
         </DialogHeader>

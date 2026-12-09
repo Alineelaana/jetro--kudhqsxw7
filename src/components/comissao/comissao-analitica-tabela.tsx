@@ -195,7 +195,7 @@ export function ComissaoAnaliticaTabela({
         </div>
       </div>
 
-      {/* 4. TABELA ANALÍTICA PRINCIPAL (Estrutura idêntica ao print com cabeçalho escuro premium Jetro) */}
+      {/* 4. TABELA ANALÍTICA PRINCIPAL (Estrutura idêntica ao print com cabeçalho escuro premium Huram) */}
       <div className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">

@@ -312,7 +312,7 @@ export function CommissionRulesPanel() {
         ]}
         data={visibleRules}
         emptyMessage="Nenhuma regra de comissão encontrada."
-        exportTitle="Regras de Comissão — Jetro"
+        exportTitle="Regras de Comissão — Huram"
         exportFilename="regras-comissao.xlsx"
       />
 

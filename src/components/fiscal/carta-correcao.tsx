@@ -56,7 +56,7 @@ export function CartaCorrecao() {
         correcao_texto: correctionText,
         status: 'Autorizada',
         protocolo: String(Date.now()),
-        company: 'Jetro Logística',
+        company: 'Huram Logística',
         branch: 'Matriz',
         responsible_user: userName,
       })

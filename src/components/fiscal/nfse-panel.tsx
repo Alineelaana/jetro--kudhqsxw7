@@ -94,7 +94,7 @@ export function NfsePanel() {
         status: 'Autorizada',
         authorization_protocol: String(Date.now()),
         responsible_user: userName,
-        company: 'Jetro Logística',
+        company: 'Huram Logística',
         branch: 'Matriz',
       })
       logFiscalAudit('create', 'nfse_records', '', `NFS-e emitida para ${form.tomador}`)
@@ -244,7 +244,7 @@ export function NfsePanel() {
           data={filtered}
           rowKey={(r) => (r.id as string) || String(Math.random())}
           emptyMessage="Nenhuma NFS-e corresponde aos filtros."
-          exportTitle="Emissão de NFS-e — Jetro ERP"
+          exportTitle="Emissão de NFS-e — Huram ERP"
           exportFilename="nfse-jetro.xlsx"
         />
       )}

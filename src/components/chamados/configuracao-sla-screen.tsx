@@ -192,7 +192,7 @@ export default function ConfiguracaoSlaScreen() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* Cabeçalho Corporativo Jetro */}
+      {/* Cabeçalho Corporativo Huram */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
         <div>
           <div className="flex items-center gap-2">
@@ -206,7 +206,7 @@ export default function ConfiguracaoSlaScreen() {
                   variant="outline"
                   className="bg-[#002817]/5 text-[#002817] border-[#002817]/20 dark:text-[#C9A227] dark:border-[#C9A227]/30"
                 >
-                  Administração Jetro
+                  Administração Huram
                 </Badge>
               </h1>
               <p className="text-sm text-muted-foreground mt-0.5">
