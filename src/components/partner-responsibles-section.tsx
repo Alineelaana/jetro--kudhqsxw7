@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Label } from '@/components/ui/label'
+import { useAuth } from '@/hooks/use-auth'
+import { useBrand } from '@/hooks/use-brand'
 import {
   Select,
   SelectContent,
@@ -10,7 +12,6 @@ import {
 import { getCommercialUsers, type CommercialUser } from '@/services/commercial-users'
 import { canEditCommercialResponsibles } from '@/lib/commercial-responsibles-permissions'
 import { canEditPartners } from '@/lib/permissions'
-import { useAuth } from '@/hooks/use-auth'
 import { Users, Lock } from 'lucide-react'
 
 interface Props {
@@ -31,15 +32,27 @@ export function PartnerResponsiblesSection({
   onDigitalChange,
 }: Props) {
   const { user } = useAuth()
+  const { empresaAtivaId } = useBrand()
   const [users, setUsers] = useState<CommercialUser[]>([])
+  const [loading, setLoading] = useState(true)
   const canEdit =
     canEditCommercialResponsibles(user?.role as string) && canEditPartners(user?.role as string)
 
   useEffect(() => {
-    getCommercialUsers()
-      .then(setUsers)
+    let cancelled = false
+    setLoading(true)
+    getCommercialUsers(empresaAtivaId || undefined)
+      .then((list) => {
+        if (!cancelled) setUsers(list)
+      })
       .catch(() => {})
-  }, [])
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [empresaAtivaId])
 
   const renderSelect = (label: string, value: string, onChange: (v: string) => void) => (
     <div className="space-y-1.5">
@@ -54,6 +67,19 @@ export function PartnerResponsiblesSection({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="none">Nenhum</SelectItem>
+          {loading && users.length === 0 && (
+            <div className="px-2 py-1.5 text-xs text-muted-foreground">Carregando…</div>
+          )}
+          {!loading && users.length === 0 && (
+            <div className="px-2 py-1.5 text-xs text-muted-foreground">
+              Nenhum representante ou vendedor cadastrado para esta empresa.
+            </div>
+          )}
+          {/* Valor salvo no parceiro que saiu da lista (ex.: vínculo removido)
+              continua visível para não sumir na edição nem gravar vazio. */}
+          {value && value !== 'none' && !users.some((u) => u.id === value) && (
+            <SelectItem value={value}>{value}</SelectItem>
+          )}
           {users.map((u) => (
             <SelectItem key={u.id} value={u.id}>
               {u.name}
