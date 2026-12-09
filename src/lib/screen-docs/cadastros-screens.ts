@@ -110,7 +110,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/cadastros/parceiros',
     title: 'Cadastro de Parceiros (Clientes e Fornecedores)',
     moduleGroup: 'Pessoas',
-    docVersion: '1.1.0',
+    docVersion: '1.3.0',
     lastUpdated: '2026-12-09',
     author: 'Engenharia de Software Huram',
     objective: {
@@ -137,7 +137,7 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Origem dos Dados',
       content:
         '- Coleção PocketBase: `partners` (via getPartners/createPartner/updatePartner em `src/services/partners.ts`), com flags bool cliente/fornecedor.\n\
-- Responsáveis comerciais (rca_id, televendas_id, responsavel_digital_id): cadastros de `representantes`/`vendedores` vindos de GET /backend/v1/commercial-users (um item por registro ativo, com o usuário responsável via responsible_user preservado como metadado; escopo da empresa ativa), serviço `src/services/commercial-users.ts`.\n- Vínculo de acesso do cliente: coleção `clients` (criada por createClientForPartner).\n- Financeiro e restrições do parceiro: campos JSON do próprio registro `partners`.',
+- Responsáveis comerciais (rca_id, televendas_id, responsavel_comercial_digital_id): CAMPOS TEXTO na coleção `partners` (migração 0400 converteu os RelationField -> users em TextField, pois o PocketBase rejeitava a gravação de um id de representante/vendedor num campo de relação com users — erro "Failed to update record."). Guardam o ID do REGISTRO de `representantes`/`vendedores` enviado pelo select (rota GET /backend/v1/commercial-users, serviço `src/services/commercial-users.ts`); registros anteriores à 0400 tiveram o id de user legado preservado nos campos de backup rca_id_old/televendas_id_old/responsavel_comercial_digital_id_old.\n- Vínculo de acesso do cliente: coleção `clients` (criada por createClientForPartner).\n- Financeiro e restrições do parceiro: campos JSON do próprio registro `partners`.',
     },
     integrations: {
       title: 'Integrações',
