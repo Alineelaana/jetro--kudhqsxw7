@@ -383,6 +383,7 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           { label: 'Empresas', route: '/admin/cadastros/empresas' },
           { label: 'Filiais', route: '/admin/cadastros/filiais' },
           { label: 'Formas de Pagamento', route: '/admin/cadastros/formas-pagamento' },
+          { label: 'Importação de Produtos', route: '/admin/cadastros/importacao-produtos' },
           { label: 'Marcas', route: '/admin/cadastros/marcas' },
           { label: 'Parceiros', route: '/admin/cadastros/parceiros' },
           { label: 'Perfis e Permissões', route: '/admin/cadastros/perfis-permissoes' },

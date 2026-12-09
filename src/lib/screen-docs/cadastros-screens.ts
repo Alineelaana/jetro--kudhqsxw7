@@ -955,7 +955,61 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Validações prévias no cliente: campos obrigatórios, senha mínima de 8 caracteres, CPF inválido e tempo de inatividade fora do intervalo 1–480.\n- Erros de validação do PocketBase (HTTP 400) são traduzidos e rotulados em português campo a campo (ex: "Verificação de e-mail: Os valores informados não coincidem..."), via translatePbMessage/rótulos de `src/lib/pocketbase/errors.ts` e `USER_FIELD_LABELS` de `src/services/users.ts` — nunca texto cru como "verified: Values nao coincidem.".\n- Casos específicos tratados com mensagem dedicada: login já em uso (global entre empresas), CPF já cadastrado, e-mail já cadastrado e senha atual incorreta (edição).\n- O erro é exibido dentro do próprio modal de cadastro/edição (bloco de erro geral), que permanece aberto para correção; falhas de listagem, exclusão e alteração de status exibem toast de erro.\n- Falha no vínculo com a empresa (usuarios_empresas) reverte a criação do usuário e exibe erro explícito no modal — nunca toast de sucesso com código, e não deixa usuário órfão.',
+        '- Falha no vínculo com a empresa (usuarios_empresas) reverte a criação do usuário e exibe erro explícito no modal — nunca toast de sucesso com código, e não deixa usuário órfão.',
+    },
+  },
+
+  '/admin/cadastros/importacao-produtos': {
+    route: '/admin/cadastros/importacao-produtos',
+    title: 'Importação de Produtos',
+    moduleGroup: 'Organização',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-09',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Cadastrar produtos em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (2ª aba da planilha), gravando o mestre em products e a camada fiscal/tributária por empresa em product_company_links, com upsert pelo código/REFERENCIA — o código gravado no Huram é exatamente o da planilha, sem renumerar nem gerar código automático.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Anexar planilha .xlsx: a leitura acontece no navegador (biblioteca xlsx); o arquivo só é enviado à base após a confirmação do usuário.\n- Leitura da 2ª aba da planilha (dados de cadastro no padrão Sankhya/TGFPRO); a 1ª aba é ignorada.\n- Prévia linha a linha em tabela: código, descrição, unidade, NCM, origem, CST/CSOSN, CFOP, alíquotas (ICMS/IPI/PIS/COFINS), preço e erros — linhas válidas em verde, com erro em vermelho destacado.\n- Resumo com contadores: linhas lidas, válidas, com erro e duplicadas na planilha.\n- Mapeamento de colunas exibido em badges (cabeçalho → campo do Huram) e lista de colunas não reconhecidas (ignoradas).\n- Seleção das empresas de destino (Gran Romano — filiais 10, 11 e 12), com as 3 pré-marcadas; o mestre é único e cada empresa marcada recebe o vínculo fiscal.\n- Gravação em lotes com barra de progresso (produto a produto, exibindo o código em gravação).\n- Resultado final: criados, atualizados, vínculos criados/mantidos e lista de falhas por código.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- UPSERT pelo código/REFERENCIA: produto já existente com o mesmo código é ATUALIZADO (nunca duplicado); o código gravado no Huram é exatamente o da planilha — sem renumerar, prefixar ou gerar código automático.\n- Arquitetura mestre-vínculo (migração 0319): o registro único do produto fica em `products`; os dados fiscais/tributários por empresa (NCM, origem, CST/CSOSN, CFOP, alíquotas, CEST etc.) ficam em `product_company_links` — um vínculo por produto por empresa.\n- Empresas de destino: por decisão do usuário, o cadastro é gravado somente para as 3 empresas Gran Romano (filiais 10, 11 e 12), listadas dinamicamente da base (nome de exibição contendo GR/gran). O mestre é compartilhado entre elas.\n- Campos obrigatórios por linha: código e descrição; NCM, quando informado, deve ter 8 dígitos; EAN, quando informado, deve ter 8, 12, 13 ou 14 dígitos; código duplicado dentro da própria planilha também é sinalizado.\n- Linhas com erro NÃO são gravadas — apenas as válidas seguem para a importação; o usuário pode corrigir a planilha e reenviar.\n- Reimportar a mesma planilha atualiza os produtos existentes (pelo mesmo código) e preserva os vínculos por empresa já existentes (não duplica vínculo).\n- Preço e alíquotas aceitam o formato numérico brasileiro (vírgula decimal) da planilha Sankhya.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O usuário acessa Cadastros > Importação de Produtos no menu lateral.\n2. Anexa o arquivo .xlsx (padrão Sankhya/TGFPRO); o sistema lê a 2ª aba e valida cada linha.\n3. Na prévia, confere linhas válidas (verde) e com erro (vermelho), o mapeamento de colunas e as empresas de destino.\n4. Clica em "Importar": a gravação ocorre em lotes, com progresso por produto; linhas com erro ficam de fora.\n5. O resultado exibe criados × atualizados, vínculos gravados e falhas por código; "Importar outro arquivo" reinicia o fluxo.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `products` (mestre) e `product_company_links` (fiscal/tributário por empresa), além de `empresas` (destinos).\n- Leitura de arquivo: `src/services/products-import-service.ts` (biblioteca xlsx, 2ª aba da planilha).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Serviço de importação de produtos `src/services/products-import-service.ts` (parser + validação + upsert).\n- Biblioteca xlsx (leitura local no navegador, sem upload prévio).\n- Arquitetura mestre-vínculo das migrações 0319/0320 (pocketbase/migrations).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        'Acesso conforme perfil de Cadastros/Configurações (`canViewConfiguracoes(role)`), mesmo padrão das demais telas do submenu Cadastros.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componentes: `ProductsImportScreen` (src/components/cadastros/products-import-screen.tsx), primitivos shadcn/ui (Card, Badge, Alert, Progress, Checkbox, Label).\n- Roteamento: rota `/admin/cadastros/:screen` (src/pages/Cadastros.tsx, key `importacao_produtos`).\n- Configuração de menu: `src/lib/admin-menu-config.ts` (submenu Cadastros).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Erros de leitura do arquivo (formato inválido, aba de dados ausente) exibem toast e voltam ao passo de seleção.\n- Validação linha a linha na prévia: campos obrigatórios faltando, NCM com quantidade de dígitos inválida, EAN inválido, código duplicado na planilha — linhas com erro destacadas em vermelho e NÃO gravadas.\n- Falhas de gravação por produto são acumuladas e exibidas no resultado final (código + mensagem), sem interromper as demais linhas; falha geral da importação exibe toast e volta à prévia.',
     },
   },
 }

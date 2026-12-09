@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { CadastrosPanel } from '@/components/cadastros/cadastros-panel'
 import { PerfisPermissoesUnifiedScreen } from '@/components/configuracoes/perfis-permissoes-unified-screen'
 import { RedesClientesScreen } from '@/components/cadastros/redes-clientes-screen'
+import { ProductsImportScreen } from '@/components/cadastros/products-import-screen'
 
 // Rotas antigas de Clientes/Fornecedores redirecionam para a base unificada Parceiros
 const LEGACY_PARTNER_ROUTES: Record<string, string> = {
@@ -20,6 +21,7 @@ const ROUTE_TO_CADASTRO_KEY: Record<string, string> = {
   empresas: 'empresas',
   filiais: 'filiais',
   'formas-pagamento': 'formas_pagamento',
+  'importacao-produtos': 'importacao_produtos',
   marcas: 'marcas',
   parceiros: 'parceiros',
   'perfis-permissoes': 'perfis_permissoes',
@@ -60,6 +62,14 @@ export default function Cadastros({ screen }: CadastrosProps) {
 
   if (cadastroKey === 'redes_clientes') {
     return <RedesClientesScreen />
+  }
+
+  if (cadastroKey === 'importacao_produtos') {
+    return (
+      <div className="p-4 sm:p-6">
+        <ProductsImportScreen />
+      </div>
+    )
   }
 
   return (
