@@ -5,7 +5,8 @@
 // 3. Normalização e validação de instagram (remove @, espaços, extrai username de link)
 // 4. Registro de data/hora de autorização, versão do termo e hash LGPD
 // 5. Sanitização de textos
-// 6. Notificação interna para usuários SUP / ADMIN do ERP Jetro
+// 6. Notificação interna para usuários SUP / ADMIN do ERP Huram
+// (site institucional removido do projeto; hook permanece para depoimentos históricos)
 
 onRecordCreateRequest((e) => {
   // Verificação de Honeypot contra robôs de spam
@@ -80,7 +81,7 @@ onRecordCreateRequest((e) => {
     e.record.set('autorizacao_versao', 'v1.0-2026')
   }
   var termoTexto =
-    'Autorizo a publicação do meu depoimento, nome, empresa, foto enviada e perfil de Instagram no site institucional do Jetro, conforme a Política de Privacidade e os termos de autorização apresentados.'
+    'Autorizo a publicação do meu depoimento, nome, empresa, foto enviada e perfil de Instagram no site institucional do Huram, conforme a Política de Privacidade e os termos de autorização apresentados.'
   e.record.set('autorizacao_hash', $security.sha256(termoTexto + '|' + email + '|' + nowIso))
 
   // Captura de IP e User-Agent se disponível

@@ -1,5 +1,5 @@
 /**
- * Hook para a Central de Chamados do Jetro ERP
+ * Hook para a Central de Chamados do Huram ERP
  * 1. Numeração sequencial atômica única no formato CH-{ANO}-{000001}
  * 2. Validação obrigatória de justificativa ao cancelar
  * 3. Criação de histórico inicial "Chamado aberto"

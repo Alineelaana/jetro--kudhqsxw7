@@ -1,5 +1,5 @@
 /**
- * Job agendado para a Central de Chamados do Jetro ERP
+ * Job agendado para a Central de Chamados do Huram ERP
  * Alertas automáticos de chamados:
  * 1. Urgentes ainda não finalizados/cancelados;
  * 2. Próximos do vencimento do prazo de resolução (SLA);
@@ -181,7 +181,7 @@ cronAdd('chamados_alertas_cron', '0 * * * *', () => {
             destinatarios.push({
               email: admEmail,
               nome: admRec.getString('name') || 'Administrador',
-              papel: 'Administração Jetro',
+              papel: 'Administração Huram',
             })
           }
         }

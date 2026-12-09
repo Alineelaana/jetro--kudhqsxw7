@@ -1,5 +1,5 @@
 /**
- * Hook para o Fluxo Integrado de Cadastro de Clientes Jetro ERP
+ * Hook para o Fluxo Integrado de Cadastro de Clientes Huram ERP
  * 1. Numeração automática de pré-cadastros: sequencial numérico puro (000001…)
  * 2. Numeração atômica sequencial oficial de clientes/parceiros: numérica pura (0001…)
  * 3. Impedir duplicidade de CNPJ/CPF em cadastros oficiais

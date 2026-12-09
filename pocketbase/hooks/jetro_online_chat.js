@@ -25,7 +25,7 @@ routerAdd(
       var userMessageRaw = body.message.trim()
       var userMessageLower = userMessageRaw.toLowerCase()
 
-      // 1. Buscar vídeos da Universidade Jetro REAIS e ATIVOS que correspondam à dúvida do usuário
+      // 1. Buscar vídeos da Universidade Huram REAIS e ATIVOS que correspondam à dúvida do usuário
       var matchedVideos = []
       var recommendedVideoRecord = null
       try {
@@ -146,9 +146,9 @@ routerAdd(
             '\n'
         }
         universidadeContext +=
-          'REGRA OBRIGATÓRIA DA UNIVERSIDADE JETRO: ' +
-          'Se a dúvida do usuário for de procedimento, treinamento ou como realizar algo no sistema, você DEVE orientá-lo objetivamente e recomendar explicitamente o vídeo cadastrado correspondente da Universidade Jetro no formato exato:\n' +
-          'Também temos um vídeo da Universidade Jetro que mostra esse procedimento. Assistir ao vídeo: [Título do Vídeo](Link do YouTube)\n' +
+          'REGRA OBRIGATÓRIA DA UNIVERSIDADE HURAM: ' +
+          'Se a dúvida do usuário for de procedimento, treinamento ou como realizar algo no sistema, você DEVE orientá-lo objetivamente e recomendar explicitamente o vídeo cadastrado correspondente da Universidade Huram no formato exato:\n' +
+          'Também temos um vídeo da Universidade Huram que mostra esse procedimento. Assistir ao vídeo: [Título do Vídeo](Link do YouTube)\n' +
           'NUNCA invente outros links, canais ou vídeos que não estejam nesta lista acima.]\n\n'
       }
 
@@ -242,7 +242,7 @@ routerAdd(
         auditRec.set('user_name', userName)
         auditRec.set('user_role', userRole || 'PADRAO')
         auditRec.set('action', 'CONSULTA_IA_JETRO_ONLINE')
-        auditRec.set('module', 'Jetro On-line')
+        auditRec.set('module', 'Huram On-line')
         auditRec.set('target_collection', 'ai_agents')
         auditRec.set('target_summary', userMessageRaw.substring(0, 160))
         auditRec.set('criticidade', 'Baixa')
@@ -256,7 +256,7 @@ routerAdd(
       } catch (eAudit) {
         $app
           .logger()
-          .warn('Falha ao gravar log de auditoria do Jetro On-line', 'error', String(eAudit))
+          .warn('Falha ao gravar log de auditoria do Huram On-line', 'error', String(eAudit))
       }
 
       return e.json(200, {

@@ -18,9 +18,9 @@ import { ROTINAS_SCREEN_DOCS } from './rotinas-screens'
 import { AUTH_SCREEN_DOCS } from './auth-screens'
 
 /**
- * REGISTRO CENTRAL DE DOCUMENTAÇÃO TÉCNICA DAS TELAS DO ERP JETRO
+ * REGISTRO CENTRAL DE DOCUMENTAÇÃO TÉCNICA DAS TELAS DO ERP HURAM
  *
- * Regra crítica da Engenharia Jetro:
+ * Regra crítica da Engenharia Huram:
  * "Não deverão ser criadas descrições genéricas ou funcionalidades inexistentes.
  * Caso alguma informação não possa ser identificada, sinalize como 'Pendente de validação técnica'."
  *
@@ -654,7 +654,7 @@ export const SCREEN_DOCS_REGISTRY: Record<string, ScreenDocEntry> = {
 }
 
 /**
- * Módulos agregados que compõem o catálogo completo do ERP Jetro / HURAM.
+ * Módulos agregados que compõem o catálogo completo do ERP HURAM.
  */
 const ALL_MODULE_DOCS: Record<string, ScreenDocEntry>[] = [
   SCREEN_DOCS_REGISTRY,

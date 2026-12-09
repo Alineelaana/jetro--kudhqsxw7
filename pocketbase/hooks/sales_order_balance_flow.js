@@ -121,7 +121,7 @@ routerAdd('POST', '/backend/v1/sales-orders/cut-and-generate-balance', (e) => {
     balanceOrder.set('carrier_name', originalOrder.getString('carrier_name'))
     balanceOrder.set('delivery_address', originalOrder.getString('delivery_address'))
     balanceOrder.set('cost_center', originalOrder.getString('cost_center'))
-    balanceOrder.set('company', originalOrder.getString('company') || 'Jetro')
+    balanceOrder.set('company', originalOrder.getString('company') || 'Huram')
     balanceOrder.set('branch', originalOrder.getString('branch') || 'Matriz')
     balanceOrder.set('team', originalOrder.getString('team'))
     balanceOrder.set('rca_id', originalOrder.getString('rca_id'))
@@ -182,7 +182,7 @@ routerAdd('POST', '/backend/v1/sales-orders/cut-and-generate-balance', (e) => {
 
     $app.save(originalOrder)
 
-    // 3. Auditoria Jetro
+    // 3. Auditoria Huram
     try {
       const auditCol = $app.findCollectionByNameOrId('audit_logs')
       const aLog = new Record(auditCol)

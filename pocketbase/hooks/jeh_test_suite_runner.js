@@ -75,7 +75,7 @@ routerAdd(
         lRec.set('name', 'Roberto Alves')
         lRec.set('conversation_id', t2ConvId)
         lRec.set('fill_status', 'parcial')
-        lRec.set('lead_source', 'Chat Jeh — Site Jetro')
+        lRec.set('lead_source', 'Chat Jeh — Site Huram')
         lRec.set('status', 'Novo')
         app.save(lRec)
         var leadId = lRec.id
@@ -134,7 +134,7 @@ routerAdd(
         addResult(2, 'Captura imediata de dados', false, String(err2), {})
       }
 
-      // TESTE 3: "Como funciona o Jetro?" -> responde com base oficial e NÃO encaminha ao WhatsApp
+      // TESTE 3: "Como funciona o Huram?" -> responde com base oficial e NÃO encaminha ao WhatsApp
       try {
         var qaRec = app.findRecordsByFilter(
           'jeh_qa',
@@ -157,7 +157,7 @@ routerAdd(
 
         addResult(
           3,
-          'Pergunta "Como funciona o Jetro?" responde com base oficial sem WhatsApp',
+          'Pergunta "Como funciona o Huram?" responde com base oficial sem WhatsApp',
           t3Passed,
           'Explica ERP modular, IA nativa, Segundo Cérebro, auditoria e validades sem desviar para WhatsApp',
           {
@@ -169,7 +169,7 @@ routerAdd(
           },
         )
       } catch (err3) {
-        addResult(3, 'Como funciona o Jetro', false, String(err3), {})
+        addResult(3, 'Como funciona o Huram', false, String(err3), {})
       }
 
       // TESTE 4: Perguntas sobre módulos/funcionalidades -> mantém contexto e responde com informação real da base
@@ -228,7 +228,7 @@ routerAdd(
           'Solicitação de Demonstração pela Jeh\nWhatsApp oficial: https://wa.me/5531991297619',
         )
         notifRec.set('delivery_status', 'registrado')
-        notifRec.set('recipient_emails', 'comercial@jetro.com.br')
+        notifRec.set('recipient_emails', 'comercial@jetro.com.br') // endereço real de envio — mantido até domínio Huram configurado
         app.save(notifRec)
 
         var savedNotif = app.findRecordById('jeh_notifications', notifRec.id)
@@ -303,7 +303,7 @@ routerAdd(
         l7.set('name', 'Mariana Freitas')
         l7.set('conversation_id', t7ConvId)
         l7.set('fill_status', 'parcial') // Somente nome preenchido
-        l7.set('lead_source', 'Chat Jeh — Site Jetro')
+        l7.set('lead_source', 'Chat Jeh — Site Huram')
         l7.set('status', 'Novo')
         l7.set('interest_topic', 'Módulos Operacionais')
         app.save(l7)

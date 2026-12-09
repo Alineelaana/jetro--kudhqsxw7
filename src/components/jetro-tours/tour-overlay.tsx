@@ -147,7 +147,7 @@ export function JetroTourOverlay() {
         />
       )}
 
-      {/* 3. Popover explicativo Jetro (Verde #005B2E + Dourado #C9A227 + Branco) */}
+      {/* 3. Popover explicativo Huram (Verde #005B2E + Dourado #C9A227 + Branco) */}
       <AnimatePresence mode="wait">
         <div
           key={`tour-step-${currentStepIndex}`}
@@ -158,7 +158,7 @@ export function JetroTourOverlay() {
             width: `${popoverWidth}px`,
           }}
         >
-          {/* Barra superior com identidade visual Jetro */}
+          {/* Barra superior com identidade visual Huram */}
           <div className="bg-[#005B2E] text-white px-4 py-3 flex items-center justify-between border-b border-[#004824]">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#C9A227] flex items-center justify-center text-[#00381B] font-bold text-xs shadow-inner">
@@ -166,7 +166,7 @@ export function JetroTourOverlay() {
               </div>
               <div className="flex flex-col">
                 <span className="text-xs font-semibold uppercase tracking-wider text-emerald-200 flex items-center gap-1">
-                  Tour Jetro • {activeTour.modulo || 'Módulo'}
+                  Tour Huram • {activeTour.modulo || 'Módulo'}
                 </span>
                 <span className="text-sm font-bold truncate max-w-[240px]">
                   {activeTour.titulo}

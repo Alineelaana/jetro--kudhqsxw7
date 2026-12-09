@@ -1,5 +1,5 @@
 // ============================================================================
-// Cron Job Master para Agendamentos de Relatórios do Jetro ERP
+// Cron Job Master para Agendamentos de Relatórios do Huram ERP
 // Executado a cada 10 minutos para verificar e disparar relatórios programados
 // ============================================================================
 

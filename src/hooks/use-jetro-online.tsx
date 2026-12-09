@@ -109,7 +109,7 @@ export function JetroOnlineProvider({ children }: { children: React.ReactNode })
           {
             role: 'assistant',
             content:
-              'Desculpe, ocorreu um erro ao consultar o Jetro On-line. Por favor, tente novamente.',
+              'Desculpe, ocorreu um erro ao consultar o Huram On-line. Por favor, tente novamente.',
           },
         ])
       } finally {
