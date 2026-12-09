@@ -254,46 +254,113 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
   const headers = rawRows.length > 0 ? Object.keys(rawRows[0]) : []
   const { map, unmapped } = buildHeaderMap(headers)
 
-  const rows: ParsedImportRow[] = rawRows.map((raw, index) => {
-    const parsed: ParsedImportRow = {
-      rowNumber: index + 2, // linha da planilha (cabeçalho é a linha 1)
-      code: '',
-      raw: {},
-      data: {},
-      errors: [],
-      duplicatedInSheet: false,
-    }
-    for (const [header, value] of Object.entries(raw)) {
-      const str = String(value ?? '').trim()
-      parsed.raw[header] = str
-      const field = map[normHeader(header)]
-      if (!field || !str) continue
-      parsed.data[field] = DECIMAL_FIELDS.has(field) ? normalizeDecimal(str) : str
-    }
+  const rows: ParsedImportRow[] = rawRows.map((raw, index) => buildParsedRow(raw, index + 2, map))
+  markDuplicatesInSheet(rows)
 
-    parsed.code = (parsed.data.code || '').trim()
-    if (!parsed.code) parsed.errors.push('Código/Referência obrigatório não informado')
-    if (!parsed.data.name) parsed.errors.push('Descrição (nome) obrigatória não informada')
+  const validCount = rows.filter((r) => r.errors.length === 0).length
+  return {
+    sheetName,
+    headers,
+    unmappedHeaders: unmapped,
+    rows,
+    validCount,
+    errorCount: rows.length - validCount,
+  }
+}
 
-    // item_type é select: validar contra os valores aceitos pela coleção
-    if (parsed.data.item_type) {
-      const match = ITEM_TYPE_VALUES.find(
-        (v) => normHeader(v) === normHeader(parsed.data.item_type),
-      )
-      if (match) parsed.data.item_type = match
-      else delete parsed.data.item_type
-    }
+/** Rótulos dos campos reconhecidos (passo de conferência do mapeamento na tela). */
+export const FIELD_LABELS: Record<string, string> = {
+  code: 'Código/Referência',
+  name: 'Descrição (nome)',
+  description_complementar: 'Descrição complementar',
+  ncm: 'NCM',
+  ean: 'EAN/GTIN',
+  dun14: 'DUN-14',
+  unit: 'Unidade',
+  origin: 'Origem',
+  cst_csosn: 'CST/CSOSN',
+  cfop: 'CFOP',
+  cest: 'CEST',
+  icms_aliquot: 'Alíquota ICMS (%)',
+  ipi: 'IPI (%)',
+  pis: 'PIS (%)',
+  cofins: 'COFINS (%)',
+  price: 'Preço de venda',
+  cost_price: 'Preço de custo',
+  profit_margin: 'Margem (%)',
+  category: 'Grupo/Família',
+  subcategory: 'Subgrupo',
+  brand: 'Marca',
+  fabricante: 'Fabricante',
+  modelo: 'Modelo',
+  main_supplier: 'Fornecedor',
+  supplier_product_code: 'Código do fornecedor',
+  manufacturer_code: 'Código do fabricante',
+  weight_net: 'Peso líquido',
+  weight_gross: 'Peso bruto',
+  packaging_qty: 'Qtd. por embalagem',
+  location: 'Local de estoque',
+  internal_observations: 'Observação interna',
+}
 
-    // description é obrigatória na coleção: completa com o que houver
-    if (!parsed.data.description) {
-      parsed.data.description =
-        parsed.data.description_complementar || parsed.data.name || parsed.code
-    }
+export const ALL_IMPORT_FIELDS = Object.keys(FIELD_LABELS)
 
-    validateFiscal(parsed)
-    return parsed
-  })
+/** Sugestão automática de mapeamento cabeçalho→campo ('' = coluna ignorada). */
+export function suggestMapping(headers: string[]): Record<string, string> {
+  const { map } = buildHeaderMap(headers)
+  const suggestion: Record<string, string> = {}
+  for (const header of headers) {
+    suggestion[header] = map[normHeader(header)] ?? ''
+  }
+  return suggestion
+}
 
+function buildParsedRow(
+  raw: Record<string, unknown>,
+  rowNumber: number,
+  map: Record<string, string>,
+): ParsedImportRow {
+  const parsed: ParsedImportRow = {
+    rowNumber,
+    code: '',
+    raw: {},
+    data: {},
+    errors: [],
+    duplicatedInSheet: false,
+  }
+  for (const [header, value] of Object.entries(raw)) {
+    const str = String(value ?? '').trim()
+    parsed.raw[header] = str
+    const field = map[normHeader(header)]
+    if (!field || !str) continue
+    parsed.data[field] = DECIMAL_FIELDS.has(field) ? normalizeDecimal(str) : str
+  }
+  finalizeParsedRow(parsed)
+  return parsed
+}
+
+function finalizeParsedRow(row: ParsedImportRow): void {
+  row.errors = []
+  row.duplicatedInSheet = false
+  row.code = (row.data.code || '').trim()
+  if (!row.code) row.errors.push('Código/Referência obrigatório não informado')
+  if (!row.data.name) row.errors.push('Descrição (nome) obrigatória não informada')
+
+  // item_type é select: validar contra os valores aceitos pela coleção
+  if (row.data.item_type) {
+    const match = ITEM_TYPE_VALUES.find((v) => normHeader(v) === normHeader(row.data.item_type))
+    if (match) row.data.item_type = match
+    else delete row.data.item_type
+  }
+
+  // description é obrigatória na coleção: completa com o que houver
+  if (!row.data.description) {
+    row.data.description = row.data.description_complementar || row.data.name || row.code
+  }
+  validateFiscal(row)
+}
+
+function markDuplicatesInSheet(rows: ParsedImportRow[]): void {
   // Código duplicado DENTRO da planilha: marca as ocorrências além da primeira
   const seen = new Map<string, number>()
   for (const row of rows) {
@@ -307,16 +374,39 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
       seen.set(row.code, row.rowNumber)
     }
   }
+}
 
-  const validCount = rows.filter((r) => r.errors.length === 0).length
-  return {
-    sheetName,
-    headers,
-    unmappedHeaders: unmapped,
-    rows,
-    validCount,
-    errorCount: rows.length - validCount,
+/**
+ * Reaplica o mapeamento cabeçalho→campo ajustado pelo usuário no passo de conferência
+ * (mapping: header → campo da coleção ou '' para ignorar a coluna) e revalida as linhas.
+ */
+export function rebuildRowsWithMapping(
+  rows: ParsedImportRow[],
+  mapping: Record<string, string>,
+): ParsedImportRow[] {
+  const map: Record<string, string> = {}
+  for (const [header, field] of Object.entries(mapping)) {
+    if (field) map[normHeader(header)] = field
   }
+  const rebuilt = rows.map((row) => {
+    const clone: ParsedImportRow = {
+      rowNumber: row.rowNumber,
+      code: row.code,
+      raw: { ...row.raw },
+      data: {},
+      errors: [],
+      duplicatedInSheet: false,
+    }
+    for (const [header, value] of Object.entries(clone.raw)) {
+      const field = map[normHeader(header)]
+      if (!field || !value) continue
+      clone.data[field] = DECIMAL_FIELDS.has(field) ? normalizeDecimal(value) : value
+    }
+    finalizeParsedRow(clone)
+    return clone
+  })
+  markDuplicatesInSheet(rebuilt)
+  return rebuilt
 }
 
 /** Carrega as empresas do grupo Gran Romano (filiais 10, 11 e 12) para seleção. */
