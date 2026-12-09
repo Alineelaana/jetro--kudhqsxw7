@@ -742,7 +742,7 @@ routerAdd(
       })
       var mailOptions = {
         from: {
-          address: $app.settings().meta.senderAddress || 'no-reply@jetro.com.br',
+          address: $app.settings().meta.senderAddress || 'no-reply@huram.com.br',
           name: $app.settings().meta.senderName || 'Sistema HURAM',
         },
         to: toList,

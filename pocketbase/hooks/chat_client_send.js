@@ -440,9 +440,9 @@ routerAdd('POST', '/backend/v1/chat/send', (e) => {
       var notifCol = app.findCollectionByNameOrId('jeh_notifications')
       if (!notifCol) return
 
-      var recipients = 'comercial@jetro.com.br'
-      // NOTE: e-mail do comercial mantido (endereço real de envio); trocar somente quando
-      // o domínio/e-mail Huram estiver configurado — trocar antes quebra o disparo das notificações.
+      var recipients = 'comercial@huram.com.br'
+      // NOTE: domínio Huram ativado (huram.com.br no ar como URL de produção) — remetente/destinatário
+      // comercial migrado de @jetro.com.br para @huram.com.br.
       try {
         var rSet = app.findFirstRecordByData('settings', 'key', 'jeh_notification_recipients')
         if (rSet && rSet.getString('value')) recipients = rSet.getString('value')

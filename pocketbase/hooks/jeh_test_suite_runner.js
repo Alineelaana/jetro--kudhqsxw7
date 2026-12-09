@@ -228,7 +228,7 @@ routerAdd(
           'Solicitação de Demonstração pela Jeh\nWhatsApp oficial: https://wa.me/5531991297619',
         )
         notifRec.set('delivery_status', 'registrado')
-        notifRec.set('recipient_emails', 'comercial@jetro.com.br') // endereço real de envio — mantido até domínio Huram configurado
+        notifRec.set('recipient_emails', 'comercial@huram.com.br') // domínio Huram ativado
         app.save(notifRec)
 
         var savedNotif = app.findRecordById('jeh_notifications', notifRec.id)
