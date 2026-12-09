@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T16:05:33.030Z",
+  "generatedAt": "2026-12-09T16:49:42.938Z",
   "collections": [
     {
       "name": "users",
@@ -990,27 +990,6 @@
           "system": false
         },
         {
-          "name": "rca_id",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "users"
-        },
-        {
-          "name": "televendas_id",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "users"
-        },
-        {
-          "name": "responsavel_comercial_digital_id",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "users"
-        },
-        {
           "name": "network_id",
           "type": "relation",
           "required": false,
@@ -1346,6 +1325,42 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "rca_id_old",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "rca_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "televendas_id_old",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "televendas_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_comercial_digital_id_old",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_comercial_digital_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1354,9 +1369,6 @@
         "CREATE INDEX idx_partners_cnpj ON partners (cnpj)",
         "CREATE INDEX idx_partners_email ON partners (email)",
         "CREATE INDEX idx_partners_active ON partners (active)",
-        "CREATE INDEX `idx_partners_rca` ON `partners` (rca_id)",
-        "CREATE INDEX `idx_partners_televendas` ON `partners` (televendas_id)",
-        "CREATE INDEX `idx_partners_resp_digital` ON `partners` (responsavel_comercial_digital_id)",
         "CREATE INDEX `idx_partners_network` ON `partners` (network_id)",
         "CREATE INDEX `idx_partners_codigo_oficial` ON `partners` (codigo_oficial)",
         "CREATE INDEX `idx_partners_situacao_credito` ON `partners` (situacao_credito)"
