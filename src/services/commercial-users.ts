@@ -1,25 +1,33 @@
 import pb from '@/lib/pocketbase/client'
 
 export interface CommercialUser {
+  /** Id do REGISTRO em `representantes` ou `vendedores` (não de `users`). */
   id: string
+  code: string
   name: string
   email: string
+  /** 'representante' | 'vendedor' */
+  tipo: string
+  /** Vínculo com `users` preservado quando existir (responsible_user). */
+  responsible_user_id: string
+  responsible_user_name: string
   role: string
   cargo: string
   departamento: string
 }
 
 /**
- * Usuários elegíveis a Responsáveis Comerciais (RCA / Televendas / Digital).
+ * Cadastros elegíveis a Responsáveis Comerciais (RCA / Televendas / Digital).
  *
- * Fonte: coleções `representantes` e `vendedores` — só são elegíveis os
- * usuários vinculados ao campo `responsible_user` de um registro ATIVO
- * dessas coleções. Nunca lista a coleção `users` inteira.
+ * Fonte: os registros ATIVOS das coleções `representantes` e `vendedores` em
+ * si — o RCA de um parceiro é o representante/vendedor cadastrado (ex.:
+ * Daniella, Rogério), e não o usuário responsável pelo cadastro dele. Nunca
+ * lista a coleção `users` inteira.
  *
- * A correspondência é feita pelo nome do usuário (`responsible_user` é um
- * campo de texto com o nome, ex.: "Aline Lana"), resolvendo os nomes via
- * rota de servidor autenticada `/backend/v1/commercial-users`, que cruza
- * as duas coleções e só devolve os vinculados.
+ * A rota autenticada `/backend/v1/commercial-users` (hook
+ * pocketbase/hooks/commercial-users-list.js) devolve cada cadastro com o
+ * vínculo com `users` (responsible_user) resolvido quando existir, e aplica
+ * o escopo da empresa ativa.
  */
 export async function getCommercialUsers(empresaId?: string): Promise<CommercialUser[]> {
   try {
@@ -40,8 +48,12 @@ export async function getUserById(id: string): Promise<CommercialUser | null> {
     const u = await pb.collection('users').getOne(id)
     return {
       id: u.id,
+      code: '',
       name: u.name || u.email || '',
       email: u.email || '',
+      tipo: '',
+      responsible_user_id: '',
+      responsible_user_name: '',
       role: u.role || '',
       cargo: u.cargo || '',
       departamento: u.departamento || '',

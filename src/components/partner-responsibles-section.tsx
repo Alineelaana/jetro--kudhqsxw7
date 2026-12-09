@@ -75,15 +75,16 @@ export function PartnerResponsiblesSection({
               Nenhum representante ou vendedor cadastrado para esta empresa.
             </div>
           )}
-          {/* Valor salvo no parceiro que saiu da lista (ex.: vínculo removido)
-              continua visível para não sumir na edição nem gravar vazio. */}
+          {/* Valor salvo no parceiro que saiu da lista (ex.: cadastro inativado
+              ou de outra empresa) continua visível para não sumir na edição nem
+              gravar vazio. */}
           {value && value !== 'none' && !users.some((u) => u.id === value) && (
             <SelectItem value={value}>{value}</SelectItem>
           )}
           {users.map((u) => (
             <SelectItem key={u.id} value={u.id}>
               {u.name}
-              {u.role ? ` (${u.role})` : ''}
+              {u.code ? ` (${u.code})` : ''}
             </SelectItem>
           ))}
         </SelectContent>
