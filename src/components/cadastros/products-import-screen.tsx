@@ -373,14 +373,24 @@ export function ProductsImportScreen() {
                         >
                           <td className="px-2 py-1.5 font-mono">{row.rowNumber}</td>
                           <td className="px-2 py-1.5">
-                            {hasError ? (
-                              <XCircle className="h-4 w-4 text-red-600" aria-label="Com erro" />
-                            ) : (
-                              <CheckCircle2
-                                className="h-4 w-4 text-emerald-600"
-                                aria-label="Válida"
-                              />
-                            )}
+                            <span className="inline-flex items-center gap-1">
+                              {hasError ? (
+                                <XCircle className="h-4 w-4 text-red-600" aria-label="Com erro" />
+                              ) : (
+                                <CheckCircle2
+                                  className="h-4 w-4 text-emerald-600"
+                                  aria-label="Válida"
+                                />
+                              )}
+                              {row.duplicatedInSheet && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-amber-400 px-1 py-0 text-[10px] text-amber-700 dark:text-amber-400"
+                                >
+                                  duplicada
+                                </Badge>
+                              )}
+                            </span>
                           </td>
                           {PREVIEW_COLUMNS.map((col) => (
                             <td key={col.field} className="max-w-40 truncate px-2 py-1.5">
