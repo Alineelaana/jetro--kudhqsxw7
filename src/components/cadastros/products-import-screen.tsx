@@ -21,7 +21,6 @@ import {
   importProducts,
   listGranRomanoEmpresas,
   parseProductsWorkbook,
-  rebuildRowsWithMapping,
   suggestMapping,
   type EmpresaOption,
   type ImportProgress,
@@ -30,7 +29,7 @@ import {
   type ParsedWorkbook,
 } from '@/services/products-import-service'
 
-type Step = 'select' | 'validating' | 'preview' | 'importing' | 'result'
+type Step = 'select' | 'preview' | 'importing' | 'result'
 
 /** Colunas exibidas na prévia linha a linha. */
 const PREVIEW_COLUMNS: { field: string; label: string }[] = [
@@ -58,6 +57,9 @@ export function ProductsImportScreen() {
   const [selectedEmpresas, setSelectedEmpresas] = useState<string[]>([])
   const [result, setResult] = useState<ImportResult | null>(null)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
+  // Leitura/validação da planilha acontece dentro do passo 'select' (estado separado,
+  // para não conflitar com a máquina de passos select → preview → importing → result).
+  const [readingFile, setReadingFile] = useState(false)
 
   useEffect(() => {
     listGranRomanoEmpresas()
@@ -85,6 +87,7 @@ export function ProductsImportScreen() {
     setRows([])
     setResult(null)
     setProgress(null)
+    setReadingFile(false)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -103,7 +106,7 @@ export function ProductsImportScreen() {
       return
     }
     setFileName(file.name)
-    setStep('validating')
+    setReadingFile(true)
     setResult(null)
     try {
       const workbook = await parseProductsWorkbook(file)
@@ -117,6 +120,8 @@ export function ProductsImportScreen() {
         variant: 'destructive',
       })
       setStep('select')
+    } finally {
+      setReadingFile(false)
     }
   }
 
@@ -191,9 +196,9 @@ export function ProductsImportScreen() {
                 <Button
                   className="flex-1 font-bold"
                   onClick={() => fileRef.current?.click()}
-                  disabled={step === 'validating'}
+                  disabled={readingFile}
                 >
-                  {step === 'validating' ? (
+                  {readingFile ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Lendo planilha...
                     </>
