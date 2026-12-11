@@ -29,8 +29,27 @@ export interface SantanderConfig {
   sigla_arquivo: string
   observacoes: string
   ativo: boolean
+  cnpj_cedente?: string
   updated?: string
   [key: string]: unknown
+}
+
+/** Título em aberto apto à remessa (espelho de financial_receivables enriquecido). */
+export interface TituloRemessaSantander {
+  id: string
+  numero_titulo: string
+  documento: string
+  cliente: string
+  data_vencimento: string
+  valor_original: string
+  valor_atualizado: string
+  status: string
+  /** Vínculo do título com o cadastro do cliente (partners). */
+  client_id: string
+  /** CNPJ do sacado (do cadastro do cliente, coleção partners). */
+  cnpj_sacado: string
+  /** Chave de acesso da NF-e (44 dígitos, extraída do texto de observacoes). */
+  chave_nfe: string
 }
 
 /**
@@ -43,22 +62,51 @@ export interface SantanderRemessaDraft {
   empresa_nome: string
   status: string
   banco_codigo: string
-  titulos: Array<Record<string, unknown>>
+  titulos: TituloRemessaSantander[]
   quantidade: number
   valor_total: number
   arquivo_nome: string
   sequencia_dia?: number
-  conteudo_arquivo?: string
+  nosso_numero_inicial_usado?: string
+  nosso_numero_final_usado?: string
   gerada_em?: string
   gerada_por: string
   observacoes: string
+  conteudo_arquivo?: string
   created?: string
   updated?: string
   [key: string]: unknown
 }
 
+/**
+ * Boleto gerado (coleção financial_santander_boletos) para a tela de impressão.
+ */
+export interface SantanderBoleto {
+  id: string
+  empresa: string
+  empresa_nome: string
+  remessa_id: string
+  titulo_id: string
+  numero_titulo: string
+  cliente: string
+  cnpj_sacado: string
+  nosso_numero: string
+  nosso_numero_dv: string
+  linha_digitavel: string
+  codigo_barras: string
+  valor: number
+  data_emissao: string
+  data_vencimento: string
+  multa_percentual: number
+  chave_nfe: string
+  arquivo_nome: string
+  status: string
+  [key: string]: unknown
+}
+
 const CONFIG_COLLECTION = 'financial_santander_config'
 const REMESSA_COLLECTION = 'financial_santander_remessas'
+const BOLETOS_COLLECTION = 'financial_santander_boletos'
 
 /**
  * Busca a configuração Santander da(s) empresa(s) do usuário logado.
@@ -90,6 +138,208 @@ export async function saveSantanderConfig(
   return (await pb
     .collection(CONFIG_COLLECTION)
     .create(tenantData as Record<string, unknown>)) as unknown as SantanderConfig
+}
+
+/**
+ * Extrai a chave de acesso da NF-e (44 dígitos numéricos) embutida no texto
+ * livre de observações do título (ex.: "... Chave: 32261133...0487").
+ * Mesma regra do fluxo Daycoval (financial_receivables não tem campo próprio).
+ */
+export function extrairChaveNfeSantander(texto: string | undefined | null): string {
+  const m = String(texto || '').match(/\d{44}/)
+  return m ? m[0] : ''
+}
+
+/**
+ * Busca o CNPJ dos sacados na coleção de cadastro (partners) a partir dos
+ * client_id gravados nos títulos. Retorna um mapa client_id → cnpj.
+ * Falhas (permissão/rede) não derrubam a carga: devolve o que conseguir vazio.
+ */
+async function getCnpjsPorClientIds(clientIds: string[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {}
+  const ids = [...new Set(clientIds.filter(Boolean))]
+  if (ids.length === 0) return map
+  try {
+    const filter = ids.map((id) => `id = "${id}"`).join(' || ')
+    const recs = (await pb
+      .collection('partners')
+      .getFullList({ filter, fields: 'id,cnpj' })) as unknown as Array<{
+      id: string
+      cnpj?: string
+    }>
+    for (const p of recs) {
+      if (p?.id) map[p.id] = String(p.cnpj || '')
+    }
+  } catch {
+    // CNPJ fica vazio — o gerador ainda monta o arquivo e o erro claro,
+    // se houver, é reportado no modal de geração.
+  }
+  return map
+}
+
+/**
+ * Lista títulos EM ABERTO aptos à remessa Santander da empresa logada
+ * (coleção financeira real: financial_receivables). Exclui liquidados/cancelados.
+ * Enriquecido com a chave da NF-e (extraída de observacoes) e o CNPJ do
+ * sacado (buscado pelo client_id na coleção partners) — MESMO fluxo validado
+ * pelo usuário no Daycoval (registro tipo 1 posições 183–196 e tipo 4).
+ */
+export async function getTitulosParaRemessaSantander(): Promise<TituloRemessaSantander[]> {
+  const merged = mergeTenantFilter(
+    'empresa',
+    "status != 'recebido' && status != 'pago' && status != 'cancelado' && status != 'liquidado'",
+  )
+  const list = (await pb.collection('financial_receivables').getFullList({
+    filter: merged || undefined,
+    sort: 'data_vencimento',
+  })) as unknown as Array<Record<string, unknown>>
+
+  const clientIds = list.map((r) => String(r.client_id || ''))
+  const cnpjs = await getCnpjsPorClientIds(clientIds)
+
+  return list.map((r) => {
+    const clientId = String(r.client_id || '')
+    return {
+      id: String(r.id),
+      numero_titulo: String(r.numero_titulo || ''),
+      documento: String(r.numero_nota_fiscal || r.numero_pedido || r.documento_origem || ''),
+      cliente: String(r.cliente || ''),
+      data_vencimento: String(r.data_vencimento || ''),
+      valor_original: String(r.valor_original || '0'),
+      valor_atualizado: String(r.valor_atualizado || r.valor_original || '0'),
+      status: String(r.status || ''),
+      client_id: clientId,
+      cnpj_sacado: cnpjs[clientId] || '',
+      chave_nfe: extrairChaveNfeSantander(r.observacoes as string | undefined),
+    }
+  })
+}
+
+/** Busca o rascunho de remessa em aberto (status 'rascunho') da empresa logada. */
+export async function getSantanderRemessaRascunho(): Promise<SantanderRemessaDraft | null> {
+  const merged = mergeTenantFilter('empresa', "status = 'rascunho'")
+  const list = (await pb.collection(REMESSA_COLLECTION).getFullList({
+    filter: merged || undefined,
+    sort: '-created',
+  })) as unknown as SantanderRemessaDraft[]
+  return list.length > 0 ? list[0] : null
+}
+
+/** Salva a seleção de títulos como rascunho persistido da remessa Santander. */
+export async function saveSantanderRemessa(
+  draft: Partial<SantanderRemessaDraft>,
+  existingId?: string,
+): Promise<SantanderRemessaDraft> {
+  if (existingId) {
+    return (await pb
+      .collection(REMESSA_COLLECTION)
+      .update(existingId, draft as Record<string, unknown>)) as unknown as SantanderRemessaDraft
+  }
+  const tenantData = withTenantData(
+    { ...draft, status: draft.status || 'rascunho', banco_codigo: SANTANDER_BANCO_CODIGO },
+    'empresa',
+  )
+  return (await pb
+    .collection(REMESSA_COLLECTION)
+    .create(tenantData as Record<string, unknown>)) as unknown as SantanderRemessaDraft
+}
+
+/**
+ * Gera o nome do arquivo de remessa no padrão acordado com o banco:
+ * sigla + DD + MM + sequência do dia (ex.: SAN18111.TXT). A Etapa 2 usa
+ * este nome na geração do CNAB400 (mesma regra do Daycoval DAYDDMMS.TXT).
+ */
+export function gerarNomeArquivoRemessaSantander(
+  sigla: string,
+  sequenciaDoDia: number,
+  agora = new Date(),
+): string {
+  const dd = String(agora.getDate()).padStart(2, '0')
+  const mm = String(agora.getMonth() + 1).padStart(2, '0')
+  return `${sigla}${dd}${mm}${sequenciaDoDia}.TXT`
+}
+
+/** Próxima sequência do dia (S de SANDDMMS.TXT) já usada hoje, para continuar a numeração. */
+export async function getProximaSequenciaSantander(
+  sigla: string,
+  agora = new Date(),
+): Promise<number> {
+  const dd = String(agora.getDate()).padStart(2, '0')
+  const mm = String(agora.getMonth() + 1).padStart(2, '0')
+  const prefixo = `${sigla}${dd}${mm}`
+  const merged = mergeTenantFilter('empresa', `arquivo_nome ~ "${prefixo}"`)
+  const list = (await pb.collection(REMESSA_COLLECTION).getList(1, 50, {
+    filter: merged || undefined,
+    sort: '-sequencia_dia',
+  })) as unknown as { items: SantanderRemessaDraft[] }
+  let max = 0
+  for (const r of list.items) {
+    const s = Number(r.sequencia_dia ?? 0)
+    if (Number.isFinite(s) && s > max) max = s
+  }
+  return max + 1
+}
+
+/** Consome a faixa de Nosso Número: retorna o primeiro número disponível após 'atual'. */
+export function reservarFaixaNossoNumeroSantander(
+  atual: string,
+  quantidade: number,
+  inicial: string,
+  final: string,
+): { primeiro: string; ultimo: string; proximo: string } {
+  const toNum = (s: string) => Number(s.replace(/\D/g, '') || '0')
+  const pad = (n: number) => String(n).padStart(8, '0')
+  const ini = toNum(inicial) || 1
+  const fim = toNum(final) || 99999999
+  let next = Math.max(toNum(atual), ini)
+  const primeiro = pad(next)
+  const ultimo = pad(Math.min(next + Math.max(quantidade, 1) - 1, fim))
+  next = toNum(ultimo) + 1
+  if (next > fim) next = fim // faixa de testes esgotada — mantém no limite
+  return { primeiro, ultimo, proximo: pad(next) }
+}
+
+/** Finaliza a remessa: persiste status 'gerada', arquivo, sequência e faixa de Nosso Número. */
+export async function finalizarRemessaGeradaSantander(
+  remessaId: string,
+  dados: {
+    arquivo_nome: string
+    sequencia_dia: number
+    nosso_numero_inicial_usado: string
+    nosso_numero_final_usado: string
+    gerada_por: string
+    gerada_em?: string
+    conteudo_arquivo?: string
+  },
+): Promise<void> {
+  await pb.collection(REMESSA_COLLECTION).update(remessaId, {
+    ...dados,
+    status: 'gerada',
+  })
+}
+
+/** Persiste os boletos gerados de uma remessa Santander (tela de impressão). */
+export async function salvarBoletosGeradosSantander(
+  boletos: Array<Omit<SantanderBoleto, 'id'>>,
+): Promise<SantanderBoleto[]> {
+  const salvos: SantanderBoleto[] = []
+  for (const b of boletos) {
+    const tenantData = withTenantData(b as Record<string, unknown>, 'empresa')
+    const rec = (await pb
+      .collection(BOLETOS_COLLECTION)
+      .create(tenantData)) as unknown as SantanderBoleto
+    salvos.push(rec)
+  }
+  return salvos
+}
+
+/** Lista boletos já gerados da empresa logada (para reimpressão). */
+export async function getBoletosGeradosSantander(): Promise<SantanderBoleto[]> {
+  const merged = mergeTenantFilter('empresa')
+  return (await pb.collection(BOLETOS_COLLECTION).getFullList({
+    filter: merged || undefined,
+    sort: '-created',
+  })) as unknown as SantanderBoleto[]
 }
 
 /** Remessas já finalizadas (status 'gerada') para o Histórico de Remessas Santander. */
