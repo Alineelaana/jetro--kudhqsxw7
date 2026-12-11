@@ -15,7 +15,7 @@
  *  06–09  Fator venc.    dias corridos desde 03/07/2000
  *  10–19  Valor          em centavos (10 posições)
  *  20–44  Campo livre (25 posições) — padrão Santander:
- *         fixo "9"(1) + código do cedente(7) + Nosso Número(12)
+ *         fixo "9"(1) + código do cedente/convênio(7) + Nosso Número(12)
  *         + DV do NN módulo 11 (>9 → 0)(1) + IOS "0"(1) + carteira "101"(3)
  */
 
@@ -108,7 +108,7 @@ export function buildBoletoSantander(input: BoletoSantanderInput): BoletoSantand
   )
   const valor10 = String(valorCents).padStart(10, '0')
 
-  const cedente = (input.config.codigo_cedente || input.config.convenio || '0661363')
+  const cedente = String(input.config.codigo_cedente || input.config.convenio || '0661363')
     .replace(/\D/g, '')
     .padStart(7, '0')
     .slice(-7)
