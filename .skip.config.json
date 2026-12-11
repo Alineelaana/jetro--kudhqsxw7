@@ -33,8 +33,8 @@
   ],
   "deployment": {
     "lastDevBuildRef": "78ccfba",
-    "lastProdBuildRef": "68261e1",
-    "publishedAt": "2026-12-11T19:40:00.491Z",
-    "lastPublishedRef": "146277b"
+    "lastProdBuildRef": "2516c06",
+    "publishedAt": "2026-12-11T20:10:47.115Z",
+    "lastPublishedRef": "78ccfba"
   }
 }
