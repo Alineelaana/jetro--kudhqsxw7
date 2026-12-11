@@ -549,6 +549,18 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/financeiro/cnab-retornos',
           },
           {
+            label: 'Configuração Santander',
+            route: '/admin/financeiro/santander-configuracao',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
+          {
+            label: 'Histórico de Remessas Santander',
+            route: '/admin/financeiro/santander-historico',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
+          {
             label: 'Retorno Daycoval',
             route: '/admin/financeiro/daycoval-retorno',
             perm: canViewFinancial,

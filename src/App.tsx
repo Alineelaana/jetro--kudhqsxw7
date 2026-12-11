@@ -1143,6 +1143,14 @@ const App = () => (
                                     element={<Financial screen="daycoval-retorno" />}
                                   />
                                   <Route
+                                    path="/admin/financeiro/santander-configuracao"
+                                    element={<Financial screen="santander-config" />}
+                                  />
+                                  <Route
+                                    path="/admin/financeiro/santander-historico"
+                                    element={<Financial screen="santander-historico" />}
+                                  />
+                                  <Route
                                     path="/admin/financeiro/planejamento-gestao"
                                     element={<Financial screen="planejamento-gestao" />}
                                   />

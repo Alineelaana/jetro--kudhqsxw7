@@ -1,7 +1,7 @@
 import type { ScreenDocEntry } from './types'
 
 /**
- * DOCUMENTAÇÃO TÉCNICA E FUNCIONAL DAS 6 TELAS OFICIAIS DO MÓDULO FINANCEIRO
+ * DOCUMENTAÇÃO TÉCNICA E FUNCIONAL DAS TELAS OFICIAIS DO MÓDULO FINANCEIRO
  * Lida diretamente do código real em src/components/financial/screens/:
  * 1. Central Financeira (screen-central-financeira.tsx)
  * 2. Contas a Receber e Cobrança (screen-contas-receber-cobranca.tsx)
@@ -16,6 +16,8 @@ import type { ScreenDocEntry } from './types'
  * 11. Remessa Daycoval (screen-daycoval-remessa-titulos.tsx)
  * 12. Histórico de Remessas Daycoval (screen-daycoval-historico.tsx)
  * 13. Retorno Daycoval (screen-daycoval-retorno.tsx)
+ * 14. Configuração Santander (screen-santander-config.tsx)
+ * 15. Histórico de Remessas Santander (screen-santander-historico.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -754,6 +756,120 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Tratamento de Erros',
       content:
         '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Título sem chave de NF-e válida (44 dígitos) nas observações: geração interrompida ANTES de gravar qualquer registro, com toast citando o número do título ("Título X: chave de acesso da NF-e ausente ou inválida…");\n- Faixa de Nosso Número esgotada: geração abortada com erro explicando a necessidade de nova faixa junto ao banco;\n- Falha na geração: a mensagem é TRADUZIDA via translatePbMessage (src/lib/pocketbase/translate.ts) e detalhada campo a campo quando o PocketBase devolve erros de validação (err.data.response) em toast destrutivo no modal; o erro original também vai ao console; spinner encerrado e rascunho preservado;\n- Persistência dos boletos é best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue (nesse caso o botão de PDF único não aparece na tela até nova geração);\n- Exportação de PDF sem boletos: exportarBoletosDiaPdf recusa lista vazia ("Nenhum boleto para exportar"), exibido em toast destrutivo;\n- Empresa sem configuração Daycoval: estado vazio explicativo (não é erro).',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 14. CONFIGURAÇÃO SANTANDER
+  // -------------------------------------------------------------
+  '/admin/financeiro/santander-configuracao': {
+    route: '/admin/financeiro/santander-configuracao',
+    title: 'Configuração Santander',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-11',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Parametrizar por empresa o convênio de cobrança do Banco Santander (Brasil) S.A. (código FEBRABAN 033) usado na geração da remessa CNAB400 e dos boletos de cobrança (Etapa 2). O convênio foi implantado exclusivamente para a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196 — agência 3036, conta 130070111, cedente 0661363, código de transmissão CNAB 400 "400 30360066136301300701", complemento 400 "11", carteira 5); demais empresas do ERP não possuem Santander e veem estado vazio explicativo.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Card "Convênio e Cedente": Cedente/Convênio (0661363), Código de Transmissão CNAB 400 (400 30360066136301300701), Complemento 400 (11), Carteira (5 — Rápida com Registro), Carteira alternativa (1 — Eletrônica, o banco emite), Agência (3036), Dígito da Agência, Conta Corrente (130070111), Dígito da Conta e Código de Emissão do Boleto (padrão 101 — o cedente emite, linha digitável 101);\n- Card "Nosso Número e Arquivo de Remessa": faixa de Nosso Número (inicial, final e contador atual consumido na geração da Etapa 2) e Sigla do arquivo (padrão "SAN" — nome final no formato {sigla}DDMM{S}.TXT, ex.: SAN18111.TXT);\n- Card "Regras dos títulos": Multa padrão (%) e Observações com o resumo do onboarding do banco;\n- Chave "Convênio ativo": habilita/desabilita a remessa Santander desta empresa;\n- Botão "Salvar configuração" no cabeçalho, com spinner de salvamento;\n- Nota institucional fixa lembrando o isolamento multitenant e a transmissão dos arquivos pelo Internet Banking Santander com validação via Auto Teste no IBPJ;\n- Estado vazio (borda tracejada, ícone de cadeado) quando a empresa ativa ainda não possui configuração salva.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- A configuração é ÚNICA por empresa (1 registro por empresa em financial_santander_config, índice único no campo empresa): somente a GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196) possui convênio Santander (cedente 0661363);\n- O seed de produção já vem gravado pela migração 0404; a tela edita o registro existente (update) e só cria novo quando não há config para a empresa ativa;\n- Validação impeditiva de salvamento: Cedente/Convênio e Código de Transmissão são obrigatórios (toast "Campos obrigatórios" se ausentes);\n- Código de emissão de boleto default 101 e multa default 0 quando o campo chega vazio/inválido (Number(form) || default);\n- Carteira 5 (Rápida com Registro — o cedente emite o boleto, linha digitável 101) é a ativa; carteira 1 (Eletrônica — o banco emite) é alternativa registrada na config;\n- Isolamento multitenant: todas as consultas são filtradas pela empresa ativa (mergeTenantFilter/withTenantData no serviço @/services/santander) — nenhuma outra empresa vê nem herda a configuração.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O gestor financeiro acessa a rota /admin/financeiro/santander-configuracao.\n2. A tela carrega a configuração existente da empresa ativa via getSantanderConfig() (skeletons durante a carga).\n3. Confere/ajusta os parâmetros nos três cards (convênio/cedente, Nosso Número e arquivo, regras dos títulos).\n4. Clica em "Salvar configuração": o serviço faz update quando o registro já existe ou create com dados do tenant (banco 033 + nome) quando é a primeira gravação.\n5. A configuração vigente alimenta a geração de remessa CNAB400 Santander, que entra na Etapa 2 da integração.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleção PocketBase `financial_santander_config` (migração 0404, com seed da GR INDÚSTRIA DE ALIMENTOS S/A);\n- Dados do convênio fornecidos oficialmente pelo Banco Santander (código 033) — e-mail de onboarding do banco (Ambiente ATIVO);\n- Serviço de dados: `@/services/santander` (getSantanderConfig, saveSantanderConfig).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Alimenta a geração da remessa CNAB400 Santander (Etapa 2) e o Histórico de Remessas Santander (/admin/financeiro/santander-historico) com agência/conta, cedente, código de transmissão, complemento, carteira, multa, faixa de Nosso Número e sigla do arquivo;\n- Nenhuma chamada externa direta: a transmissão do arquivo ao banco é manual (Internet Banking Santander, com Auto Teste no IBPJ).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e edição: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL) + restrição por empresa (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID] no item do menu).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenSantanderConfig` (src/components/financial/screens/screen-santander-config.tsx);\n- Serviço: `@/services/santander`;\n- Coleção: `financial_santander_config`;\n- UI: Card, Input, Label, Switch, Separator, Skeleton, useToast.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao carregar a configuração: toast destrutivo "Erro ao carregar configuração", sem travar a interface;\n- Salvamento sem Cedente/Convênio ou Código de Transmissão: bloqueado com toast "Campos obrigatórios";\n- Falha no salvamento: mensagem real do erro exibida em toast destrutivo e spinner encerrado;\n- Empresa sem configuração: estado vazio explicativo (não é erro).',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 15. HISTÓRICO DE REMESSAS SANTANDER
+  // -------------------------------------------------------------
+  '/admin/financeiro/santander-historico': {
+    route: '/admin/financeiro/santander-historico',
+    title: 'Histórico de Remessas Santander',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-11',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Listar, para a empresa ativa, todas as remessas de boletos Banco Santander (033) já geradas — com data de geração, nome do arquivo TXT (ex.: SAN18111.TXT), sequência do dia, quantidade de títulos, valor total e status. Exclusivo da GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 0661363), única empresa com convênio Santander no ERP.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- JetroTable de remessas (status "gerada" da empresa ativa, da mais recente para a mais antiga) com colunas: Data de geração, Arquivo (fonte mono), Sequência, Títulos, Valor total (R$) e Status;\n- Filtro textual por nome de arquivo ou sequência;\n- Badge de cedente/convênio no cabeçalho (dados da config);\n- Rodapé com contagem de remessas e resumo da carteira (5 Rápida com Registro / alternativa 1 Eletrônica) e da transmissão manual;\n- Estado vazio explicativo com ícone de banido quando a empresa ativa não possui configuração Santander, coerente com o gating por empresa.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Somente remessas com status "gerada" aparecem (rascunhos não são histórico); todas as consultas filtram pela empresa ativa (mergeTenantFilter no serviço @/services/santander);\n- O item de menu e a rota são restritos à GR INDÚSTRIA DE ALIMENTOS S/A via empresasOnly (GR_INDUSTRIA_EMPRESA_ID), como nas demais telas Daycoval;\n- Nesta etapa (Etapa 1) ainda não há geração de remessa: a coleção `financial_santander_remessas` começa vazia e a lista exibe a mensagem de que a geração será habilitada na Etapa 2.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa /admin/financeiro/santander-historico; a tela carrega em paralelo a config Santander e as remessas geradas da empresa (skeletons durante a carga).\n2. Localiza a remessa desejada pelo filtro de arquivo/sequência ou pela listagem.\n3. A geração de novas remessas CNAB400 Santander e o download do TXT entram na Etapa 2 da integração.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `financial_santander_remessas` (remessas status "gerada") e `financial_santander_config` (badge do cedente/convênio);\n- Serviço: `@/services/santander` (getRemessasGeradasSantander, getSantanderConfig).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Configuração Santander (/admin/financeiro/santander-configuracao): parâmetros exibidos no cabeçalho e origem da geração (Etapa 2);\n- Sem chamadas externas: download de TXT e impressão ocorrerão no navegador; transmissão ao banco segue manual (Internet Banking Santander).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL) + restrição por empresa (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID] no item do menu).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenSantanderHistorico` (src/components/financial/screens/screen-santander-historico.tsx), renderizado pela página Financeiro (screen="santander-historico");\n- Serviço: `@/services/santander`;\n- Coleções: `financial_santander_remessas`, `financial_santander_config`;\n- UI: Card, Input, Label, Badge, Skeleton, JetroTable e useToast.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao carregar config/remessas: toast destrutivo "Erro ao carregar", com os dados já obtidos mantidos;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro), orientando que o histórico é exclusivo da GR INDÚSTRIA.',
     },
   },
 }
