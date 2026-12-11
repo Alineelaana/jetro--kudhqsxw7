@@ -96,6 +96,24 @@ export function ProductsImportScreen() {
     return { text: list.slice(0, 12).join(', '), hidden: list.length - 12 }
   }, [parsed])
 
+  /** Linhas ignoradas agrupadas por motivo (amostra dos números da aba). */
+  const skippedGroups = useMemo(() => {
+    const groups = new Map<string, number[]>()
+    for (const { rowNumber, reason } of parsed?.skippedRows ?? []) {
+      const list = groups.get(reason) ?? []
+      list.push(rowNumber)
+      groups.set(reason, list)
+    }
+    return [...groups.entries()].map(([reason, rowNumbers]) => {
+      const sample = rowNumbers.slice(0, 8).join(', ')
+      return {
+        reason,
+        count: rowNumbers.length,
+        sample: rowNumbers.length > 8 ? `${sample}, ...` : sample,
+      }
+    })
+  }, [parsed])
+
   const reset = () => {
     setStep('select')
     setFileName('')
@@ -293,15 +311,14 @@ export function ProductsImportScreen() {
                 Planilha: {fileName} — aba "{parsed.sheetName}"
               </CardTitle>
               <CardDescription>
-                Cabeçalho detectado na linha {parsed.headerRowIndex} da aba.{' '}
+                Cabeçalho detectado na linha {parsed.headerRowIndex} da aba —{' '}
                 {parsed.headers.filter(Boolean).length} colunas nomeadas lidas
                 {parsed.emptyColumnCount > 0
-                  ? ` (${parsed.emptyColumnCount} colunas vazias sem título foram ignoradas)`
+                  ? ` (${parsed.emptyColumnCount} colunas vazias sem título foram descartadas)`
                   : ''}
-                . Colunas não reconhecidas são ignoradas:{' '}
-                {parsed.unmappedHeaders.length > 0
-                  ? `${unmappedSummary.text}${unmappedSummary.hidden > 0 ? ` — e mais ${unmappedSummary.hidden} coluna(s) menos relevantes` : ''}`
-                  : 'nenhuma'}
+                . Colunas não reconhecidas são lidas, mas não gravadas:{' '}
+                {parsed.unmappedHeaders.length > 0 ? unmappedSummary.text : 'nenhuma'}
+                {unmappedSummary.hidden > 0 ? ` — e mais ${unmappedSummary.hidden} coluna(s)` : ''}.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-1.5">
@@ -314,6 +331,47 @@ export function ProductsImportScreen() {
                 ))}
             </CardContent>
           </Card>
+
+          {/* Resumo de linhas ignoradas e colunas não reconhecidas */}
+          {(skippedGroups.length > 0 || parsed.unmappedHeaders.length > 0) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Info className="h-4 w-4" /> O que foi ignorado na leitura
+                </CardTitle>
+                <CardDescription>
+                  Conteúdo da aba que não vira produto — nenhum desses itens conta como erro.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {skippedGroups.map((group) => (
+                  <p key={group.reason}>
+                    <span className="font-semibold">{group.count} linha(s) ignorada(s)</span> —{' '}
+                    {group.reason} (linha(s) {group.sample})
+                  </p>
+                ))}
+                {parsed.unmappedHeaders.length > 0 && (
+                  <p>
+                    <span className="font-semibold">
+                      {parsed.unmappedHeaders.length} coluna(s) sem campo correspondente
+                    </span>{' '}
+                    — lidas, mas não gravadas: {unmappedSummary.text}
+                    {unmappedSummary.hidden > 0
+                      ? ` — e mais ${unmappedSummary.hidden} coluna(s)`
+                      : ''}
+                  </p>
+                )}
+                {parsed.emptyColumnCount > 0 && (
+                  <p>
+                    <span className="font-semibold">
+                      {parsed.emptyColumnCount} coluna(s) vazia(s) sem título
+                    </span>{' '}
+                    (geradas pelo próprio Excel) — descartadas.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Empresas de destino */}
           <Card>
@@ -365,8 +423,6 @@ export function ProductsImportScreen() {
               <CardTitle className="text-base">Prévia da importação (linha a linha)</CardTitle>
               <CardDescription>
                 Linhas com erro NÃO são gravadas — corrija a planilha e reenvie antes de confirmar.
-                {parsed.skippedRowCount > 0 &&
-                  ` ${parsed.skippedRowCount} linha(s) de título/rodapé ou em branco foram ignoradas (não contam como erro).`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

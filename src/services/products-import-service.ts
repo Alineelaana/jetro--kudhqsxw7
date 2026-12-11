@@ -5,9 +5,11 @@ import pb from '@/lib/pocketbase/client'
  * - Lê a planilha XLSX no navegador via import dinâmico da lib `xlsx` (aba 2 = dados de cadastro).
  * - Detecção DINÂMICA da linha de cabeçalho: planilhas reais trazem linhas de título decorativas
  *   ("Cadastro completo de produtos Gran Romano") e colunas sem título (xlsx: __EMPTY) antes do
- *   cabeçalho verdadeiro — adotamos como cabeçalho a linha que contém as colunas-chave
- *   (REFERENCIA/Código + Descrição), e linhas puramente decorativas são descartadas (não contam
- *   como erro).
+ *   cabeçalho verdadeiro — varremos as primeiras linhas e adotamos como cabeçalho a de MAIOR
+ *   DENSIDADE de nomes de campo reconhecidos (REFERENCIA, DESCRICAO, NCM, CFOP, UNIDADE...),
+ *   descartando linhas decorativas e em branco (não contam como erro).
+ * - Números grandes (EAN/GTIN) podem vir em notação científica no texto formatado da célula
+ *   (ex.: "7.89876E+12") — o valor numérico bruto da célula é usado nesses casos.
  * - Normaliza os cabeçalhos e mapeia para a coleção `products` (arquitetura mestre, migração 0319).
  * - Multitenancy: vínculo produto ↔ empresa via `product_company_links` (unique product_id+empresa_id).
  * - Upsert por código/REFERENCIA: atualiza o produto existente preservando campos não previstos
@@ -33,6 +35,8 @@ export interface ParsedWorkbook {
   emptyColumnCount: number
   /** Linhas decorativas (título/rodapé, sem dados) descartadas antes da validação. */
   skippedRowCount: number
+  /** Detalhe das linhas ignoradas: número na aba + motivo (para o resumo da prévia). */
+  skippedRows: { rowNumber: number; reason: string }[]
   rows: ParsedImportRow[]
   validCount: number
   errorCount: number
@@ -165,8 +169,25 @@ const FIELD_FALLBACK_ALIASES: Partial<Record<string, string[]>> = {
 }
 
 /** Colunas-chave que identificam a linha de cabeçalho real da aba. */
-const HEADER_KEY_ALIASES = [...FIELD_ALIASES.code, ...FIELD_ALIASES.name]
-const HEADER_SECONDARY_ALIASES = [...HEADER_KEY_ALIASES, 'NCM', 'CODVOL', 'ORIGPROD', 'CODIPI']
+const HEADER_KEY_ALIASES = [
+  ...FIELD_ALIASES.code,
+  ...FIELD_ALIASES.name,
+  ...FIELD_FALLBACK_ALIASES.code!,
+  ...FIELD_FALLBACK_ALIASES.name!,
+]
+const HEADER_SECONDARY_ALIASES = [
+  ...HEADER_KEY_ALIASES,
+  ...FIELD_ALIASES.ncm,
+  ...FIELD_ALIASES.unit,
+  ...FIELD_ALIASES.origin,
+  ...FIELD_ALIASES.cst_csosn,
+  ...FIELD_ALIASES.cfop,
+  ...FIELD_ALIASES.cest,
+  ...FIELD_ALIASES.ean,
+  'CODVOL',
+  'ORIGPROD',
+  'CODIPI',
+]
 
 /** Colunas sem título geradas pelo SheetJS para células órfãs (__EMPTY, __EMPTY_1...). */
 const EMPTY_COLUMN_PATTERN = /^__EMPTY(_\d+)?$/
@@ -202,7 +223,23 @@ function normHeader(value: unknown): string {
     .toUpperCase()
 }
 
+/** Ordem de resolução: alias específico (FALLBACK) tem prioridade sobre o genérico. */
+const HEADER_RESOLVE_ORDER: Record<string, string[]> = {
+  code: [...(FIELD_FALLBACK_ALIASES.code ?? []), ...(FIELD_ALIASES.code ?? [])],
+  name: [...(FIELD_FALLBACK_ALIASES.name ?? []), ...(FIELD_ALIASES.name ?? [])],
+  unit: [...(FIELD_FALLBACK_ALIASES.unit ?? []), ...(FIELD_ALIASES.unit ?? [])],
+  origin: [...(FIELD_FALLBACK_ALIASES.origin ?? []), ...(FIELD_ALIASES.origin ?? [])],
+  weight_net: [...(FIELD_FALLBACK_ALIASES.weight_net ?? []), ...(FIELD_ALIASES.weight_net ?? [])],
+  weight_gross: [
+    ...(FIELD_FALLBACK_ALIASES.weight_gross ?? []),
+    ...(FIELD_ALIASES.weight_gross ?? []),
+  ],
+}
+
 function resolveFieldForHeader(norm: string): string | null {
+  for (const [fieldName, aliases] of Object.entries(HEADER_RESOLVE_ORDER)) {
+    if (aliases.includes(norm)) return fieldName
+  }
   for (const [fieldName, aliases] of Object.entries(FIELD_ALIASES)) {
     if (aliases.includes(norm)) return fieldName
   }
@@ -243,50 +280,90 @@ function buildHeaderMap(headers: string[]): {
 }
 
 /**
- * Detecta a linha de cabeçalho real da aba: varre as primeiras linhas (via sheet_to_json
- * com header:1, matriz bruta) e adota como cabeçalho a primeira que contiver as colunas-chave
- * (código/REFERENCIA + descrição) — ignora linhas de título decorativas e linhas em branco.
+ * Detecta a linha de cabeçalho real da aba: varre as primeiras linhas (matriz de textos da aba)
+ * e adota como cabeçalho a linha com MAIOR DENSIDADE de nomes de campo reconhecidos
+ * (colunas-chave Código/REFERENCIA/DESCRPROD + demais aliases: NCM, CODVOL, ORIGPROD...).
+ * Linhas de título decorativas e linhas em branco não têm colunas-chave e são ignoradas.
+ * Empate na pontuação: vence a primeira linha (cabeçalho vem antes de qualquer bloco posterior).
  * Retorna null quando nenhuma linha qualifica (aba sem dados no padrão esperado).
  */
-function detectHeaderRow(matrix: unknown[][]): { index: number; headers: string[] } | null {
-  for (let i = 0; i < matrix.length; i++) {
+const HEADER_SCAN_LIMIT = 50
+
+function detectHeaderRow(matrix: string[][]): { index: number; headers: string[] } | null {
+  let best: { index: number; score: number; headers: string[] } | null = null
+  const limit = Math.min(matrix.length, HEADER_SCAN_LIMIT)
+  for (let i = 0; i < limit; i++) {
     const cells = matrix[i] ?? []
     const normalized = cells.map((c) => normHeader(c))
     const nonEmpty = normalized.filter(Boolean)
-    if (nonEmpty.length < 2) continue // linha decorativa/vazia (título com 1 célula preenchida)
+    if (nonEmpty.length < 3) continue // linha em branco ou título decorativo (1–2 células preenchidas)
     const primaryHits = normalized.filter((h) => h && HEADER_KEY_ALIASES.includes(h)).length
+    if (primaryHits < 1) continue // linha de dados/texto livre não é cabeçalho
     const secondaryHits = normalized.filter((h) => h && HEADER_SECONDARY_ALIASES.includes(h)).length
-    // Cabeçalho real: ao menos uma coluna-chave + outra coluna conhecida (ex.: NCM/CODVOL)
-    if (primaryHits >= 1 && secondaryHits >= 2) {
-      return { index: i, headers: cells.map((c) => String(c ?? '').trim()) }
-    }
+    const score = primaryHits * 2 + secondaryHits
+    if (best && score <= best.score) continue
+    best = { index: i, score, headers: cells.map((c) => String(c ?? '').trim()) }
+  }
+  return best ? { index: best.index, headers: best.headers } : null
+}
+
+/**
+ * Texto da célula combinando a leitura formatada (raw:false) com o valor bruto (raw:true):
+ * números grandes (EAN/GTIN de 12–14 dígitos) podem ser exibidos em notação científica no
+ * texto formatado ("7.89876E+12") — nesses casos usamos o número bruto, que preserva os dígitos.
+ */
+function cellText(formatted: unknown, raw: unknown): string {
+  const f = String(formatted ?? '').trim()
+  if (!f) return ''
+  if (
+    typeof raw === 'number' &&
+    Number.isFinite(raw) &&
+    (/e[+-]?\d/i.test(f) || Math.abs(raw) >= 1e11)
+  ) {
+    return String(raw)
+  }
+  return f
+}
+
+/** Motivo pelo qual uma linha de dados é ignorada (null = linha segue para a prévia). */
+function decorativeRowReason(filledCount: number, data: Record<string, string>): string | null {
+  if (filledCount === 0) {
+    return 'Linha em branco (sem nenhuma célula preenchida)'
+  }
+  if (!data.code) {
+    return filledCount <= 2
+      ? 'Texto decorativo (título/rodapé, sem código de produto)'
+      : 'Sem código/REFERENCIA — nenhuma coluna de código reconhecida preenchida'
   }
   return null
 }
 
-/**
- * Uma linha de dados é decorativa (título/rodapé) quando é texto solto: nenhuma coluna
- * reconhecida, ou pouquíssimas células preenchidas e sem código (um produto real tem
- * código + descrição + demais atributos preenchidos; título/rodapé não tem código).
- */
-function isDecorativeRow(filledCount: number, data: Record<string, string>): boolean {
-  if (Object.keys(data).length === 0) return true
-  return !data.code && filledCount <= 2
+function buildTextMatrix(formatted: unknown[][], rawCells: unknown[][]): string[][] {
+  return formatted.map((row, i) => {
+    const rawRow = rawCells[i] ?? []
+    return (row ?? []).map((cell, j) => cellText(cell, rawRow[j]))
+  })
 }
 
+/**
+ * Normaliza valor decimal da planilha para o formato da base (ponto decimal):
+ * "1.234,56" → "1234.56" | "1,56" → "1.56" | "1.234" (milhar sem centavos) → "1234".
+ */
 function normalizeDecimal(value: string): string {
-  const v = value.trim()
+  const v = value
+    .trim()
+    .replace(/(r\$|%)/gi, '')
+    .replace(/\s/g, '')
   if (!v) return ''
   if (v.includes(',') && v.includes('.')) {
     return v.replace(/\./g, '').replace(',', '.')
   }
   if (v.includes(',')) return v.replace(',', '.')
+  // Sem vírgula: "1.234" pode ser milhar (1.234,00 sem centavos) — remove os pontos
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(v)) {
+    return v.replace(/\./g, '')
+  }
   return v
-}
-
-function truthy(value: string): boolean {
-  const v = normHeader(value)
-  return ['S', 'SIM', 'ATIVO', '1', 'TRUE', 'X', 'VERDADEIRO'].includes(v)
 }
 
 function onlyDigits(value: string): string {
@@ -337,11 +414,19 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
 
   // Matriz bruta (header:1) para detectar DINAMICAMENTE a linha de cabeçalho real —
   // planilhas do Sankhya trazem linhas de título decorativas antes dos cabeçalhos.
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+  // Lê em DUAS passadas (formatada + valores brutos): números grandes (EAN/GTIN) podem
+  // vir em notação científica no texto formatado — a combinação preserva os dígitos.
+  const formatted = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: '',
     raw: false,
   })
+  const rawCells = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    raw: true,
+  })
+  const matrix = buildTextMatrix(formatted, rawCells)
   const detected = detectHeaderRow(matrix)
   if (!detected) {
     throw new Error(
@@ -357,6 +442,7 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
     .filter((c) => c.header !== '' && !EMPTY_COLUMN_PATTERN.test(c.header))
 
   const rows: ParsedImportRow[] = []
+  const skippedRows: { rowNumber: number; reason: string }[] = []
   let skippedRowCount = 0
   for (let i = detected.index + 1; i < matrix.length; i++) {
     const cells = matrix[i] ?? []
@@ -369,18 +455,23 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
       filled++
     }
     if (filled === 0) {
-      skippedRowCount++ // linha em branco (separadora/rodapé) — não é erro
+      // Linha em branco (separadora/rodapé) — não é erro, mas entra no resumo de ignoradas.
+      skippedRowCount++
+      skippedRows.push({ rowNumber: i + 1, reason: 'Linha em branco' })
       continue
     }
     const parsedRow = buildParsedRow(raw, i + 1, map)
     // Linha decorativa (título/rodapé): texto solto sem código — ignorada, sem contar como erro.
-    if (isDecorativeRow(filled, parsedRow.data)) {
+    const decorativeReason = decorativeRowReason(filled, parsedRow.data)
+    if (decorativeReason) {
       skippedRowCount++
+      skippedRows.push({ rowNumber: i + 1, reason: decorativeReason })
       continue
     }
     finalizeParsedRow(parsedRow)
     rows.push(parsedRow)
   }
+  // (finalizeParsedRow já rodou dentro de buildParsedRow; chamada dupla removida)
   markDuplicatesInSheet(rows)
 
   const validCount = rows.filter((r) => r.errors.length === 0).length
@@ -391,6 +482,7 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
     unmappedHeaders: unmapped,
     emptyColumnCount,
     skippedRowCount,
+    skippedRows,
     rows,
     validCount,
     errorCount: rows.length - validCount,
@@ -465,7 +557,6 @@ function buildParsedRow(
     if (!field || !str) continue
     parsed.data[field] = DECIMAL_FIELDS.has(field) ? normalizeDecimal(str) : str
   }
-  finalizeParsedRow(parsed)
   return parsed
 }
 
