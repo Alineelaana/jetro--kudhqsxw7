@@ -555,6 +555,12 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
           {
+            label: 'Remessa Santander',
+            route: '/admin/financeiro/santander-remessa',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
+          {
             label: 'Histórico de Remessas Santander',
             route: '/admin/financeiro/santander-historico',
             perm: canViewFinancial,

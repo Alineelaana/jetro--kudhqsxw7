@@ -18,6 +18,7 @@ import type { ScreenDocEntry } from './types'
  * 13. Retorno Daycoval (screen-daycoval-retorno.tsx)
  * 14. Configuração Santander (screen-santander-config.tsx)
  * 15. Histórico de Remessas Santander (screen-santander-historico.tsx)
+ * 16. Remessa Santander (screen-santander-remessa-titulos.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -870,6 +871,63 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Tratamento de Erros',
       content:
         '- Falha ao carregar config/remessas: toast destrutivo "Erro ao carregar", com os dados já obtidos mantidos;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro), orientando que o histórico é exclusivo da GR INDÚSTRIA.',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 16. REMESSA SANTANDER
+  // -------------------------------------------------------------
+  '/admin/financeiro/santander-remessa': {
+    route: '/admin/financeiro/santander-remessa',
+    title: 'Remessa Santander',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-11',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Concentrar em uma única tela o fluxo completo da cobrança Banco Santander (Brasil) S.A. (033) da empresa GR INDÚSTRIA DE ALIMENTOS S/A: seleção de títulos em aberto, geração do arquivo CNAB400 com download do SAN{DDMM}{S}.TXT e consumo da faixa de Nosso Número, geração e gravação dos boletos (linha digitável + código de barras) na coleção financial_santander_boletos e exportação de TODOS os boletos em um único PDF A4 (um boleto por página) para conferência e envio ao banco junto com o arquivo TXT.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Cabeçalho com resumo do cedente (código, convênio/código de transmissão, carteira 5 e sigla SAN) a partir da config Santander;\n- Filtro textual por cliente / título / documento e botões "Selecionar todos (filtrados)" / "Desmarcar todos";\n- JetroTable de títulos em aberto (`financial_receivables`, excluindo recebido/pago/cancelado/liquidado) com coluna de seleção individual (checkbox com aria-label por título), Título, Documento, Cliente/Sacado, Vencimento, Valor e Status;\n- Modal "Gerar remessa CNAB400 — Banco Santander (033)": resumo revisável (títulos, valor total, cedente, convênio, carteira, multa) e, ao confirmar "Gerar arquivo e boletos": gera o CNAB400 (header tipo 0 + detalhes tipo 1 + registros tipo 4 de NF-e + trailer tipo 9, 400 posições, ISO-8859-1), calcula o sequencial do dia, consome a faixa de Nosso Número a partir do contador da config, grava os boletos em `financial_santander_boletos`, regrava a remessa em `financial_santander_remessas` com status "gerada" (faixa, sequencial e conteúdo do arquivo) e baixa o SAN{DDMM}{S}.TXT automaticamente;\n- Modal de impressão com o recibo do sacado de cada boleto (navegação Anterior/Próximo, impressão via window.print) e botão "Exportar PDF único" (BOLETOS_SAN{DDMM}{S}.PDF — um boleto por página, PDF gerado nativamente com barras ITF vetoriais);\n- Rodapé com quantidade selecionada, valor total em R$ e botões "Continuar para geração" e "Exportar boletos em PDF único (N)";\n- Estado vazio explicativo (ícone de banido) para empresas sem configuração Santander.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 0661363) possui convênio Santander: sem config, a tela exibe estado vazio e não permite operar;\n- "Continuar para geração" exige ao menos um título selecionado (toast "Nenhum título selecionado");\n- Chave da NF-e: extraída do texto livre de `observacoes` do título (regex de 44 dígitos) no serviço getTitulosParaRemessaSantander; registro tipo 4 é obrigatório pelo banco — título sem chave válida interrompe a geração ANTES de gravar qualquer registro;\n- CNPJ do sacado resolvido pelo `client_id` do título na coleção `partners`;\n- Cada título consome um Nosso Número sequencial da faixa configurada; o gerador calcula o DV do Nosso Número (módulo 11) e o dígito do código de transmissão;\n- Código de barras (44 posições): "033" + moeda "9" + DV geral (módulo 11, pesos 2–9, resto 0/10/11 → DV 1) + fator de vencimento (dias desde 03/07/2000) + valor (10 dígitos) + campo livre "9" + cedente 7 dígitos + Nosso Número 12 dígitos + DV do NN (mód 11, >9 → 0) + IOS "0" + carteira "101";\n- Linha digitável: 3 blocos de 5+5+5+6+6 posições com DV módulo 10 nos três primeiros campos + DV geral + fator + valor;\n- Nome do arquivo: {sigla}DDMM{S}.TXT com sigla "SAN" e sequencial do dia calculado pelas remessas anteriores do mesmo dia/sigla da empresa;\n- Persistência dos boletos é best-effort: se falhar, o TXT já está pronto e o fluxo segue (o PDF único só aparece após os boletos estarem gravados);\n- Isolamento multitenant: todas as consultas filtram pela empresa ativa (mergeTenantFilter/withTenantData no serviço @/services/santander).',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa /admin/financeiro/santander-remessa; a tela carrega config e títulos em aberto (skeletons durante a carga).\n2. Filtra, marca os títulos (individualmente ou "Selecionar todos (filtrados)") e confere o total no rodapé.\n3. "Continuar para geração" abre o modal de geração com o resumo.\n4. No modal, confirma "Gerar arquivo e boletos": o CNAB400 é montado, o Nosso Número é atribuído por título, os boletos são gravados em financial_santander_boletos, a remessa passa a status "gerada" com faixa/sequencial/arquivo e o SAN{DDMM}{S}.TXT é baixado.\n5. O modal de impressão abre com os boletos gerados: navega entre títulos, imprime o recibo do sacado (PDF via Ctrl+P) ou clica em "Exportar PDF único" para baixar os N boletos em um único arquivo.\n6. Alternativamente, na própria tela o botão "Exportar boletos em PDF único (N)" regera o mesmo arquivo sem reabrir o modal.\n7. O TXT e o PDF são conferidos e transmitidos manualmente ao banco pelo Internet Banking Santander (validação via Auto Teste no IBPJ).',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `financial_receivables` (títulos em aberto — chave da NF-e extraída das observacoes; CNPJ do sacado via client_id), `partners` (CNPJ do sacado), `financial_santander_remessas` (rascunho/gerada), `financial_santander_boletos` (boletos emitidos — migração 0408, com linha_digitavel, codigo_barras, chave_nfe, cnpj_sacado, nosso_numero e faixa) e `financial_santander_config` (parâmetros do convênio, migração 0404);\n- Geradores front-end: `src/lib/cnab/santander400.ts` (generateSantanderCnab400), `src/lib/cnab/boleto-santander.ts` (buildBoletoSantander, linha digitável, código de barras, DV módulo 10/11) e `src/lib/cnab/boleto-santander-pdf.ts` (exportarBoletosSanPdf — PDF único A4 gerado nativamente, sem bibliotecas externas: barras ITF como retângulos vetoriais, fonte Helvetica/Courier padrão do PDF);\n- Serviço de dados: `@/services/santander` (getTitulosParaRemessaSantander enriquece cada título com chave_nfe e cnpj_sacado; gravaRemessaSantander atribui Nosso Número, grava boletos e a remessa; calcularNomeArquivoSantander).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Contas a Receber (`financial_receivables`) como fonte dos títulos;\n- Configuração Santander (/admin/financeiro/santander-configuracao) fornece os parâmetros;\n- Histórico de Remessas Santander (/admin/financeiro/santander-historico) lista as remessas gravadas;\n- Componente: `SantanderGerarDialog` (src/components/financial/santander/);\n- Sem chamadas externas: download do arquivo e impressão ocorrem no navegador; transmissão ao banco é manual.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e operação: controlada por `canViewFinancial(role)` (perfis SUP, FINANCEIRO e COMERCIAL) + restrição por empresa (empresasOnly = [GR_INDUSTRIA_EMPRESA_ID] no item do menu).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenSantanderRemessaTitulos` (src/components/financial/screens/screen-santander-remessa-titulos.tsx), renderizado pela página Financeiro (screen="santander-remessa");\n- Modal: `SantanderGerarDialog` (com tradução de erros via translatePbMessage);\n- Libs: `@/lib/cnab/santander400`, `@/lib/cnab/boleto-santander` e `@/lib/cnab/boleto-santander-pdf`;\n- Coleções: `financial_receivables`, `partners`, `financial_santander_remessas`, `financial_santander_boletos`, `financial_santander_config`.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Título sem chave de NF-e válida (44 dígitos): geração interrompida ANTES de gravar qualquer registro, com toast citando o número do título;\n- Faixa de Nosso Número esgotada: geração abortada com erro explicando a necessidade de nova faixa junto ao banco;\n- Falha na geração: mensagem traduzida via translatePbMessage e detalhada campo a campo em toast destrutivo no modal; o erro original também vai ao console; spinner encerrado;\n- Persistência dos boletos best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue;\n- Exportação de PDF sem boletos: exportarBoletosSanPdf recusa lista vazia ("Nenhum boleto para exportar"), exibido em toast destrutivo;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro).',
     },
   },
 }
