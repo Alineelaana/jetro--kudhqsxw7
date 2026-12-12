@@ -181,41 +181,73 @@ async function getCnpjsPorClientIds(clientIds: string[]): Promise<Record<string,
 }
 
 /**
+ * IDs dos títulos que estão em remessas Santander ATIVAS (status 'gerada' ou
+ * 'transmitida') da empresa logada — esses títulos ficam FORA da seleção da
+ * tela de remessa (não podem ser cobrados duas vezes). Títulos de remessas
+ * CANCELADAS NÃO entram aqui: cancelar devolve o título à disponibilidade.
+ */
+async function getTitulosEmRemessaAtivaSantander(): Promise<Set<string>> {
+  try {
+    const merged = mergeTenantFilter('empresa', "status = 'gerada' || status = 'transmitida'")
+    const remessas = (await pb.collection(REMESSA_COLLECTION).getFullList({
+      filter: merged || undefined,
+      fields: 'titulos',
+    })) as unknown as Array<{ titulos?: Array<{ id?: string }> }>
+    const ids = new Set<string>()
+    for (const r of remessas || []) {
+      for (const t of r.titulos || []) {
+        if (t?.id) ids.add(String(t.id))
+      }
+    }
+    return ids
+  } catch {
+    // Falha ao carregar vínculos não derruba a carga da tela: lista tudo em aberto.
+    return new Set<string>()
+  }
+}
+
+/**
  * Lista títulos EM ABERTO aptos à remessa Santander da empresa logada
- * (coleção financeira real: financial_receivables). Exclui liquidados/cancelados.
- * Enriquecido com a chave da NF-e (extraída de observacoes) e o CNPJ do
- * sacado (buscado pelo client_id na coleção partners) — MESMO fluxo validado
- * pelo usuário no Daycoval (registro tipo 1 posições 183–196 e tipo 4).
+ * (coleção financeira real: financial_receivables). Exclui liquidados/cancelados
+ * e os títulos já inclusos em remessa ATIVA (gerada/transmitida) — os de remessa
+ * CANCELADA voltam a aparecer. Enriquecido com a chave da NF-e (extraída de
+ * observacoes) e o CNPJ do sacado (buscado pelo client_id na coleção partners) —
+ * MESMO fluxo validado pelo usuário no Daycoval (registro tipo 1 posições 183–196 e tipo 4).
  */
 export async function getTitulosParaRemessaSantander(): Promise<TituloRemessaSantander[]> {
   const merged = mergeTenantFilter(
     'empresa',
     "status != 'recebido' && status != 'pago' && status != 'cancelado' && status != 'liquidado'",
   )
-  const list = (await pb.collection('financial_receivables').getFullList({
-    filter: merged || undefined,
-    sort: 'data_vencimento',
-  })) as unknown as Array<Record<string, unknown>>
+  const [list, ocupados] = await Promise.all([
+    pb.collection('financial_receivables').getFullList({
+      filter: merged || undefined,
+      sort: 'data_vencimento',
+    }) as unknown as Promise<Array<Record<string, unknown>>>,
+    getTitulosEmRemessaAtivaSantander(),
+  ])
 
   const clientIds = list.map((r) => String(r.client_id || ''))
   const cnpjs = await getCnpjsPorClientIds(clientIds)
 
-  return list.map((r) => {
-    const clientId = String(r.client_id || '')
-    return {
-      id: String(r.id),
-      numero_titulo: String(r.numero_titulo || ''),
-      documento: String(r.numero_nota_fiscal || r.numero_pedido || r.documento_origem || ''),
-      cliente: String(r.cliente || ''),
-      data_vencimento: String(r.data_vencimento || ''),
-      valor_original: String(r.valor_original || '0'),
-      valor_atualizado: String(r.valor_atualizado || r.valor_original || '0'),
-      status: String(r.status || ''),
-      client_id: clientId,
-      cnpj_sacado: cnpjs[clientId] || '',
-      chave_nfe: extrairChaveNfeSantander(r.observacoes as string | undefined),
-    }
-  })
+  return list
+    .filter((r) => !ocupados.has(String(r.id)))
+    .map((r) => {
+      const clientId = String(r.client_id || '')
+      return {
+        id: String(r.id),
+        numero_titulo: String(r.numero_titulo || ''),
+        documento: String(r.numero_nota_fiscal || r.numero_pedido || r.documento_origem || ''),
+        cliente: String(r.cliente || ''),
+        data_vencimento: String(r.data_vencimento || ''),
+        valor_original: String(r.valor_original || '0'),
+        valor_atualizado: String(r.valor_atualizado || r.valor_original || '0'),
+        status: String(r.status || ''),
+        client_id: clientId,
+        cnpj_sacado: cnpjs[clientId] || '',
+        chave_nfe: extrairChaveNfeSantander(r.observacoes as string | undefined),
+      }
+    })
 }
 
 /** Busca o rascunho de remessa em aberto (status 'rascunho') da empresa logada. */

@@ -30,7 +30,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import {
   getSantanderConfig,
   getRemessasGeradasSantander,
