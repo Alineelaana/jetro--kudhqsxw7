@@ -73,6 +73,9 @@ export interface SantanderRemessaDraft {
   gerada_por: string
   observacoes: string
   conteudo_arquivo?: string
+  cancelada_em?: string
+  cancelada_por?: string
+  cancelamento_motivo?: string
   created?: string
   updated?: string
   [key: string]: unknown
@@ -299,6 +302,35 @@ export function reservarFaixaNossoNumeroSantander(
   return { primeiro, ultimo, proximo: pad(next) }
 }
 
+/**
+ * Cancela uma remessa Santander gerada (nunca apaga o registro — rastro/auditoria):
+ * marca a remessa como 'cancelada' com data, autor e motivo, marca os boletos
+ * da remessa como 'cancelado' (coleção financial_santander_boletos) e devolve
+ * os títulos à disponibilidade — os títulos aptos são os EM ABERTO, e como a
+ * geração NUNCA altera o status do título em financial_receivables, eles
+ * voltam a aparecer naturalmente na seleção da tela de remessa.
+ */
+export async function cancelarRemessaSantander(
+  remessaId: string,
+  dados: { cancelada_por: string; cancelamento_motivo?: string },
+): Promise<void> {
+  await pb.collection(REMESSA_COLLECTION).update(remessaId, {
+    status: 'cancelada',
+    cancelada_em: new Date().toISOString(),
+    cancelada_por: dados.cancelada_por,
+    cancelamento_motivo: dados.cancelamento_motivo || '',
+  })
+  // Boletos da remessa passam a 'cancelado' (mantidos no histórico, não apagados).
+  const merged = mergeTenantFilter('empresa', `remessa_id = "${remessaId}"`)
+  const boletos = (await pb.collection(BOLETOS_COLLECTION).getFullList({
+    filter: merged || undefined,
+    fields: 'id',
+  })) as unknown as Array<{ id: string }>
+  for (const b of boletos) {
+    await pb.collection(BOLETOS_COLLECTION).update(b.id, { status: 'cancelado' })
+  }
+}
+
 /** Finaliza a remessa: persiste status 'gerada', arquivo, sequência e faixa de Nosso Número. */
 export async function finalizarRemessaGeradaSantander(
   remessaId: string,
@@ -342,9 +374,9 @@ export async function getBoletosGeradosSantander(): Promise<SantanderBoleto[]> {
   })) as unknown as SantanderBoleto[]
 }
 
-/** Remessas já finalizadas (status 'gerada') para o Histórico de Remessas Santander. */
+/** Remessas finalizadas (status 'gerada') e CANCELADAS para o Histórico de Remessas Santander. */
 export async function getRemessasGeradasSantander(): Promise<SantanderRemessaDraft[]> {
-  const merged = mergeTenantFilter('empresa', "status = 'gerada'")
+  const merged = mergeTenantFilter('empresa', "status = 'gerada' || status = 'cancelada'")
   return (await pb.collection(REMESSA_COLLECTION).getFullList({
     filter: merged || undefined,
     sort: '-gerada_em',

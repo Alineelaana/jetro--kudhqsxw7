@@ -1,19 +1,48 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 import { JetroTable } from '@/components/jetro-table/jetro-table'
 import type { JetroColumnDef } from '@/components/jetro-table/types'
-import { History, Ban } from 'lucide-react'
+import {
+  History,
+  Ban,
+  Loader2,
+  FileDown,
+  FileText,
+  ShieldBan,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react'
+import { pb } from '@/lib/pocketbase/client'
 import {
   getSantanderConfig,
   getRemessasGeradasSantander,
+  getBoletosGeradosSantander,
+  cancelarRemessaSantander,
   type SantanderConfig,
   type SantanderRemessaDraft,
 } from '@/services/santander'
+import {
+  exportarBoletosSantanderPdf,
+  sequenciaFromArquivoNomeSantander,
+} from '@/lib/cnab/boleto-santander-pdf'
 
 function brl(value: string | number): string {
   const n = typeof value === 'string' ? parseFloat(value) : value
@@ -33,6 +62,18 @@ const STATUS_LABEL: Record<string, string> = {
   gerada: 'Gerada',
   transmitida: 'Transmitida',
   rascunho: 'Rascunho',
+  cancelada: 'Cancelada',
+}
+
+/** Nome de exibição do usuário logado (para a auditoria do cancelamento). */
+function nomeUsuarioLogado(): string {
+  const u = pb.authStore.record as Record<string, unknown> | null
+  if (!u) return 'desconhecido'
+  return (
+    String(u.nome || u.name || '').trim() ||
+    String(u.email || '').trim() ||
+    String(u.id || 'desconhecido')
+  )
 }
 
 export function ScreenSantanderHistorico() {
@@ -41,6 +82,11 @@ export function ScreenSantanderHistorico() {
   const [remessas, setRemessas] = useState<SantanderRemessaDraft[]>([])
   const [loading, setLoading] = useState(true)
   const [filterArquivo, setFilterArquivo] = useState('')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [exportandoId, setExportandoId] = useState<string | null>(null)
+  const [cancelandoId, setCancelandoId] = useState<string | null>(null)
+  const [motivo, setMotivo] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,8 +119,146 @@ export function ScreenSantanderHistorico() {
     )
   }, [remessas, filterArquivo])
 
+  /** Baixa novamente o arquivo TXT salvo na remessa — BLOQUEADO em remessas canceladas. */
+  const handleBaixarTxt = async (remessa: SantanderRemessaDraft) => {
+    if (remessa.status === 'cancelada') {
+      toast({
+        title: 'Remessa cancelada',
+        description:
+          'Esta remessa foi cancelada e o arquivo não pode mais ser baixado ou transmitido.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const conteudo = remessa.conteudo_arquivo
+    if (!conteudo) {
+      toast({
+        title: 'Conteúdo indisponível',
+        description:
+          'Esta remessa não tem o conteúdo do arquivo gravado. Gere-a novamente pela tela de Remessa Santander.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setDownloadingId(remessa.id)
+    try {
+      const blob = new Blob([conteudo], { type: 'text/plain;charset=ISO-8859-1' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = remessa.arquivo_nome || 'remessa-santander.TXT'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast({
+        title: 'Arquivo baixado',
+        description: `${remessa.arquivo_nome} — ${remessa.quantidade} título(s).`,
+      })
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  /** Exporta o PDF único dos boletos desta remessa — BLOQUEADO em remessas canceladas. */
+  const handleExportarPdf = async (remessa: SantanderRemessaDraft) => {
+    if (remessa.status === 'cancelada') {
+      toast({
+        title: 'Remessa cancelada',
+        description:
+          'Esta remessa foi cancelada: os boletos dela estão cancelados e não podem ser reimpressos.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (!config) return
+    setExportandoId(remessa.id)
+    try {
+      const boletosRemessa = (await getBoletosGeradosSantander()).filter(
+        (b) => b.remessa_id === remessa.id || b.arquivo_nome === remessa.arquivo_nome,
+      )
+      if (boletosRemessa.length === 0) {
+        toast({
+          title: 'Nenhum boleto para exportar',
+          description: 'Não há boletos persistidos para esta remessa.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const seq = remessa.sequencia_dia || sequenciaFromArquivoNomeSantander(remessa.arquivo_nome)
+      const nome = await exportarBoletosSantanderPdf(boletosRemessa, config, seq)
+      toast({
+        title: 'PDF exportado',
+        description: `${nome} — ${boletosRemessa.length} boleto(s), um por página.`,
+      })
+    } catch (err) {
+      toast({
+        title: 'Erro ao exportar PDF',
+        description: err instanceof Error ? err.message : 'Falha inesperada na exportação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportandoId(null)
+    }
+  }
+
+  /** Confirma o cancelamento: marca a remessa, cancela os boletos e devolve os títulos. */
+  const handleCancelar = async (remessa: SantanderRemessaDraft) => {
+    setCancelandoId(remessa.id)
+    try {
+      await cancelarRemessaSantander(remessa.id, {
+        cancelada_por: nomeUsuarioLogado(),
+        cancelamento_motivo: motivo.trim(),
+      })
+      toast({
+        title: 'Remessa cancelada',
+        description: `${remessa.arquivo_nome || 'Remessa'} cancelada com auditoria. Os ${
+          remessa.quantidade ?? 0
+        } título(s) voltam a ficar disponíveis para nova remessa e os boletos foram marcados como cancelados.`,
+      })
+      setMotivo('')
+      await load()
+    } catch (err) {
+      toast({
+        title: 'Erro ao cancelar remessa',
+        description: err instanceof Error ? err.message : 'Falha inesperada.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCancelandoId(null)
+    }
+  }
+
+  const cancelada = (r: SantanderRemessaDraft) => r.status === 'cancelada'
+
   const columns = useMemo<JetroColumnDef<SantanderRemessaDraft>[]>(
     () => [
+      {
+        id: 'expander',
+        header: '',
+        sortable: false,
+        draggable: false,
+        align: 'center',
+        defaultWidth: 40,
+        cell: ({ row }) => (
+          <button
+            type="button"
+            onClick={() => setExpandedId((prev) => (prev === row.id ? null : row.id))}
+            aria-label={
+              expandedId === row.id
+                ? `Ocultar títulos da remessa ${row.arquivo_nome}`
+                : `Ver títulos da remessa ${row.arquivo_nome}`
+            }
+            className="p-1 hover:text-[var(--brand-primary,#063D30)]"
+          >
+            {expandedId === row.id ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+        ),
+      },
       {
         id: 'gerada_em',
         header: 'Data de geração',
@@ -90,7 +274,11 @@ export function ScreenSantanderHistorico() {
         accessorKey: 'arquivo_nome',
         dataType: 'text',
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold">{row.arquivo_nome || '—'}</span>
+          <span
+            className={`font-mono text-xs font-semibold ${cancelada(row) ? 'line-through text-muted-foreground' : ''}`}
+          >
+            {row.arquivo_nome || '—'}
+          </span>
         ),
       },
       {
@@ -124,12 +312,141 @@ export function ScreenSantanderHistorico() {
         header: 'Status',
         accessorKey: 'status',
         dataType: 'badge',
+        cell: ({ row }) =>
+          cancelada(row) ? (
+            <Badge variant="destructive">Cancelada</Badge>
+          ) : (
+            <Badge variant="secondary">{STATUS_LABEL[row.status] || row.status}</Badge>
+          ),
+      },
+      {
+        id: 'cancelamento',
+        header: 'Cancelamento',
+        sortable: false,
+        draggable: false,
+        cell: ({ row }) =>
+          cancelada(row) ? (
+            <span className="text-xs text-muted-foreground">
+              {formatDateTime(row.cancelada_em)} · por {row.cancelada_por || '—'}
+              {row.cancelamento_motivo ? ` · Motivo: ${row.cancelamento_motivo}` : ''}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
+      },
+      {
+        id: 'acoes',
+        header: 'Ações',
+        sortable: false,
+        draggable: false,
+        align: 'center',
         cell: ({ row }) => (
-          <Badge variant="secondary">{STATUS_LABEL[row.status] || row.status}</Badge>
+          <div className="flex items-center justify-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleBaixarTxt(row)}
+              disabled={cancelada(row) || downloadingId === row.id || !row.conteudo_arquivo}
+              aria-label={
+                cancelada(row)
+                  ? `Arquivo ${row.arquivo_nome} bloqueado: remessa cancelada`
+                  : `Baixar novamente o arquivo TXT ${row.arquivo_nome}`
+              }
+              title={cancelada(row) ? 'Remessa cancelada — arquivo bloqueado' : undefined}
+            >
+              {downloadingId === row.id ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+              ) : cancelada(row) ? (
+                <ShieldBan className="mr-1 h-3.5 w-3.5" />
+              ) : (
+                <FileDown className="mr-1 h-3.5 w-3.5" />
+              )}
+              TXT
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleExportarPdf(row)}
+              disabled={cancelada(row) || exportandoId === row.id}
+              aria-label={
+                cancelada(row)
+                  ? `Boletos da remessa ${row.arquivo_nome} cancelados`
+                  : `Exportar o PDF único dos boletos da remessa ${row.arquivo_nome}`
+              }
+              title={cancelada(row) ? 'Remessa cancelada — boletos cancelados' : undefined}
+            >
+              {exportandoId === row.id ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+              ) : cancelada(row) ? (
+                <ShieldBan className="mr-1 h-3.5 w-3.5" />
+              ) : (
+                <FileText className="mr-1 h-3.5 w-3.5" />
+              )}
+              PDF
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={cancelada(row) || cancelandoId === row.id}
+                  aria-label={`Cancelar a remessa ${row.arquivo_nome}`}
+                >
+                  {cancelandoId === row.id ? (
+                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Ban className="mr-1 h-3.5 w-3.5" />
+                  )}
+                  Cancelar
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    Cancelar a remessa {row.arquivo_nome || row.id}?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription asChild>
+                    <div className="space-y-2">
+                      <p>
+                        A remessa de {row.quantidade ?? 0} título(s) — {brl(row.valor_total)} — será
+                        marcada como <strong>Cancelada</strong>, com data e autor registrados. O
+                        registro <strong>não é apagado</strong> (rastro de auditoria preservado).
+                      </p>
+                      <p>
+                        Os {row.quantidade ?? 0} título(s) voltam a ficar disponíveis para inclusão
+                        em uma nova remessa e os boletos gerados passam a constar como{' '}
+                        <strong>cancelados</strong> no histórico.
+                      </p>
+                      <p>
+                        Se o arquivo já foi <strong>transmitido ao banco</strong>, será necessário
+                        depois pedir a baixa dos títulos (ocorrência 02) — por enquanto o ERP não
+                        envia arquivo de baixa.
+                      </p>
+                      <Label htmlFor={`motivo-cancel-${row.id}`}>Motivo do cancelamento</Label>
+                      <Textarea
+                        id={`motivo-cancel-${row.id}`}
+                        value={motivo}
+                        onChange={(e) => setMotivo(e.target.value)}
+                        placeholder="Ex.: arquivo gerado com títulos errados / vencimento alterado..."
+                        rows={3}
+                      />
+                    </div>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Voltar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => handleCancelar(row)}>
+                    Confirmar cancelamento
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         ),
       },
     ],
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [expandedId, downloadingId, exportandoId, cancelandoId, motivo],
   )
 
   if (loading) {
@@ -172,8 +489,9 @@ export function ScreenSantanderHistorico() {
             Histórico de Remessas Santander ({config.banco_codigo})
           </h1>
           <p className="text-sm text-muted-foreground">
-            Remessas de boletos já geradas para a empresa ativa. A geração do arquivo CNAB400
-            Santander e o download do TXT entram na Etapa 2 da integração.
+            Remessas de boletos já geradas para a empresa ativa. Baixe o TXT, exporte o PDF dos
+            boletos ou <strong>cancele a remessa</strong> — cancelar devolve os títulos para nova
+            remessa e marca os boletos como cancelados, sem apagar o histórico.
           </p>
         </div>
         <Badge variant="outline" className="shrink-0">
@@ -201,19 +519,61 @@ export function ScreenSantanderHistorico() {
         columns={columns}
         data={filtered}
         loading={loading}
-        emptyMessage="Nenhuma remessa gerada ainda para esta empresa. A geração de remessas Santander será habilitada na Etapa 2 da integração."
+        emptyMessage="Nenhuma remessa gerada ainda para esta empresa. Gere a primeira na tela Remessa Santander."
       />
+
+      {/* Linha de títulos (expansão) */}
+      {expandedId &&
+        (() => {
+          const remessa = remessas.find((r) => r.id === expandedId)
+          if (!remessa) return null
+          const titulos = remessa.titulos || []
+          return (
+            <Card>
+              <CardContent className="py-4">
+                <p className="mb-2 text-sm font-semibold">
+                  Títulos da remessa <span className="font-mono">{remessa.arquivo_nome}</span>
+                  {remessa.nosso_numero_inicial_usado && remessa.nosso_numero_final_usado && (
+                    <span className="ml-2 font-normal text-muted-foreground">
+                      · Nosso Número {remessa.nosso_numero_inicial_usado}–
+                      {remessa.nosso_numero_final_usado}
+                    </span>
+                  )}
+                </p>
+                {titulos.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Detalhe dos títulos não disponível nesta remessa.
+                  </p>
+                ) : (
+                  <ul className="space-y-1">
+                    {titulos.map((t) => (
+                      <li key={t.id} className="text-xs">
+                        <span className="font-mono font-semibold">{t.numero_titulo}</span> ·{' '}
+                        {t.cliente || '—'} · Venc.{' '}
+                        {(t.data_vencimento || '').slice(0, 10).split('-').reverse().join('/')} ·{' '}
+                        {brl(t.valor_atualizado || t.valor_original)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })()}
 
       {/* Rodapé com contagem */}
       <div className="rounded-lg border bg-muted/40 p-4 text-xs text-muted-foreground">
         <p>
-          {remessas.length} remessa(s) gerada(s) no histórico. Carteira {config.carteira || '—'}{' '}
-          (Rápida com Registro)
+          {remessas.length} remessa(s) no histórico
+          {remessas.some((r) => r.status === 'cancelada')
+            ? ` (incluindo ${remessas.filter((r) => r.status === 'cancelada').length} cancelada(s))`
+            : ''}
+          . Carteira {config.carteira || '—'} (Rápida com Registro)
           {config.carteira_alternativa
             ? ` · alternativa ${config.carteira_alternativa} (Eletrônica)`
             : ''}
-          . A transmissão dos arquivos é feita no Internet Banking Santander, com validação via Auto
-          Teste no IBPJ.
+          . O cancelamento marca a remessa e os boletos — nunca apaga registros. A transmissão dos
+          arquivos é feita no Internet Banking Santander.
         </p>
       </div>
     </div>
