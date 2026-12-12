@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { mergeTenantFilter, withTenantData } from '@/lib/multitenancy'
+import { generateSantanderCnab400Baixa } from '@/lib/cnab/santander400-baixa'
 
 /** Código FEBRABAN do Banco Santander. */
 export const SANTANDER_BANCO_CODIGO = '033'
@@ -73,6 +74,14 @@ export interface SantanderRemessaDraft {
   gerada_por: string
   observacoes: string
   conteudo_arquivo?: string
+  transmitida_em?: string
+  transmitida_por?: string
+  baixa_arquivo_nome?: string
+  baixa_sequencia_dia?: number
+  baixa_gerada_em?: string
+  baixa_gerada_por?: string
+  baixa_quantidade?: number
+  baixa_valor_total?: number
   cancelada_em?: string
   cancelada_por?: string
   cancelamento_motivo?: string
@@ -342,6 +351,123 @@ export function reservarFaixaNossoNumeroSantander(
  * geração NUNCA altera o status do título em financial_receivables, eles
  * voltam a aparecer naturalmente na seleção da tela de remessa.
  */
+/**
+ * Marca a remessa como TRANSMITIDA ao banco (data + autor). A transmissão é
+ * feita no Internet Banking Santander; o ERP grava o rastro para saber se a
+ * baixa (ocorrência 02) se aplica quando a remessa for cancelada.
+ */
+export async function marcarRemessaTransmitidaSantander(
+  remessaId: string,
+  transmitidaPor: string,
+): Promise<void> {
+  await pb.collection(REMESSA_COLLECTION).update(remessaId, {
+    transmitida_em: new Date().toISOString(),
+    transmitida_por: transmitidaPor,
+  })
+}
+
+/** Remessa cancelada cujos títulos JÁ FORAM transmitidos ao banco → exige arquivo de baixa. */
+export function remessaExigeArquivoBaixa(
+  remessa: Pick<SantanderRemessaDraft, 'status' | 'transmitida_em'>,
+): boolean {
+  return remessa.status === 'cancelada' && Boolean(remessa.transmitida_em)
+}
+
+/**
+ * Busca os boletos CANCELADOS de uma remessa cancelada que foi transmitida —
+ * são os títulos que EXISTEM na carteira do banco e precisam da baixa.
+ * Usa os dados GRAVADOS (Nosso Número, DV, valor, vencimento) — nunca recalcula.
+ */
+export async function getBoletosParaBaixaSantander(remessaId: string): Promise<SantanderBoleto[]> {
+  const merged = mergeTenantFilter('empresa', `remessa_id = "${remessaId}" && status = 'cancelado'`)
+  return (await pb.collection(BOLETOS_COLLECTION).getFullList({
+    filter: merged || undefined,
+    sort: 'nosso_numero',
+  })) as unknown as SantanderBoleto[]
+}
+
+/**
+ * Próxima sequência do dia para o arquivo DE BAIXA — numeração independente
+ * da das remessas de entrada (prefixo {sigla}{DD}{MM} nos dois casos, onde a
+ * sigla da baixa é a da remessa com sufixo "B", ex.: SANB18111).
+ */
+export async function getProximaSequenciaBaixaSantander(
+  siglaBaixa: string,
+  agora = new Date(),
+): Promise<number> {
+  const dd = String(agora.getDate()).padStart(2, '0')
+  const mm = String(agora.getMonth() + 1).padStart(2, '0')
+  const prefixo = `${siglaBaixa}${dd}${mm}`
+  const merged = mergeTenantFilter('empresa', `baixa_arquivo_nome ~ "${prefixo}"`)
+  const list = (await pb.collection(REMESSA_COLLECTION).getList(1, 50, {
+    filter: merged || undefined,
+    sort: '-baixa_sequencia_dia',
+  })) as unknown as { items: SantanderRemessaDraft[] }
+  let max = 0
+  for (const r of list.items) {
+    const s = Number(r.baixa_sequencia_dia ?? 0)
+    if (Number.isFinite(s) && s > max) max = s
+  }
+  return max + 1
+}
+
+/**
+ * Gera o conteúdo do ARQUIVO DE BAIXA (CNAB 400, ocorrência 02) para uma
+ * remessa cancelada que já foi transmitida: busca os boletos cancelados
+ * gravados, monta as linhas pelo gerador santander400-baixa e devolve o
+ * conteúdo + o nome do arquivo, pronto para o download TXT.
+ * NÃO altera nenhum registro — o arquivo é gerado a partir do histórico.
+ */
+export async function gerarArquivoBaixaSantander(
+  remessa: SantanderRemessaDraft,
+  config: SantanderConfig,
+  agora = new Date(),
+): Promise<{ content: string; filename: string; quantidade: number; valorTotal: number }> {
+  if (remessa.status !== 'cancelada') {
+    throw new Error('Somente remessas canceladas geram arquivo de baixa.')
+  }
+  if (!remessa.transmitida_em) {
+    throw new Error(
+      'Esta remessa nunca foi transmitida ao banco — os títulos não existem lá e a baixa não se aplica.',
+    )
+  }
+  const boletos = await getBoletosParaBaixaSantander(remessa.id)
+  const aptos = boletos
+    .filter((b) => String(b.nosso_numero || '').trim() !== '')
+    .map((b) => ({
+      nosso_numero: b.nosso_numero,
+      nosso_numero_dv: b.nosso_numero_dv,
+      numero_titulo: b.numero_titulo,
+      data_vencimento: b.data_vencimento,
+      valor: String(b.valor_atualizado ?? b.valor ?? '0'),
+    }))
+  if (aptos.length === 0) {
+    throw new Error(
+      'Nenhum boleto cancelado com Nosso Número gravado foi encontrado para esta remessa.',
+    )
+  }
+  const siglaBaixa = `${config.sigla_arquivo || 'SAN'}B`
+  const sequencia = await getProximaSequenciaBaixaSantander(siglaBaixa, agora)
+  const { content, filename, quantidadeBoletos, valorTotal } = generateSantanderCnab400Baixa(
+    config,
+    aptos,
+    sequencia,
+    agora,
+  )
+  // Rastro da baixa gravado na remessa (auditoria; nada é apagado).
+  await pb.collection(REMESSA_COLLECTION).update(remessa.id, {
+    baixa_arquivo_nome: filename,
+    baixa_sequencia_dia: sequencia,
+    baixa_gerada_em: new Date().toISOString(),
+    baixa_gerada_por: String(
+      (pb.authStore.record as Record<string, unknown> | null)?.email || 'desconhecido',
+    ),
+    baixa_quantidade: quantidadeBoletos,
+    baixa_valor_total: valorTotal,
+  })
+  return { content, filename, quantidade: quantidadeBoletos, valorTotal }
+}
+
 export async function cancelarRemessaSantander(
   remessaId: string,
   dados: { cancelada_por: string; cancelamento_motivo?: string },

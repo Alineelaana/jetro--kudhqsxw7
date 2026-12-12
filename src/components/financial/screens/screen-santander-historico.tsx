@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +30,7 @@ import {
   ShieldBan,
   ChevronDown,
   ChevronUp,
+  Undo2,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -36,6 +38,8 @@ import {
   getRemessasGeradasSantander,
   getBoletosGeradosSantander,
   cancelarRemessaSantander,
+  marcarRemessaTransmitidaSantander,
+  gerarArquivoBaixaSantander,
   type SantanderConfig,
   type SantanderRemessaDraft,
 } from '@/services/santander'
@@ -65,7 +69,7 @@ const STATUS_LABEL: Record<string, string> = {
   cancelada: 'Cancelada',
 }
 
-/** Nome de exibição do usuário logado (para a auditoria do cancelamento). */
+/** Nome de exibição do usuário logado (para a auditoria). */
 function nomeUsuarioLogado(): string {
   const u = pb.authStore.record as Record<string, unknown> | null
   if (!u) return 'desconhecido'
@@ -74,6 +78,19 @@ function nomeUsuarioLogado(): string {
     String(u.email || '').trim() ||
     String(u.id || 'desconhecido')
   )
+}
+
+/** Faz o download de um TXT a partir do conteúdo (mesma rotina do TXT da remessa). */
+function baixarTxt(conteudo: string, nome: string) {
+  const blob = new Blob([conteudo], { type: 'text/plain;charset=ISO-8859-1' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }
 
 export function ScreenSantanderHistorico() {
@@ -87,6 +104,8 @@ export function ScreenSantanderHistorico() {
   const [exportandoId, setExportandoId] = useState<string | null>(null)
   const [cancelandoId, setCancelandoId] = useState<string | null>(null)
   const [motivo, setMotivo] = useState('')
+  const [foiTransmitida, setFoiTransmitida] = useState(false)
+  const [baixaId, setBaixaId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -125,7 +144,7 @@ export function ScreenSantanderHistorico() {
       toast({
         title: 'Remessa cancelada',
         description:
-          'Esta remessa foi cancelada e o arquivo não pode mais ser baixado ou transmitido.',
+          'Esta remessa foi cancelada e o arquivo não pode mais ser baixado ou transmitido. Use "Baixa" para gerar o arquivo de baixa (ocorrência 02).',
         variant: 'destructive',
       })
       return
@@ -142,15 +161,7 @@ export function ScreenSantanderHistorico() {
     }
     setDownloadingId(remessa.id)
     try {
-      const blob = new Blob([conteudo], { type: 'text/plain;charset=ISO-8859-1' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = remessa.arquivo_nome || 'remessa-santander.TXT'
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      baixarTxt(conteudo, remessa.arquivo_nome || 'remessa-santander.TXT')
       toast({
         title: 'Arquivo baixado',
         description: `${remessa.arquivo_nome} — ${remessa.quantidade} título(s).`,
@@ -202,21 +213,69 @@ export function ScreenSantanderHistorico() {
     }
   }
 
+  /** Gera e baixa o arquivo CNAB 400 de BAIXA (ocorrência 02) dos boletos cancelados. */
+  const handleBaixarArquivoBaixa = async (remessa: SantanderRemessaDraft) => {
+    if (!config) return
+    setBaixaId(remessa.id)
+    try {
+      const { content, filename, quantidade, valorTotal } = await gerarArquivoBaixaSantander(
+        remessa,
+        config,
+      )
+      baixarTxt(content, filename)
+      toast({
+        title: 'Arquivo de baixa gerado',
+        description: `${filename} — ${quantidade} título(s), ${brl(valorTotal)}. Envie-o ao Santander para baixar os boletos (ocorrência 02).`,
+      })
+      await load()
+    } catch (err) {
+      toast({
+        title: 'Erro ao gerar arquivo de baixa',
+        description: err instanceof Error ? err.message : 'Falha inesperada.',
+        variant: 'destructive',
+      })
+    } finally {
+      setBaixaId(null)
+    }
+  }
+
+  /** Marca a remessa como transmitida (rastro para a regra da baixa). */
+  const handleMarcarTransmitida = async (remessa: SantanderRemessaDraft) => {
+    try {
+      await marcarRemessaTransmitidaSantander(remessa.id, nomeUsuarioLogado())
+      toast({
+        title: 'Transmissão registrada',
+        description: `${remessa.arquivo_nome} marcada como transmitida ao banco.`,
+      })
+      await load()
+    } catch (err) {
+      toast({
+        title: 'Erro ao registrar transmissão',
+        description: err instanceof Error ? err.message : 'Falha inesperada.',
+        variant: 'destructive',
+      })
+    }
+  }
+
   /** Confirma o cancelamento: marca a remessa, cancela os boletos e devolve os títulos. */
   const handleCancelar = async (remessa: SantanderRemessaDraft) => {
     setCancelandoId(remessa.id)
     try {
+      if (foiTransmitida && !remessa.transmitida_em) {
+        await marcarRemessaTransmitidaSantander(remessa.id, nomeUsuarioLogado())
+      }
       await cancelarRemessaSantander(remessa.id, {
         cancelada_por: nomeUsuarioLogado(),
         cancelamento_motivo: motivo.trim(),
       })
       toast({
         title: 'Remessa cancelada',
-        description: `${remessa.arquivo_nome || 'Remessa'} cancelada com auditoria. Os ${
-          remessa.quantidade ?? 0
-        } título(s) voltam a ficar disponíveis para nova remessa e os boletos foram marcados como cancelados.`,
+        description: foiTransmitida
+          ? `${remessa.arquivo_nome || 'Remessa'} cancelada. Como o arquivo já foi transmitido, gere o ARQUIVO DE BAIXA (ocorrência 02) para baixar os títulos no banco — o botão "Baixa" fica disponível nesta tela.`
+          : `${remessa.arquivo_nome || 'Remessa'} cancelada. O arquivo nunca foi transmitido: os títulos não existem no banco e NÃO há baixa a fazer — eles já voltam a ficar disponíveis para nova remessa.`,
       })
       setMotivo('')
+      setFoiTransmitida(false)
       await load()
     } catch (err) {
       toast({
@@ -230,6 +289,8 @@ export function ScreenSantanderHistorico() {
   }
 
   const cancelada = (r: SantanderRemessaDraft) => r.status === 'cancelada'
+  /** Cancelada + transmitida → exige arquivo de baixa (títulos existem no banco). */
+  const exigeBaixa = (r: SantanderRemessaDraft) => cancelada(r) && Boolean(r.transmitida_em)
 
   const columns = useMemo<JetroColumnDef<SantanderRemessaDraft>[]>(
     () => [
@@ -316,7 +377,9 @@ export function ScreenSantanderHistorico() {
           cancelada(row) ? (
             <Badge variant="destructive">Cancelada</Badge>
           ) : (
-            <Badge variant="secondary">{STATUS_LABEL[row.status] || row.status}</Badge>
+            <Badge variant="secondary">
+              {row.transmitida_em ? 'Transmitida' : STATUS_LABEL[row.status] || row.status}
+            </Badge>
           ),
       },
       {
@@ -329,6 +392,12 @@ export function ScreenSantanderHistorico() {
             <span className="text-xs text-muted-foreground">
               {formatDateTime(row.cancelada_em)} · por {row.cancelada_por || '—'}
               {row.cancelamento_motivo ? ` · Motivo: ${row.cancelamento_motivo}` : ''}
+              <br />
+              <span className="text-[11px]">
+                {row.transmitida_em
+                  ? `Arquivo transmitido em ${formatDateTime(row.transmitida_em)} — exige arquivo de baixa`
+                  : 'Arquivo nunca transmitido — baixa não se aplica'}
+              </span>
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">—</span>
@@ -384,6 +453,43 @@ export function ScreenSantanderHistorico() {
               )}
               PDF
             </Button>
+            {!cancelada(row) && !row.transmitida_em && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleMarcarTransmitida(row)}
+                aria-label={`Registrar que o arquivo ${row.arquivo_nome} já foi transmitido ao banco`}
+                title="Registrar transmissão (Internet Banking) — necessário para a baixa no cancelamento"
+              >
+                <Undo2 className="mr-1 h-3.5 w-3.5" />
+                Transmitida
+              </Button>
+            )}
+            {exigeBaixa(row) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleBaixarArquivoBaixa(row)}
+                disabled={baixaId === row.id}
+                aria-label={`Gerar e baixar o arquivo CNAB de baixa (ocorrência 02) da remessa ${row.arquivo_nome}`}
+                title="Gera o CNAB 400 de baixa (ocorrência 02) dos boletos cancelados transmitidos"
+              >
+                {baixaId === row.id ? (
+                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ShieldBan className="mr-1 h-3.5 w-3.5" />
+                )}
+                Baixa
+              </Button>
+            )}
+            {cancelada(row) && !exigeBaixa(row) && (
+              <span
+                className="text-[11px] text-muted-foreground"
+                title="Remessa cancelada sem transmissão: os títulos não chegaram ao banco — não há baixa a fazer."
+              >
+                Sem baixa a fazer
+              </span>
+            )}
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button
@@ -417,11 +523,27 @@ export function ScreenSantanderHistorico() {
                         em uma nova remessa e os boletos gerados passam a constar como{' '}
                         <strong>cancelados</strong> no histórico.
                       </p>
-                      <p>
-                        Se o arquivo já foi <strong>transmitido ao banco</strong>, será necessário
-                        depois pedir a baixa dos títulos (ocorrência 02) — por enquanto o ERP não
-                        envia arquivo de baixa.
-                      </p>
+                      <div className="flex items-start gap-3 rounded-md border p-3">
+                        <Switch
+                          id={`foi-transmitida-${row.id}`}
+                          checked={foiTransmitida || Boolean(row.transmitida_em)}
+                          onCheckedChange={(v) => {
+                            if (!row.transmitida_em) setFoiTransmitida(v)
+                          }}
+                          disabled={Boolean(row.transmitida_em)}
+                        />
+                        <Label
+                          htmlFor={`foi-transmitida-${row.id}`}
+                          className="cursor-pointer font-normal"
+                        >
+                          O arquivo desta remessa <strong>já foi transmitido ao banco</strong>?
+                          Marque se os títulos já chegaram à carteira do Santander — nesse caso o
+                          ERP vai gerar depois o{' '}
+                          <strong>arquivo CNAB de baixa (ocorrência 02)</strong> para você enviar ao
+                          banco. Deixe desmarcado se a remessa ainda não foi enviada — então não há
+                          baixa a fazer, e os títulos simplesmente voltam à seleção.
+                        </Label>
+                      </div>
                       <Label htmlFor={`motivo-cancel-${row.id}`}>Motivo do cancelamento</Label>
                       <Textarea
                         id={`motivo-cancel-${row.id}`}
@@ -446,7 +568,16 @@ export function ScreenSantanderHistorico() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [expandedId, downloadingId, exportandoId, cancelandoId, motivo],
+    [
+      expandedId,
+      downloadingId,
+      exportandoId,
+      cancelandoId,
+      motivo,
+      foiTransmitida,
+      baixaId,
+      config,
+    ],
   )
 
   if (loading) {
@@ -491,7 +622,9 @@ export function ScreenSantanderHistorico() {
           <p className="text-sm text-muted-foreground">
             Remessas de boletos já geradas para a empresa ativa. Baixe o TXT, exporte o PDF dos
             boletos ou <strong>cancele a remessa</strong> — cancelar devolve os títulos para nova
-            remessa e marca os boletos como cancelados, sem apagar o histórico.
+            remessa e marca os boletos como cancelados, sem apagar o histórico. Quando a remessa
+            cancelada já tinha sido <strong>transmitida</strong>, gere aqui o{' '}
+            <strong>arquivo de baixa (CNAB 400, ocorrência 02)</strong>.
           </p>
         </div>
         <Badge variant="outline" className="shrink-0">
@@ -556,6 +689,16 @@ export function ScreenSantanderHistorico() {
                     ))}
                   </ul>
                 )}
+                {remessa.baixa_arquivo_nome && (
+                  <p className="mt-3 rounded-md border bg-muted/40 p-2 text-xs">
+                    <strong>Arquivo de baixa já gerado:</strong>{' '}
+                    <span className="font-mono">{remessa.baixa_arquivo_nome}</span> ·{' '}
+                    {remessa.baixa_quantidade ?? 0} título(s) ·{' '}
+                    {brl(remessa.baixa_valor_total ?? 0)} ·{' '}
+                    {formatDateTime(remessa.baixa_gerada_em)} · por{' '}
+                    {remessa.baixa_gerada_por || '—'}
+                  </p>
+                )}
               </CardContent>
             </Card>
           )
@@ -573,7 +716,8 @@ export function ScreenSantanderHistorico() {
             ? ` · alternativa ${config.carteira_alternativa} (Eletrônica)`
             : ''}
           . O cancelamento marca a remessa e os boletos — nunca apaga registros. A transmissão dos
-          arquivos é feita no Internet Banking Santander.
+          arquivos é feita no Internet Banking Santander; se uma remessa cancelada já tinha sido
+          transmitida, gere o arquivo de baixa (ocorrência 02) aqui e envie-o ao banco.
         </p>
       </div>
     </div>
