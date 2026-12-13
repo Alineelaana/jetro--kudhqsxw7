@@ -5,7 +5,7 @@ import type { MesAgg } from './comparativo-mensal-pedidos-screen'
 export function exportComparativoCsv(
   agg: MesAgg[],
   ano: number,
-  filtros: { cliente: string; rca: string; marca: string },
+  filtros: { cliente: string; rca: string; marca: string; produto?: string },
 ) {
   const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
   const brl = (v: number) => v.toFixed(2).replace('.', ',')
@@ -19,6 +19,7 @@ export function exportComparativoCsv(
   if (filtros.cliente) lines.push(`Cliente;${filtros.cliente}`)
   if (filtros.rca && filtros.rca !== 'todos') lines.push(`RCA;${filtros.rca}`)
   if (filtros.marca) lines.push(`Marca;${filtros.marca}`)
+  if (filtros.produto) lines.push(`Produto aplicado;${filtros.produto}`)
   lines.push('')
   lines.push(`Mês;Pedidos ${ano};Valor ${ano};Pedidos ${ano - 1};Valor ${ano - 1};Variação % valor`)
   agg.forEach((m, i) => {

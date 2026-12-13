@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { parseOrderItems } from '@/services/sales-invoicing-flow'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -98,6 +99,7 @@ export function ComparativoMensalPedidosScreen() {
   const [cliente, setCliente] = useState('')
   const [rca, setRca] = useState('todos')
   const [marca, setMarca] = useState('')
+  const [produto, setProduto] = useState('')
   const [empresa, setEmpresa] = useState('todas')
   const [empresas, setEmpresas] = useState<{ id: string; nome: string }[]>([])
   const [rcas, setRcas] = useState<{ id: string; name: string }[]>([])
@@ -204,37 +206,78 @@ export function ComparativoMensalPedidosScreen() {
   const valorAtual = useMemo(() => agregaValor(ordersAtual, ano), [ordersAtual, ano])
   const valorAnterior = useMemo(() => agregaValor(ordersAnterior, ano - 1), [ordersAnterior, ano])
 
-  // Marca não é campo direto de sales_orders (fica no JSON items): filtro
-  // aplicado em memória sobre os pedidos carregados, sem inventar campo.
-  const marcaMatch = useCallback(
-    (o: SalesOrderRow) => {
-      const termo = marca.trim().toLowerCase()
-      if (!termo) return true
-      try {
-        const raw = (o as unknown as { items?: unknown }).items
-        const items = Array.isArray(raw) ? raw : []
-        return items.some((it) => {
-          const m = (it as Record<string, unknown>)?.['marca']
-          return String(m ?? '')
-            .toLowerCase()
-            .includes(termo)
-        })
-      } catch {
-        return true
+  // Marca e produto não são campos diretos de sales_orders (ficam no JSON
+  // items): filtros aplicados em memória sobre os pedidos carregados, sem
+  // inventar campo no banco. Cada filtro casa campos reais dos itens:
+  // marca → item.marca; produto → product_id/product_code/product_name/name/
+  // description (o que existir no item). Item sem items, com JSON malformado
+  // ou campos ausentes NÃO derruba a tela (parseOrderItems devolve [] e o
+  // pedido simplesmente não casa com o termo digitado).
+  const itemMatch = useCallback((o: SalesOrderRow, termo: string, keys: string[]) => {
+    if (!termo) return true
+    const items = parseOrderItems((o as unknown as { items?: unknown }).items)
+    return items.some((it) => {
+      const rec = it as unknown as Record<string, unknown>
+      for (const k of keys) {
+        const v = rec?.[k]
+        if (v !== undefined && v !== null && String(v).toLowerCase().includes(termo)) return true
       }
-    },
-    [marca],
+      return false
+    })
+  }, [])
+
+  const marcaMatch = useCallback(
+    (o: SalesOrderRow) => itemMatch(o, marca.trim().toLowerCase(), ['marca']),
+    [itemMatch, marca],
+  )
+
+  const produtoMatch = useCallback(
+    (o: SalesOrderRow) =>
+      itemMatch(o, produto.trim().toLowerCase(), [
+        'product_id',
+        'product_code',
+        'product_name',
+        'name',
+        'description',
+      ]),
+    [itemMatch, produto],
+  )
+
+  // Pedidos após os filtros de marca/produto (ambos em memória sobre os rows
+  // já filtrados no servidor por ano/cliente/RCA/empresa) — usados por cards,
+  // gráfico, tabela e detalhe.
+  const rowsAtualFiltradas = useMemo(
+    () => ordersAtual.filter((o) => marcaMatch(o) && produtoMatch(o)),
+    [ordersAtual, marcaMatch, produtoMatch],
+  )
+  const rowsAnteriorFiltradas = useMemo(
+    () => ordersAnterior.filter((o) => marcaMatch(o) && produtoMatch(o)),
+    [ordersAnterior, marcaMatch, produtoMatch],
+  )
+
+  const qtdAtualF = useMemo(
+    () => agregaMes(rowsAtualFiltradas, ano, 'Atual'),
+    [rowsAtualFiltradas, ano],
+  )
+  const qtdAnteriorF = useMemo(
+    () => agregaMes(rowsAnteriorFiltradas, ano - 1, 'Anterior'),
+    [rowsAnteriorFiltradas, ano],
+  )
+  const valorAtualF = useMemo(() => agregaValor(rowsAtualFiltradas, ano), [rowsAtualFiltradas, ano])
+  const valorAnteriorF = useMemo(
+    () => agregaValor(rowsAnteriorFiltradas, ano - 1),
+    [rowsAnteriorFiltradas, ano],
   )
 
   const agg: MesAgg[] = useMemo(
     () =>
       MESES.map((_, i) => ({
-        qtdAtual: qtdAtual[i],
-        valorAtual: valorAtual[i],
-        qtdAnterior: qtdAnterior[i],
-        valorAnterior: valorAnterior[i],
+        qtdAtual: qtdAtualF[i],
+        valorAtual: valorAtualF[i],
+        qtdAnterior: qtdAnteriorF[i],
+        valorAnterior: valorAnteriorF[i],
       })),
-    [qtdAtual, qtdAnterior, valorAtual, valorAnterior],
+    [qtdAtualF, qtdAnteriorF, valorAtualF, valorAnteriorF],
   )
 
   const totalAtual = agg.reduce((s, m) => s + m.valorAtual, 0)
@@ -246,18 +289,16 @@ export function ComparativoMensalPedidosScreen() {
 
   const pedidosDoMes = useMemo(() => {
     if (!detalhe) return []
-    const fonte = detalhe.ano === ano ? ordersAtual : ordersAnterior
-    return fonte
-      .filter((o) => {
-        const d = new Date(o.created)
-        return (
-          !Number.isNaN(d.getTime()) &&
-          d.getFullYear() === detalhe.ano &&
-          d.getMonth() === detalhe.mes
-        )
-      })
-      .filter(marcaMatch)
-  }, [detalhe, ordersAtual, ordersAnterior, ano, marcaMatch])
+    const fonte = detalhe.ano === ano ? rowsAtualFiltradas : rowsAnteriorFiltradas
+    return fonte.filter((o) => {
+      const d = new Date(o.created)
+      return (
+        !Number.isNaN(d.getTime()) &&
+        d.getFullYear() === detalhe.ano &&
+        d.getMonth() === detalhe.mes
+      )
+    })
+  }, [detalhe, rowsAtualFiltradas, rowsAnteriorFiltradas, ano])
 
   const semPedidos = !loading && !error && qtdTotalAtual === 0 && qtdTotalAnterior === 0
 
@@ -265,6 +306,7 @@ export function ComparativoMensalPedidosScreen() {
     setCliente('')
     setRca('todos')
     setMarca('')
+    setProduto('')
     setEmpresa('todas')
   }
 
@@ -281,7 +323,7 @@ export function ComparativoMensalPedidosScreen() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => exportComparativoCsv(agg, ano, { cliente, rca, marca })}
+            onClick={() => exportComparativoCsv(agg, ano, { cliente, rca, marca, produto })}
           >
             <Download className="mr-2 h-4 w-4" /> Exportar CSV
           </Button>
@@ -358,6 +400,15 @@ export function ComparativoMensalPedidosScreen() {
               onChange={(e) => setMarca(e.target.value)}
               placeholder="Buscar marca (itens)"
               aria-label="Marca"
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-medium">Produto</span>
+            <Input
+              value={produto}
+              onChange={(e) => setProduto(e.target.value)}
+              placeholder="Buscar produto (itens)"
+              aria-label="Produto"
             />
           </div>
           <div className="flex items-end md:col-span-5">
