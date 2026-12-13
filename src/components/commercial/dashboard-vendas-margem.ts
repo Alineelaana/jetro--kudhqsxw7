@@ -93,7 +93,7 @@ export function lucroPedido(o: PedidoMargemInput, mapa: MapaCusto): number | nul
   let custoTotal = 0
   let algumCusto = false
   for (const it of itens) {
-    const rec = it as Record<string, unknown>
+    const rec = { ...(it as object) } as Record<string, unknown>
     const custoUnit = custoNoMapa(mapa, rec?.product_id, rec?.product_code)
     if (custoUnit === null) continue
     algumCusto = true
@@ -101,6 +101,16 @@ export function lucroPedido(o: PedidoMargemInput, mapa: MapaCusto): number | nul
   }
   if (!algumCusto) return null
   return receita - custoTotal
+}
+
+// Margem % de UM pedido (lucro / total_value) — null quando a margem do
+// pedido é indeterminada (sem custo conhecido) ou o pedido não tem valor.
+export function margemPedido(o: PedidoMargemInput, mapa: MapaCusto): number | null {
+  const receita = parseNum(o.total_value)
+  if (receita === null || receita <= 0) return null
+  const l = lucroPedido(o, mapa)
+  if (l === null) return null
+  return (l / receita) * 100
 }
 
 // Margem agregada do conjunto: % = lucro / faturamento, calculada SOMENTE

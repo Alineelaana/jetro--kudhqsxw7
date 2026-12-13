@@ -35,7 +35,7 @@ import { STATUS_PEDIDO_OPTIONS, STATUS_TODOS, isStatusValido } from './comparati
 import {
   agregaMargem,
   buildMapaCusto,
-  lucroPedido,
+  margemPedido,
   type MapaCusto,
   type MargemAgregada,
 } from './dashboard-vendas-margem'
@@ -1005,7 +1005,7 @@ export function DashboardVendasScreen() {
               <TableBody>
                 {(detalhe?.pedidos ?? []).map((o) => {
                   const codigo = (o.order_number || '').trim()
-                  const lucro = lucroPedido(o, mapaCusto)
+                  const margemLinha = margemPedido(o, mapaCusto)
                   return (
                     <TableRow key={o.id}>
                       <TableCell>
@@ -1035,9 +1035,9 @@ export function DashboardVendasScreen() {
                         {brl(Number(o.total_value) || 0)}
                       </TableCell>
                       <TableCell className="text-right text-xs">
-                        {lucro.margem === null
+                        {margemLinha === null
                           ? EMPTY
-                          : `${lucro.margem.toFixed(1).replace('.', ',')}%`}
+                          : `${margemLinha.toFixed(1).replace('.', ',')}%`}
                       </TableCell>
                     </TableRow>
                   )
