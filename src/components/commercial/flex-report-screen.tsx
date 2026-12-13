@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { AlertCircle, RefreshCw, Search } from 'lucide-react'
 import { mergeTenantFilter } from '@/lib/multitenancy'
+import { FlexCharts } from './flex-charts'
 
 // Campos conforme a coleção flex_movements real (migração 0385, autodate
 // created/updated pela 0416). A tela antiga usava rca_nome/cliente/produto/
@@ -276,6 +277,8 @@ export function FlexReportScreen() {
           <AlertCircle className="h-4 w-4" /> {error}
         </div>
       )}
+
+      <FlexCharts rows={rows} />
 
       <Card>
         <CardContent className="p-0">
