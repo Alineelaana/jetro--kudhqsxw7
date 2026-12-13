@@ -153,7 +153,8 @@ export function ScreenDashboardBoletos() {
   )
   const [periodoDe, setPeriodoDe] = useState('')
   const [periodoAte, setPeriodoAte] = useState('')
-  const [statusFiltro, setStatusFiltro] = useState<string>(STATUS_FILTRO_TODOS)
+  // Filtro de status INDEPENDENTE por banco (chave = banco.key; ausente = 'todos').
+  const [statusFiltros, setStatusFiltros] = useState<Record<string, string>>({})
   const [erro, setErro] = useState<string | null>(null)
 
   // Carga: apenas leitura das coleções de boletos existentes, com isolamento
@@ -215,45 +216,48 @@ export function ScreenDashboardBoletos() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Agregação no cliente, aplicando empresa e período sobre os boletos carregados.
-  const totaisPorBanco = useMemo(() => {
-    const dentroPeriodo = (b: BoletoAgg) => {
-      if (!periodoDe && !periodoAte) return true
-      const d = campoPeriodo === 'data_vencimento' ? b.data_vencimento : b.data_emissao
-      if (!d) return false
-      if (periodoDe && d < periodoDe) return false
-      if (periodoAte && d > periodoAte) return false
-      return true
-    }
-    return boletosPorBanco.map((r) => ({
-      banco: r.banco,
-      totais: calcularTotais(
-        r.boletos.filter(
-          (b) =>
-            (empresaFiltro === 'todas' || b.empresa === empresaFiltro) &&
-            dentroPeriodo(b) &&
-            (statusFiltro === STATUS_FILTRO_TODOS || grupoDeStatus(b.status) === statusFiltro),
-        ),
-      ),
-    }))
-  }, [boletosPorBanco, empresaFiltro, campoPeriodo, periodoDe, periodoAte, statusFiltro])
+  const dentroPeriodo = (b: BoletoAgg) => {
+    if (!periodoDe && !periodoAte) return true
+    const d = campoPeriodo === 'data_vencimento' ? b.data_vencimento : b.data_emissao
+    if (!d) return false
+    if (periodoDe && d < periodoDe) return false
+    if (periodoAte && d > periodoAte) return false
+    return true
+  }
 
-  const consolidado = useMemo(() => {
-    const base = calcularTotais([])
-    const porStatus = base.porStatus
-    for (const t of totaisPorBanco) {
-      for (const s of STATUS_ORDER) {
-        porStatus[s.key].quantidade += t.totais.porStatus[s.key].quantidade
-        porStatus[s.key].valor += t.totais.porStatus[s.key].valor
-      }
-    }
-    return {
-      porStatus,
-      valorEmAberto: totaisPorBanco.reduce((acc, t) => acc + t.totais.valorEmAberto, 0),
-      valorLiquidado: totaisPorBanco.reduce((acc, t) => acc + t.totais.valorLiquidado, 0),
-      quantidadeTotal: totaisPorBanco.reduce((acc, t) => acc + t.totais.quantidadeTotal, 0),
-    }
-  }, [totaisPorBanco])
+  // Empresa + período são GLOBAIS: aplicados a todos os bancos (AND).
+  const aplicaEmpresaPeriodo = (b: BoletoAgg) =>
+    (empresaFiltro === 'todas' || b.empresa === empresaFiltro) && dentroPeriodo(b)
+
+  // Agregação por banco: empresa e período são globais, mas o filtro de STATUS
+  // é INDEPENDENTE por banco — mudar o status de um banco não afeta os demais.
+  const totaisPorBanco = useMemo(
+    () =>
+      boletosPorBanco.map((r) => {
+        const statusDoBanco = statusFiltros[r.banco.key] ?? STATUS_FILTRO_TODOS
+        return {
+          banco: r.banco,
+          statusFiltro: statusDoBanco,
+          totais: calcularTotais(
+            r.boletos.filter(
+              (b) =>
+                aplicaEmpresaPeriodo(b) &&
+                (statusDoBanco === STATUS_FILTRO_TODOS ||
+                  grupoDeStatus(b.status) === statusDoBanco),
+            ),
+          ),
+        }
+      }),
+    [boletosPorBanco, empresaFiltro, campoPeriodo, periodoDe, periodoAte, statusFiltros],
+  )
+
+  // Consolidado: visão COMPLETA (todos os status de todos os bancos). Considera
+  // empresa e período, mas IGNORA os filtros de status por banco — o filtro é
+  // "por banco", cada banco tem o seu.
+  const consolidado = useMemo(
+    () => calcularTotais(boletosPorBanco.flatMap((r) => r.boletos.filter(aplicaEmpresaPeriodo))),
+    [boletosPorBanco, empresaFiltro, campoPeriodo, periodoDe, periodoAte],
+  )
 
   const maxQtdConsolidado = Math.max(
     1,
@@ -311,7 +315,7 @@ export function ScreenDashboardBoletos() {
 
       {/* Filtros */}
       <Card>
-        <CardContent className="grid gap-3 py-4 md:grid-cols-5">
+        <CardContent className="grid gap-3 py-4 md:grid-cols-4">
           <div className="grid gap-1.5">
             <Label htmlFor="dash-boletos-empresa">Empresa</Label>
             <Select value={empresaFiltro} onValueChange={setEmpresaFiltro}>
@@ -344,22 +348,6 @@ export function ScreenDashboardBoletos() {
             </Select>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="dash-boletos-status">Status</Label>
-            <Select value={statusFiltro} onValueChange={setStatusFiltro}>
-              <SelectTrigger id="dash-boletos-status" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={STATUS_FILTRO_TODOS}>Todos os status</SelectItem>
-                {OPCOES_STATUS_FILTRO.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
             <Label htmlFor="dash-boletos-de">De</Label>
             <Input
               id="dash-boletos-de"
@@ -382,81 +370,101 @@ export function ScreenDashboardBoletos() {
 
       {/* Cards por banco + consolidado */}
       <div className="grid gap-4 lg:grid-cols-2">
-        {totaisPorBanco.map(({ banco, totais: t }) => {
+        {totaisPorBanco.map(({ banco, statusFiltro, totais: t }) => {
           const maxQtd = Math.max(1, ...STATUS_ORDER.map((s) => t.porStatus[s.key].quantidade))
           const semBoletos = t.quantidadeTotal === 0
           return (
-            <Link
-              key={banco.key}
-              to={banco.rotaHistorico}
-              className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`Abrir histórico de remessas do ${banco.nome}`}
-            >
-              <Card className="h-full transition-shadow hover:shadow-md">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Landmark className="h-4 w-4 text-muted-foreground" />
-                    {banco.nome} ({banco.codigo})
-                  </CardTitle>
+            <Card key={banco.key} className="h-full transition-shadow hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Landmark className="h-4 w-4 text-muted-foreground" />
+                  {banco.nome} ({banco.codigo})
+                </CardTitle>
+                <Link
+                  to={banco.rotaHistorico}
+                  className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Abrir histórico de remessas do ${banco.nome}`}
+                >
                   <Badge variant="outline" className="shrink-0 gap-1">
                     {t.quantidadeTotal} boletos
                     <ArrowRight className="h-3 w-3" />
                   </Badge>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div className="rounded-md border p-2">
-                      <p className="text-xs text-muted-foreground">Valor em aberto</p>
-                      <p className="font-semibold">{brl(t.valorEmAberto)}</p>
-                    </div>
-                    <div className="rounded-md border p-2">
-                      <p className="text-xs text-muted-foreground">Valor liquidado</p>
-                      <p className="font-semibold">{brl(t.valorLiquidado)}</p>
-                    </div>
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`dash-boletos-status-${banco.key}`}>
+                    Status — filtro deste banco
+                  </Label>
+                  <Select
+                    value={statusFiltro}
+                    onValueChange={(v) => setStatusFiltros((prev) => ({ ...prev, [banco.key]: v }))}
+                  >
+                    <SelectTrigger id={`dash-boletos-status-${banco.key}`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={STATUS_FILTRO_TODOS}>Todos os status</SelectItem>
+                      {OPCOES_STATUS_FILTRO.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-md border p-2">
+                    <p className="text-xs text-muted-foreground">Valor em aberto</p>
+                    <p className="font-semibold">{brl(t.valorEmAberto)}</p>
                   </div>
-                  <div className="space-y-1.5">
-                    {STATUS_ORDER.map((s) => {
-                      const item = t.porStatus[s.key]
-                      if (semBoletos && item.quantidade === 0) return null
-                      const cor =
-                        s.key === 'liquidado'
-                          ? 'bg-emerald-500'
-                          : s.key === 'rejeitado'
-                            ? 'bg-red-500'
-                            : s.key === 'baixado' || s.key === 'cancelado'
-                              ? 'bg-amber-500'
-                              : 'bg-primary'
-                      return (
-                        <div key={s.key} className="flex items-center gap-2 text-xs">
-                          <Badge variant={s.badge} className="w-20 shrink-0 justify-center">
-                            {s.curto}
-                          </Badge>
-                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={`h-full rounded-full ${cor}`}
-                              style={{
-                                width: `${Math.round((item.quantidade / maxQtd) * 100)}%`,
-                              }}
-                            />
-                          </div>
-                          <span className="w-8 text-right font-medium tabular-nums">
-                            {item.quantidade}
-                          </span>
-                          <span className="w-24 text-right tabular-nums text-muted-foreground">
-                            {brl(item.valor)}
-                          </span>
+                  <div className="rounded-md border p-2">
+                    <p className="text-xs text-muted-foreground">Valor liquidado</p>
+                    <p className="font-semibold">{brl(t.valorLiquidado)}</p>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  {STATUS_ORDER.map((s) => {
+                    const item = t.porStatus[s.key]
+                    if (semBoletos && item.quantidade === 0) return null
+                    const cor =
+                      s.key === 'liquidado'
+                        ? 'bg-emerald-500'
+                        : s.key === 'rejeitado'
+                          ? 'bg-red-500'
+                          : s.key === 'baixado' || s.key === 'cancelado'
+                            ? 'bg-amber-500'
+                            : 'bg-primary'
+                    return (
+                      <div key={s.key} className="flex items-center gap-2 text-xs">
+                        <Badge variant={s.badge} className="w-20 shrink-0 justify-center">
+                          {s.curto}
+                        </Badge>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={`h-full rounded-full ${cor}`}
+                            style={{
+                              width: `${Math.round((item.quantidade / maxQtd) * 100)}%`,
+                            }}
+                          />
                         </div>
-                      )
-                    })}
-                  </div>
-                  {semBoletos && (
-                    <p className="text-xs text-muted-foreground">
-                      Nenhum boleto neste filtro — ver Remessa e Histórico do banco.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
+                        <span className="w-8 text-right font-medium tabular-nums">
+                          {item.quantidade}
+                        </span>
+                        <span className="w-24 text-right tabular-nums text-muted-foreground">
+                          {brl(item.valor)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {semBoletos && (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum boleto neste filtro — ver Remessa e Histórico do banco.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
           )
         })}
 
@@ -509,8 +517,9 @@ export function ScreenDashboardBoletos() {
             </div>
             <p className="text-xs text-muted-foreground">
               "Valor em aberto" soma boletos gerados/pendentes e rejeitados (ainda sem baixa no
-              banco). Os filtros de período (vencimento ou emissão) e de status são combinados e
-              restringem todos os números desta tela.
+              banco). Os filtros de empresa e período restringem todos os números da tela; o filtro
+              de status é por banco (cada card tem o seu) e o consolidado ignora esses filtros,
+              mostrando sempre a visão completa.
             </p>
           </CardContent>
         </Card>
