@@ -67,6 +67,8 @@ interface StatusDef {
   emAberto: boolean
 }
 
+const STATUS_FILTRO_TODOS = 'todos'
+
 const STATUS_ORDER: StatusDef[] = [
   {
     key: 'gerado',
@@ -81,6 +83,9 @@ const STATUS_ORDER: StatusDef[] = [
   { key: 'cancelado', label: 'Cancelados', curto: 'Cancel.', badge: 'secondary', emAberto: false },
   { key: 'outros', label: 'Outros status', curto: 'Outros', badge: 'outline', emAberto: true },
 ]
+
+/** Opções do filtro de Status — mesmos grupos da agregação por status. */
+const OPCOES_STATUS_FILTRO = STATUS_ORDER.map((s) => ({ value: s.key, label: s.label }))
 
 function brl(value: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
@@ -148,6 +153,7 @@ export function ScreenDashboardBoletos() {
   )
   const [periodoDe, setPeriodoDe] = useState('')
   const [periodoAte, setPeriodoAte] = useState('')
+  const [statusFiltro, setStatusFiltro] = useState<string>(STATUS_FILTRO_TODOS)
   const [erro, setErro] = useState<string | null>(null)
 
   // Carga: apenas leitura das coleções de boletos existentes, com isolamento
@@ -223,11 +229,14 @@ export function ScreenDashboardBoletos() {
       banco: r.banco,
       totais: calcularTotais(
         r.boletos.filter(
-          (b) => (empresaFiltro === 'todas' || b.empresa === empresaFiltro) && dentroPeriodo(b),
+          (b) =>
+            (empresaFiltro === 'todas' || b.empresa === empresaFiltro) &&
+            dentroPeriodo(b) &&
+            (statusFiltro === STATUS_FILTRO_TODOS || grupoDeStatus(b.status) === statusFiltro),
         ),
       ),
     }))
-  }, [boletosPorBanco, empresaFiltro, campoPeriodo, periodoDe, periodoAte])
+  }, [boletosPorBanco, empresaFiltro, campoPeriodo, periodoDe, periodoAte, statusFiltro])
 
   const consolidado = useMemo(() => {
     const base = calcularTotais([])
@@ -302,7 +311,7 @@ export function ScreenDashboardBoletos() {
 
       {/* Filtros */}
       <Card>
-        <CardContent className="grid gap-3 py-4 md:grid-cols-4">
+        <CardContent className="grid gap-3 py-4 md:grid-cols-5">
           <div className="grid gap-1.5">
             <Label htmlFor="dash-boletos-empresa">Empresa</Label>
             <Select value={empresaFiltro} onValueChange={setEmpresaFiltro}>
@@ -331,6 +340,22 @@ export function ScreenDashboardBoletos() {
               <SelectContent>
                 <SelectItem value="data_vencimento">Data de vencimento</SelectItem>
                 <SelectItem value="data_emissao">Data de emissão</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="dash-boletos-status">Status</Label>
+            <Select value={statusFiltro} onValueChange={setStatusFiltro}>
+              <SelectTrigger id="dash-boletos-status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={STATUS_FILTRO_TODOS}>Todos os status</SelectItem>
+                {OPCOES_STATUS_FILTRO.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    {s.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -484,7 +509,8 @@ export function ScreenDashboardBoletos() {
             </div>
             <p className="text-xs text-muted-foreground">
               "Valor em aberto" soma boletos gerados/pendentes e rejeitados (ainda sem baixa no
-              banco). O filtro de período considera a data escolhida (vencimento ou emissão).
+              banco). Os filtros de período (vencimento ou emissão) e de status são combinados e
+              restringem todos os números desta tela.
             </p>
           </CardContent>
         </Card>
