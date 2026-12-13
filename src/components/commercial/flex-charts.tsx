@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
@@ -16,7 +16,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { BarChart3, TrendingUp } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
+import {
+  DialogVisualizacaoDocumento,
+  type DocumentoConsulta,
+} from '@/components/comissao/comissao-analitica-dialogs'
 
 // Gráficos do Relatório de FLEX — mesmo padrão do Dashboard de Boletos
 // (screen-dashboard-boletos.tsx): barras em CSS puro, sem biblioteca de
@@ -132,6 +138,33 @@ function labelMes(chave: string): string {
 export function FlexCharts({ rows }: { rows: FlexChartRow[] }) {
   const { marcas, meses } = useMemo(() => agregacoes(rows), [rows])
   const [detalhe, setDetalhe] = useState<TipoDetalhe>(null)
+  // Consulta do pedido para o DialogVisualizacaoDocumento (mesmo padrão da
+  // Comissão Analítica): busca sales_orders por order_number e abre o mesmo
+  // dialog de documento usado lá — a tela de origem permanece montada, então
+  // filtros, página, seleção e rolagem do relatório ficam preservados.
+  const [documento, setDocumento] = useState<DocumentoConsulta | null>(null)
+  const [dialogPedidoAberto, setDialogPedidoAberto] = useState(false)
+  const [buscandoPedido, setBuscandoPedido] = useState<string | null>(null)
+
+  const abrirPedido = useCallback(async (numeroPedido: string) => {
+    const codigo = numeroPedido.trim()
+    if (!codigo) return
+    setBuscandoPedido(codigo)
+    let dados: Record<string, unknown> | null = null
+    try {
+      dados = (await pb
+        .collection('sales_orders')
+        .getFirstListItem(`order_number = "${codigo.replace(/"/g, '\\"')}"`)) as Record<
+        string,
+        unknown
+      >
+    } catch {
+      // Pedido não encontrado: abre o dialog com as informações disponíveis
+    }
+    setDocumento({ tipo: 'pedido', codigo, dados })
+    setDialogPedidoAberto(true)
+    setBuscandoPedido(null)
+  }, [])
 
   const maxAbsMarca = Math.max(1, ...marcas.map((m) => Math.abs(m.total)))
   const maxAbsMes = Math.max(1, ...meses.flatMap((m) => [m.criado, m.gasto]))
@@ -288,7 +321,18 @@ export function FlexCharts({ rows }: { rows: FlexChartRow[] }) {
       <FlexDetailDialog
         detalhe={detalhe}
         movimentos={movimentosDetalhe}
+        buscandoPedido={buscandoPedido}
+        onAbrirPedido={(numero) => void abrirPedido(numero)}
         onClose={() => setDetalhe(null)}
+      />
+
+      {/* Mesmo dialog de documento da Comissão Analítica: consulta o pedido em
+          sales_orders e exibe os dados — a tela de origem fica montada, então
+          filtros, página e rolagem do relatório permanecem preservados. */}
+      <DialogVisualizacaoDocumento
+        documento={documento}
+        open={dialogPedidoAberto}
+        onOpenChange={setDialogPedidoAberto}
       />
     </div>
   )
@@ -298,12 +342,36 @@ export function FlexCharts({ rows }: { rows: FlexChartRow[] }) {
 function FlexDetailDialog({
   detalhe,
   movimentos,
+  buscandoPedido,
+  onAbrirPedido,
   onClose,
 }: {
   detalhe: TipoDetalhe
   movimentos: FlexChartRow[]
+  /** Número do pedido em consulta (loading) — desabilita o botão da linha. */
+  buscandoPedido: string | null
+  /** Abre o pedido da linha com o mesmo dialog de documento da Comissão Analítica. */
+  onAbrirPedido: (numeroPedido: string) => void
   onClose: () => void
 }) {
+  const pedidoComAcao = (numero: string | undefined): React.ReactNode => {
+    const codigo = (numero || '').trim()
+    // Sem pedido na linha: sem ação (célula muda, mas nada clicável nem quebra).
+    if (!codigo) return EMPTY
+    return (
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0 py-0 text-xs underline-offset-2"
+        disabled={buscandoPedido === codigo}
+        onClick={() => onAbrirPedido(codigo)}
+        aria-label={`Abrir pedido ${codigo}`}
+      >
+        {buscandoPedido === codigo ? 'Abrindo…' : codigo}
+      </Button>
+    )
+  }
   const totais = useMemo(() => {
     let criado = 0
     let gasto = 0
@@ -353,7 +421,7 @@ function FlexDetailDialog({
                   <TableCell className="whitespace-nowrap">
                     {r.created ? new Date(r.created).toLocaleDateString('pt-BR') : SEM_DATA}
                   </TableCell>
-                  <TableCell>{r.pedido_huram || EMPTY}</TableCell>
+                  <TableCell>{pedidoComAcao(r.pedido_huram)}</TableCell>
                   <TableCell>{r.cliente_name || EMPTY}</TableCell>
                   <TableCell>{r.rca_name || EMPTY}</TableCell>
                   <TableCell>{r.produto_descricao || EMPTY}</TableCell>
