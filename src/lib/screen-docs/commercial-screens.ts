@@ -54,6 +54,60 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     },
   },
 
+  '/admin/comercial/relatorio-flex': {
+    route: '/admin/comercial/relatorio-flex',
+    title: 'Relatório de FLEX',
+    moduleGroup: 'Comercial',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-13',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Consultar os movimentos do ledger de FLEX (créditos e débitos por pedido/cliente/produto) com totais do período, por empresa ativa.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Filtros no servidor: período (data inicial/final), RCA/Vendedor (select alimentado por flex_accounts), cliente, produto, marca e fornecedor.\n- Cards de resumo: quantidade de movimentos do filtro (totalItems), FLEX criado (valores positivos) e FLEX gasto (valores negativos) da página atual.\n- Tabela paginada (100 linhas/página) com data, pedido, cliente, RCA, produto, marca, fornecedor, tipo e valor.\n- Botões Atualizar e Limpar filtros.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Todos os filtros são enviados ao servidor (PocketBase filtra no banco); os cards usam totalItems do servidor para a contagem e os valores somados refletem a página exibida.\n- Sinal do campo valor_flex define natureza do movimento: positivo = FLEX criado, negativo = FLEX gasto.\n- Os campos consultados são os reais da coleção flex_movements (rca_id/rca_name, cliente_name, produto_descricao, marca, fornecedor, type, valor_flex, created autodate da migração 0416); os nomes antigos rca_nome/cliente/produto/tipo/valor não existem e não são usados.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. A tela consulta flex_movements via getList com filtro composto (filtros do usuário && isolamento por empresa) e flex_accounts para as opções de RCA.\n2. O usuário aplica filtros; a consulta volta a página 1 e a tabela/totais são recalculados.\n3. Paginação Anterior/Próxima refaz a consulta mantendo os filtros.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: flex_movements (ledger, migração 0385 + autodate 0416) e flex_accounts (opções de RCA).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Saldo FLEX (/admin/comercial/saldo-flex) e o limite por empresa via /backend/v1/erp/flex-config.\n- Pedido de Venda gera os movimentos de FLEX (reserva/conversão/estorno).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Item de menu e rota para perfis autorizados em canViewSales(role); consulta sempre isolada pela(s) empresa(s) do usuário via mergeTenantFilter (SUP sem restrição).',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente FlexReportScreen; mergeTenantFilter de src/lib/multitenancy; client PocketBase (pb).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha na consulta exibe aviso de erro na tela com corpo vazio; falha ao carregar flex_accounts apenas esvazia as opções de RCA.',
+    },
+  },
+
   '/admin/comercial/clientes': {
     route: '/admin/comercial/clientes',
     title: 'Cadastro Oficial de Clientes',
