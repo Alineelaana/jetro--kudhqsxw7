@@ -232,11 +232,6 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
     (item) => isFavorite(item.route) && canAccessEntry(item),
   )
 
-  // Referências para os containers de scroll do sidebar
-  const expandedNavRef = useRef<HTMLElement>(null)
-  const railNavRef = useRef<HTMLElement>(null)
-  const flyoutNavRef = useRef<HTMLDivElement>(null)
-
   // Guardar posição de scroll do sidebar entre renderizações e navegações
   const savedScrollRef = useRef<{
     expanded: number
@@ -359,6 +354,11 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
     }
     return null
   }, [railFlyoutArea])
+
+  // Referências para os containers de scroll do sidebar
+  const expandedNavRef = useRef<HTMLElement>(null)
+  const railNavRef = useRef<HTMLElement>(null)
+  const flyoutNavRef = useRef<HTMLDivElement>(null)
 
   const renderItem = (item: MenuEntry) => {
     const isChildActive = item.children
