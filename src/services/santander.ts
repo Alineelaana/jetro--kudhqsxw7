@@ -216,10 +216,38 @@ async function getTitulosEmRemessaAtivaSantander(): Promise<Set<string>> {
 }
 
 /**
+ * IDs dos títulos cujo boleto Santander foi ENCERRADO pelo retorno CNAB
+ * (liquidado ou baixado) — saem da seleção da remessa; e dos títulos cujo
+ * boleto foi REJEITADO — voltam à seleção para nova remessa (o banco nunca
+ * registrou a cobrança). Usado por getTitulosParaRemessaSantander.
+ */
+async function getTitulosRetornoEncerradosSantander(): Promise<{
+  liquidadosBaixados: Set<string>
+}> {
+  const liquidadosBaixados = new Set<string>()
+  try {
+    const merged = mergeTenantFilter('empresa', "status = 'liquidado' || status = 'baixado'")
+    const list = (await pb.collection(BOLETOS_COLLECTION).getFullList({
+      filter: merged || undefined,
+      fields: 'titulo_id,status',
+    })) as unknown as Array<{ titulo_id?: string; status?: string }>
+    for (const b of list || []) {
+      const tid = String(b.titulo_id || '')
+      if (!tid) continue
+      if (b.status === 'liquidado' || b.status === 'baixado') liquidadosBaixados.add(tid)
+    }
+  } catch {
+    // Falha ao carregar boletos não derruba a carga da tela: lista tudo em aberto.
+  }
+  return { liquidadosBaixados }
+}
+
+/**
  * Lista títulos EM ABERTO aptos à remessa Santander da empresa logada
  * (coleção financeira real: financial_receivables). Exclui liquidados/cancelados
  * e os títulos já inclusos em remessa ATIVA (gerada/transmitida) — os de remessa
- * CANCELADA voltam a aparecer. Enriquecido com a chave da NF-e (extraída de
+ * CANCELADA e os de boleto REJEITADO no retorno voltam a aparecer.
+ * Enriquecido com a chave da NF-e (extraída de
  * observacoes) e o CNPJ do sacado (buscado pelo client_id na coleção partners) —
  * MESMO fluxo validado pelo usuário no Daycoval (registro tipo 1 posições 183–196 e tipo 4).
  */
@@ -228,6 +256,10 @@ export async function getTitulosParaRemessaSantander(): Promise<TituloRemessaSan
     'empresa',
     "status != 'recebido' && status != 'pago' && status != 'cancelado' && status != 'liquidado'",
   )
+  // Boletos liquidados/baixados/rejeitados pelo retorno CNAB: os títulos dos
+  // LIQUIDADOS e BAIXADOS saem da seleção (recebível já em 'recebido' ou
+  // boleto encerrado); os dos REJEITADOS voltam a ser selecionáveis.
+  const ocupadosRetorno = await getTitulosRetornoEncerradosSantander()
   const [list, ocupados] = await Promise.all([
     pb.collection('financial_receivables').getFullList({
       filter: merged || undefined,
@@ -241,6 +273,7 @@ export async function getTitulosParaRemessaSantander(): Promise<TituloRemessaSan
 
   return list
     .filter((r) => !ocupados.has(String(r.id)))
+    .filter((r) => !ocupadosRetorno.liquidadosBaixados.has(String(r.id)))
     .map((r) => {
       const clientId = String(r.client_id || '')
       return {
