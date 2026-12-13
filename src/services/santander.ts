@@ -198,12 +198,24 @@ async function getCnpjsPorClientIds(clientIds: string[]): Promise<Record<string,
 async function getTitulosEmRemessaAtivaSantander(): Promise<Set<string>> {
   try {
     const merged = mergeTenantFilter('empresa', "status = 'gerada' || status = 'transmitida'")
-    const remessas = (await pb.collection(REMESSA_COLLECTION).getFullList({
-      filter: merged || undefined,
-      fields: 'titulos',
-    })) as unknown as Array<{ titulos?: Array<{ id?: string }> }>
+    const [remessas, boletos] = await Promise.all([
+      pb.collection(REMESSA_COLLECTION).getFullList({
+        filter: merged || undefined,
+        fields: 'titulos',
+      }) as unknown as Promise<Array<{ id?: string; titulos?: Array<{ id?: string }> }>>,
+      pb.collection(BOLETOS_COLLECTION).getFullList({
+        filter: mergeTenantFilter('empresa', "status = 'rejeitado'") || undefined,
+        fields: 'remessa_id,titulo_id',
+      }) as unknown as Promise<Array<{ remessa_id?: string; titulo_id?: string }>>,
+    ])
+    // Remessas ativas: boletos REJEITADOS pelo retorno não seguram mais a
+    // remessa — o título volta à seleção para nova remessa.
+    const remessasRejeitadas = new Set(
+      (boletos || []).filter((b) => b?.remessa_id).map((b) => String(b.remessa_id)),
+    )
     const ids = new Set<string>()
     for (const r of remessas || []) {
+      if (r?.id && remessasRejeitadas.has(String(r.id))) continue
       for (const t of r.titulos || []) {
         if (t?.id) ids.add(String(t.id))
       }
