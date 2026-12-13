@@ -23,11 +23,11 @@ import {
 import { AlertCircle, RefreshCw, Search } from 'lucide-react'
 import { mergeTenantFilter } from '@/lib/multitenancy'
 
-// Campos conforme a coleção flex_movements real (migração 0385).
-// A tela antiga usava rca_nome/cliente/produto/tipo/valor — campos que não
-// existem na coleção, o que esvaziava colunas e filtros. Tipo e valor vêm
-// mapeados para type/valor_flex; marca/fornecedor existem desde a 0385 e os
-// seus filtros ficam NO CLIENTE (só página de 100 por vez é carregada).
+// Campos conforme a coleção flex_movements real (migração 0385, autodate
+// created/updated pela 0416). A tela antiga usava rca_nome/cliente/produto/
+// tipo/valor — campos que não existem na coleção, o que esvaziava colunas e
+// filtros. Todos os filtros vão ao servidor ( PocketBase filtra no banco);
+// os totais e a contagem refletem a consulta inteira (totalItems/páginas).
 interface FlexMovementRow {
   id: string
   created: string
@@ -56,14 +56,13 @@ export function FlexReportScreen() {
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
   const [pageCount, setPageCount] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
+  const [rcas, setRcas] = useState<{ id: string; name: string }[]>([])
 
   // filtros
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [rca, setRca] = useState('todos')
-  const [supervisor, setSupervisor] = useState('todos')
-  const [coordenador, setCoordenador] = useState('todos')
-  const [gerente, setGerente] = useState('todos')
   const [cliente, setCliente] = useState('')
   const [produto, setProduto] = useState('')
   const [marca, setMarca] = useState('')
@@ -75,19 +74,23 @@ export function FlexReportScreen() {
       setError('')
       try {
         const filters: string[] = []
-        if (from) filters.push(`created>="${from} 00:00:00"`)
-        if (to) filters.push(`created<="${to} 23:59:59"`)
+        // created/updated autodate adicionados à flex_movements pela migração
+        // 0416 — antes disso qualquer filtro por created dava 400 no vivo.
+        if (from) filters.push(`created>="${from} 00:00:00.000Z"`)
+        if (to) filters.push(`created<="${to} 23:59:59.999Z"`)
         if (rca !== 'todos') filters.push(`rca_id="${rca}"`)
-        const filter = mergeTenantFilter('empresa', filters.join(' && '))
+        if (cliente) filters.push(`cliente_name~"${cliente}"`)
+        if (produto) filters.push(`produto_descricao~"${produto}"`)
+        if (marca) filters.push(`marca~"${marca}"`)
+        if (fornecedor) filters.push(`fornecedor~"${fornecedor}"`)
+        const filter = mergeTenantFilter('empresa_id', filters.join(' && '))
         const list = await pb
           .collection('flex_movements')
-          .getList<FlexMovementRow>(targetPage, 100, {
-            filter,
-            sort: '-created',
-          })
+          .getList<FlexMovementRow>(targetPage, 100, { filter })
         setRows(list.items as unknown as FlexMovementRow[])
         setPage(list.page)
         setPageCount(list.totalPages)
+        setTotalItems(list.totalItems)
       } catch {
         setError('Não foi possível carregar os movimentos de FLEX.')
         setRows([])
@@ -95,56 +98,54 @@ export function FlexReportScreen() {
         setLoading(false)
       }
     },
-    [from, to, rca],
+    [from, to, rca, cliente, produto, marca, fornecedor],
   )
 
   useEffect(() => {
     void fetchRows(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, rca])
+  }, [from, to, rca, cliente, produto, marca, fornecedor])
 
-  const clientes = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.cliente).filter(Boolean))).sort(),
-    [rows],
-  )
-  const rcas = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.rca_nome).filter(Boolean))).sort(),
-    [rows],
-  )
-
-  const filtered = useMemo(() => {
-    return rows.filter((r) => {
-      if (rca !== 'todos' && r.rca_nome !== rca) return false
-      if (supervisor !== 'todos' && r.rca_nome !== supervisor) return false
-      if (coordenador !== 'todos' && r.rca_nome !== coordenador) return false
-      if (gerente !== 'todos' && r.rca_nome !== gerente) return false
-      if (cliente && !(r.cliente || '').toLowerCase().includes(cliente.toLowerCase())) return false
-      if (produto && !(r.produto || '').toLowerCase().includes(produto.toLowerCase())) return false
-      if (marca && !(r.marca || '').toLowerCase().includes(marca.toLowerCase())) return false
-      if (fornecedor && !(r.fornecedor || '').toLowerCase().includes(fornecedor.toLowerCase()))
-        return false
-      return true
-    })
-  }, [rows, rca, supervisor, coordenador, gerente, cliente, produto, marca, fornecedor])
+  // Opções do select de RCA: cadastro de contas FLEX (id + nome), com
+  // isolamento por empresa — o filtro server-side usa rca_id.
+  useEffect(() => {
+    let ativo = true
+    pb.collection('flex_accounts')
+      .getFullList<{ rca_id: string; rca_name: string }>({
+        filter: mergeTenantFilter('empresa_id'),
+        sort: 'rca_name',
+      })
+      .then((res) => {
+        if (!ativo) return
+        const vistos = new Map<string, string>()
+        for (const a of res as unknown as { rca_id: string; rca_name: string }[]) {
+          if (a.rca_id && !vistos.has(a.rca_id)) vistos.set(a.rca_id, a.rca_name || a.rca_id)
+        }
+        setRcas(Array.from(vistos, ([id, name]) => ({ id, name })))
+      })
+      .catch(() => {
+        if (ativo) setRcas([])
+      })
+    return () => {
+      ativo = false
+    }
+  }, [])
 
   const totais = useMemo(() => {
     let criado = 0
     let gasto = 0
-    for (const r of filtered) {
-      const v = Number(r.valor) || 0
+    for (const r of rows) {
+      const v = Number(r.valor_flex) || 0
       if (v > 0) criado += v
       else gasto += Math.abs(v)
     }
     return { criado, gasto }
-  }, [filtered])
+  }, [rows])
 
   const clearFilters = () => {
     setFrom('')
     setTo('')
     setRca('todos')
-    setSupervisor('todos')
-    setCoordenador('todos')
-    setGerente('todos')
     setCliente('')
     setProduto('')
     setMarca('')
@@ -193,57 +194,9 @@ export function FlexReportScreen() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos</SelectItem>
-                {rcas.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <span className="text-xs font-medium">Supervisor</span>
-            <Select value={supervisor} onValueChange={setSupervisor}>
-              <SelectTrigger aria-label="Supervisor">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                {rcas.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <span className="text-xs font-medium">Coordenador</span>
-            <Select value={coordenador} onValueChange={setCoordenador}>
-              <SelectTrigger aria-label="Coordenador">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                {rcas.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <span className="text-xs font-medium">Gerente</span>
-            <Select value={gerente} onValueChange={setGerente}>
-              <SelectTrigger aria-label="Gerente">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos</SelectItem>
-                {rcas.map((n) => (
-                  <SelectItem key={n} value={n}>
-                    {n}
+                {rcas.map((opt) => (
+                  <SelectItem key={opt.id} value={opt.id}>
+                    {opt.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -297,7 +250,7 @@ export function FlexReportScreen() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Movimentos no período</p>
-            <p className="text-2xl font-semibold">{filtered.length}</p>
+            <p className="text-2xl font-semibold">{totalItems}</p>
           </CardContent>
         </Card>
         <Card>
@@ -344,7 +297,7 @@ export function FlexReportScreen() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.length === 0 ? (
+                {rows.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={9}
@@ -354,28 +307,28 @@ export function FlexReportScreen() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((r) => (
+                  rows.map((r) => (
                     <TableRow key={r.id}>
                       <TableCell>
                         {r.created ? new Date(r.created).toLocaleDateString('pt-BR') : EMPTY}
                       </TableCell>
-                      <TableCell>{r.order_id || EMPTY}</TableCell>
-                      <TableCell>{r.cliente || EMPTY}</TableCell>
-                      <TableCell>{r.rca_nome || EMPTY}</TableCell>
-                      <TableCell>{r.produto || EMPTY}</TableCell>
+                      <TableCell>{r.pedido_huram || EMPTY}</TableCell>
+                      <TableCell>{r.cliente_name || EMPTY}</TableCell>
+                      <TableCell>{r.rca_name || EMPTY}</TableCell>
+                      <TableCell>{r.produto_descricao || EMPTY}</TableCell>
                       <TableCell>{r.marca || EMPTY}</TableCell>
                       <TableCell>{r.fornecedor || EMPTY}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{r.tipo || EMPTY}</Badge>
+                        <Badge variant="outline">{r.type || EMPTY}</Badge>
                       </TableCell>
                       <TableCell
                         className={
-                          Number(r.valor) > 0
+                          Number(r.valor_flex) > 0
                             ? 'text-right font-medium text-emerald-600'
                             : 'text-right font-medium text-red-600'
                         }
                       >
-                        {brl(Number(r.valor) || 0)}
+                        {brl(Number(r.valor_flex) || 0)}
                       </TableCell>
                     </TableRow>
                   ))

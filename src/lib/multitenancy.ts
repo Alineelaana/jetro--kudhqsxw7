@@ -8,7 +8,7 @@ export const ADMIN_EMAIL = 'alineelaana@gmail.com'
 /**
  * Mapeamento das coleções operacionais e o nome do campo de isolamento (empresa ou company)
  */
-export const TENANT_COLLECTIONS: Record<string, 'company' | 'empresa'> = {
+export const TENANT_COLLECTIONS: Record<string, 'company' | 'empresa' | 'empresa_id'> = {
   // Campo "company"
   sales_orders: 'company',
   sales_invoices: 'company',
@@ -133,7 +133,7 @@ export function getCurrentUserTenant(user?: Record<string, unknown> | null): Ten
  *   garantindo que nenhuma informação operacional vaze na camada de aplicação.
  */
 export function getTenantFilter(
-  fieldName: 'company' | 'empresa' = 'company',
+  fieldName: 'company' | 'empresa' | 'empresa_id' = 'company',
   user?: Record<string, unknown> | null,
 ): string | undefined {
   const { isSup, empresasIds, hasMissingOrgBinding } = getCurrentUserTenant(user)
@@ -160,7 +160,7 @@ export function getTenantFilter(
  * Mescla com segurança um filtro de consulta existente com o filtro de isolamento de empresa.
  */
 export function mergeTenantFilter(
-  fieldName: 'company' | 'empresa' = 'company',
+  fieldName: 'company' | 'empresa' | 'empresa_id' = 'company',
   existingFilter?: string,
   user?: Record<string, unknown> | null,
 ): string | undefined {
@@ -195,7 +195,7 @@ export function mergeCollectionTenantFilter(
  */
 export function withTenantData<T extends Record<string, unknown>>(
   data: T,
-  fieldName: 'company' | 'empresa' = 'company',
+  fieldName: 'company' | 'empresa' | 'empresa_id' = 'company',
   user?: Record<string, unknown> | null,
 ): T {
   const { empresaId, filialId } = getCurrentUserTenant(user)
