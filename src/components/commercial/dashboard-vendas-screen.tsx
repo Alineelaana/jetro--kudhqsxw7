@@ -82,6 +82,65 @@ const esc = (v: string) => v.replace(/"/g, '\\"')
 
 const ANO_ATUAL = new Date().getFullYear()
 
+// Presets de período do filtro: datas calculadas em horário local e formatadas
+// como ISO yyyy-mm-dd (mesmo formato consumido pelos inputs date e pelas
+// consultas de created). "Personalizado" usa os inputs do usuário, que podem
+// ficar vazios (limite aberto; ambos vazios = todo o histórico).
+type PresetPeriodo =
+  | 'mes-atual'
+  | 'mes-anterior'
+  | 'trimestre-atual'
+  | 'ano-atual'
+  | 'ultimos-12'
+  | 'personalizado'
+
+const PRESET_PADRAO: PresetPeriodo = 'ultimos-12'
+
+const PRESET_OPTIONS: { value: PresetPeriodo; label: string }[] = [
+  { value: 'mes-atual', label: 'Mês atual' },
+  { value: 'mes-anterior', label: 'Mês anterior' },
+  { value: 'trimestre-atual', label: 'Trimestre atual' },
+  { value: 'ano-atual', label: 'Ano atual' },
+  { value: 'ultimos-12', label: 'Últimos 12 meses' },
+  { value: 'personalizado', label: 'Personalizado' },
+]
+
+const isoLocal = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+function calcularPeriodoPreset(p: PresetPeriodo): { dataInicial: string; dataFinal: string } {
+  const hoje = new Date()
+  switch (p) {
+    case 'mes-atual':
+      return {
+        dataInicial: isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+        dataFinal: isoLocal(hoje),
+      }
+    case 'mes-anterior':
+      return {
+        dataInicial: isoLocal(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)),
+        dataFinal: isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 0)),
+      }
+    case 'trimestre-atual':
+      return {
+        dataInicial: isoLocal(new Date(hoje.getFullYear(), Math.floor(hoje.getMonth() / 3) * 3, 1)),
+        dataFinal: isoLocal(hoje),
+      }
+    case 'ano-atual':
+      return {
+        dataInicial: isoLocal(new Date(hoje.getFullYear(), 0, 1)),
+        dataFinal: isoLocal(hoje),
+      }
+    case 'ultimos-12':
+      return {
+        dataInicial: isoLocal(new Date(hoje.getFullYear(), hoje.getMonth() - 11, 1)),
+        dataFinal: isoLocal(hoje),
+      }
+    default:
+      return { dataInicial: '', dataFinal: '' }
+  }
+}
+
 function agregaMes(orders: SalesOrderRow[]): number[] {
   const qtd = new Array(12).fill(0)
   const valor = new Array(12).fill(0)
@@ -175,8 +234,10 @@ function topPorNomeComMargem(
 }
 
 export function DashboardVendasScreen() {
-  const [dataInicial, setDataInicial] = useState('')
-  const [dataFinal, setDataFinal] = useState('')
+  const [preset, setPreset] = useState<PresetPeriodo>(PRESET_PADRAO)
+  const inicialPadrao = calcularPeriodoPreset(PRESET_PADRAO)
+  const [dataInicial, setDataInicial] = useState(inicialPadrao.dataInicial)
+  const [dataFinal, setDataFinal] = useState(inicialPadrao.dataFinal)
   const [cliente, setCliente] = useState('')
   const [rca, setRca] = useState('todos')
   const [status, setStatus] = useState(STATUS_TODOS)
@@ -225,12 +286,27 @@ export function DashboardVendasScreen() {
   }, [dataInicial, dataFinal])
 
   const filtrosAtivos = [
+    preset !== PRESET_PADRAO,
     cliente,
     marca,
     rca !== 'todos',
     status !== STATUS_TODOS,
     empresa !== 'todas',
   ].some(Boolean)
+
+  // Troca de preset: preenche as datas do período e refaz a consulta (as datas
+  // entram na expressão via fetchOrders). "Personalizado" apenas libera os
+  // inputs — o usuário escolhe as datas; enquanto não escolher, o período
+  // anterior continua valendo (o que evita consulta vazia por acidente).
+  const handlePresetChange = (p: string) => {
+    const valor = p as PresetPeriodo
+    setPreset(valor)
+    if (valor !== 'personalizado') {
+      const p2 = calcularPeriodoPreset(valor)
+      setDataInicial(p2.dataInicial)
+      setDataFinal(p2.dataFinal)
+    }
+  }
 
   // Consulta em paralelo: período filtrado (ou todo o histórico) e o período
   // anterior equivalente para o comparativo dos cards. Filtros server-side
@@ -479,8 +555,10 @@ export function DashboardVendasScreen() {
   )
 
   const clearFilters = () => {
-    setDataInicial('')
-    setDataFinal('')
+    setPreset(PRESET_PADRAO)
+    const padrao = calcularPeriodoPreset(PRESET_PADRAO)
+    setDataInicial(padrao.dataInicial)
+    setDataFinal(padrao.dataFinal)
     setCliente('')
     setRca('todos')
     setStatus(STATUS_TODOS)
@@ -535,15 +613,32 @@ export function DashboardVendasScreen() {
           </Button>
         </div>
       </div>
-
       <Card>
         <CardContent className="grid gap-3 p-4 md:grid-cols-5">
+          <div className="space-y-1">
+            <span className="text-xs font-medium">Período</span>
+            <Select value={preset} onValueChange={handlePresetChange}>
+              <SelectTrigger aria-label="Período">
+                <SelectValue placeholder="Últimos 12 meses" />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESET_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-1">
             <span className="text-xs font-medium">Data inicial</span>
             <Input
               type="date"
               value={dataInicial}
-              onChange={(e) => setDataInicial(e.target.value)}
+              onChange={(e) => {
+                setDataInicial(e.target.value)
+                setPreset('personalizado')
+              }}
               aria-label="Data inicial"
             />
           </div>
@@ -552,7 +647,10 @@ export function DashboardVendasScreen() {
             <Input
               type="date"
               value={dataFinal}
-              onChange={(e) => setDataFinal(e.target.value)}
+              onChange={(e) => {
+                setDataFinal(e.target.value)
+                setPreset('personalizado')
+              }}
               aria-label="Data final"
             />
           </div>
