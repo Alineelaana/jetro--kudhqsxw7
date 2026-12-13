@@ -20,13 +20,28 @@ import {
 import { UsersTable } from '@/components/users/users-table'
 import { UserDetailsScreen } from '@/components/users/user-details-screen'
 import { RetentionPolicyDialog } from '@/components/users/retention-policy-dialog'
-import { Loader2, ShieldAlert } from 'lucide-react'
+import { UserManagement } from '@/components/user-management'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Loader2, ShieldAlert, ShieldCheck, UserCog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
+
+type AbaUsuarios = 'gestao' | 'auditoria'
 
 export function UsersAdminPage() {
   const { userRole } = useAuth()
   const isAuthorized = canManageUsers(userRole)
+
+  // Aba Gestão: gate canManageUsers (mesmo da entrada da tela).
+  // Aba Auditoria de Acessos: gate pelas capacidades de auditoria já vigentes
+  // (mesmo perfil SUP hoje — regras mantidas separadas, sem fundir).
+  const canSeeAuditoria =
+    canExportUserAudit(userRole) ||
+    canManageRetentionPolicy(userRole) ||
+    canTerminateUserSessions(userRole) ||
+    canViewUserPreciseCoords(userRole)
+
+  const [activeTab, setActiveTab] = useState<AbaUsuarios>('gestao')
 
   const [users, setUsers] = useState<UserAuditRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -51,11 +66,12 @@ export function UsersAdminPage() {
     }
   }, [])
 
+  // Consultas de auditoria só disparam com a aba de auditoria aberta (e autorizada)
   useEffect(() => {
-    if (isAuthorized) {
+    if (isAuthorized && activeTab === 'auditoria') {
       loadUsers()
     }
-  }, [isAuthorized, loadUsers])
+  }, [isAuthorized, activeTab, loadUsers])
 
   const handleSelectUser = async (userRecord: UserAuditRecord) => {
     setSelectedUser(userRecord)
@@ -100,39 +116,70 @@ export function UsersAdminPage() {
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto">
-      {selectedUser ? (
-        loadingDetails ? (
-          <div className="flex flex-col items-center justify-center py-20 space-y-3">
-            <Loader2 className="w-8 h-8 text-[#005B2E] animate-spin" />
-            <p className="text-xs text-muted-foreground">
-              Carregando histórico completo de acessos...
-            </p>
-          </div>
-        ) : (
-          <UserDetailsScreen
-            user={selectedUser}
-            events={userEvents}
-            sessions={userSessions}
-            alerts={userAlerts}
-            onBack={() => setSelectedUser(null)}
-            onRefresh={handleRefreshDetails}
-            canViewPreciseCoords={canViewUserPreciseCoords(userRole)}
-            canTerminateSessions={canTerminateUserSessions(userRole)}
-            canExport={canExportUserAudit(userRole)}
-          />
-        )
-      ) : (
-        <UsersTable
-          users={users}
-          loading={loading}
-          onRefresh={loadUsers}
-          onSelectUser={handleSelectUser}
-          canExport={canExportUserAudit(userRole)}
-          onOpenRetentionConfig={
-            canManageRetentionPolicy(userRole) ? () => setRetentionDialogOpen(true) : undefined
-          }
-        />
-      )}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as AbaUsuarios)}
+        className="space-y-4"
+      >
+        <TabsList className="flex flex-wrap">
+          <TabsTrigger value="gestao" className="gap-2">
+            <UserCog className="w-4 h-4" />
+            Gestão
+          </TabsTrigger>
+          {canSeeAuditoria && (
+            <TabsTrigger value="auditoria" className="gap-2">
+              <ShieldCheck className="w-4 h-4" />
+              Auditoria de Acessos
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        {/* Aba Gestão: CRUD integral de usuários (UserManagement) — ações criadas/EDITAR/excluir
+            continuam guardadas pelo isAdmin do hook de auth, regra vigente, dentro do componente. */}
+        <TabsContent value="gestao" className="mt-0 space-y-4">
+          <UserManagement />
+        </TabsContent>
+
+        {canSeeAuditoria && (
+          <TabsContent value="auditoria" className="mt-0 space-y-4">
+            {selectedUser ? (
+              loadingDetails ? (
+                <div className="flex flex-col items-center justify-center py-20 space-y-3">
+                  <Loader2 className="w-8 h-8 text-[#005B2E] animate-spin" />
+                  <p className="text-xs text-muted-foreground">
+                    Carregando histórico completo de acessos...
+                  </p>
+                </div>
+              ) : (
+                <UserDetailsScreen
+                  user={selectedUser}
+                  events={userEvents}
+                  sessions={userSessions}
+                  alerts={userAlerts}
+                  onBack={() => setSelectedUser(null)}
+                  onRefresh={handleRefreshDetails}
+                  canViewPreciseCoords={canViewUserPreciseCoords(userRole)}
+                  canTerminateSessions={canTerminateUserSessions(userRole)}
+                  canExport={canExportUserAudit(userRole)}
+                />
+              )
+            ) : (
+              <UsersTable
+                users={users}
+                loading={loading}
+                onRefresh={loadUsers}
+                onSelectUser={handleSelectUser}
+                canExport={canExportUserAudit(userRole)}
+                onOpenRetentionConfig={
+                  canManageRetentionPolicy(userRole)
+                    ? () => setRetentionDialogOpen(true)
+                    : undefined
+                }
+              />
+            )}
+          </TabsContent>
+        )}
+      </Tabs>
 
       <RetentionPolicyDialog open={retentionDialogOpen} onOpenChange={setRetentionDialogOpen} />
     </div>

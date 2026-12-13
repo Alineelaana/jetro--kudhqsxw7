@@ -11,7 +11,7 @@ export const USERS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/usuarios',
     title: 'Usuários',
     moduleGroup: 'Administração',
-    docVersion: '1.0.0',
+    docVersion: '1.1.0',
     lastUpdated: '2026-12-13',
     author: 'Engenharia de Software HURAM',
     objective: {
