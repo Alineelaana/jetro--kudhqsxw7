@@ -470,6 +470,14 @@ export function DashboardVendasScreen() {
 
   const semPedidos = !loading && !error && pedidosQtd === 0
 
+  // Resumo de margem do detalhe aberto (recorte em memória): % agregada com a
+  // mesma regra (agregaMargem — só pedidos com custo conhecido) e contagem
+  // "X de Y pedidos com custo conhecido" exibida no topo do dialog.
+  const margemDetalhe = useMemo(
+    () => (detalhe ? agregaMargem(detalhe.pedidos, mapaCusto) : null),
+    [detalhe, mapaCusto],
+  )
+
   const clearFilters = () => {
     setDataInicial('')
     setDataFinal('')
@@ -985,6 +993,29 @@ export function DashboardVendasScreen() {
               {detalhe?.pedidos.length ?? 0} pedido(s) neste recorte, com os filtros aplicados.
             </DialogDescription>
           </DialogHeader>
+          {/* Resumo de margem do recorte: % agregada (agregaMargem, mesma regra
+              dos cards/gráficos) e quantos pedidos têm custo conhecido. Sem
+              custo em nenhum pedido, a % fica "—" (nunca 0%). */}
+          {detalhe && (
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 rounded-md border bg-muted/40 p-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Margem agregada do recorte</p>
+                <p className="text-lg font-semibold">{fmtMargem(margemDetalhe)}</p>
+              </div>
+              {margemDetalhe && margemDetalhe.pct !== null && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Lucro sobre faturamento com custo</p>
+                  <p className="text-sm font-medium">
+                    {brl(margemDetalhe.lucro)} de {brl(margemDetalhe.receitaBase)}
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {margemDetalhe?.pedidosComMargem ?? 0} de {detalhe.pedidos.length} pedido(s) com
+                custo conhecido.
+              </p>
+            </div>
+          )}
           {(detalhe?.pedidos.length ?? 0) === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
               Nenhum pedido encontrado neste recorte para os filtros aplicados.
