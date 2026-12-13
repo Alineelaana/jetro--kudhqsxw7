@@ -572,6 +572,12 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             perm: canViewFinancial,
             empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
+          {
+            label: 'Retorno Santander',
+            route: '/admin/financeiro/santander-retorno',
+            perm: canViewFinancial,
+            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
+          },
         ],
       },
     ],

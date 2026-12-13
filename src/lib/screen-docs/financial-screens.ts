@@ -19,6 +19,7 @@ import type { ScreenDocEntry } from './types'
  * 14. Configuração Santander (screen-santander-config.tsx)
  * 15. Histórico de Remessas Santander (screen-santander-historico.tsx)
  * 16. Remessa Santander (screen-santander-remessa-titulos.tsx)
+ * 17. Retorno Santander (screen-santander-retorno.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -928,6 +929,63 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Tratamento de Erros',
       content:
         '- "Continuar para geração" sem título marcado: toast destrutivo "Nenhum título selecionado";\n- Título sem chave de NF-e válida (44 dígitos): geração interrompida ANTES de gravar qualquer registro, com toast citando o número do título;\n- Faixa de Nosso Número esgotada: geração abortada com erro explicando a necessidade de nova faixa junto ao banco;\n- Falha na geração: mensagem traduzida via translatePbMessage e detalhada campo a campo em toast destrutivo no modal; o erro original também vai ao console; spinner encerrado;\n- Persistência dos boletos best-effort: se falhar, o arquivo CNAB400 já está pronto e o fluxo segue;\n- Exportação de PDF sem boletos: exportarBoletosSanPdf recusa lista vazia ("Nenhum boleto para exportar"), exibido em toast destrutivo;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro).',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 17. RETORNO SANTANDER
+  // -------------------------------------------------------------
+  '/admin/financeiro/santander-retorno': {
+    route: '/admin/financeiro/santander-retorno',
+    title: 'Retorno Santander',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-13',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Importar o arquivo de RETORNO CNAB400 do Banco Santander (Brasil) S.A. (033) da empresa GR INDÚSTRIA DE ALIMENTOS S/A: ler o header (código de transmissão) e os registros de detalhe (tipo 1), mostrar um RESUMO conferível por ocorrência antes de aplicar, casar cada ocorrência pelo Nosso Número GRAVADO na remessa (pad 8, sem recalcular DV) e aplicar os efeitos nos boletos (financial_santander_boletos) e nos recebíveis vinculados (financial_receivables) — liquidação (boleto liquidado + baixa do recebível), baixa/devolução (boleto baixado) e rejeição (boleto rejeitado, com o título voltando à seleção de remessa).',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Cabeçalho com badge do convênio (agência · cedente · conta) a partir da config Santander da empresa ativa;\n- Upload do arquivo de retorno (.TXT/.RET) lido em ISO-8859-1 (padrão CNAB);\n- Conferência do header: código de transmissão extraído (pos. 25–46), banco (77–79) e data de geração; aviso de divergência (âmbar) quando o código do arquivo difere do configurado para a empresa; confirmação verde quando confere;\n- Alerta de idempotência: arquivo já importado (mesmo hash SHA-256 ou mesmo nome) exibe aviso e BLOQUEIA o botão de confirmação — sem baixa duplicada;\n- Resumo do retorno em 6 indicadores: registros processados, liquidações, baixas, rejeições, não conciliados e valor a liquidar;\n- Preview dos títulos casados pelo Nosso Número gravado: Nosso Número, cliente, ocorrência (badge da classe + código bruto), valor e data (crédito/ocorrência);\n- Lista de rejeições e ocorrências informativas com motivo traduzido pela tabela 033 (código desconhecido = informativo, nunca altera o título);\n- Botão "Confirmar e aplicar retorno" com spinner, e reset do formulário após aplicar;\n- Histórico de importações em JetroTable (importado em, arquivo, código de transmissão, registros, liquidados, baixas, rejeições, não conciliados, valor liquidado, importado por) com filtro textual por arquivo/hash;\n- Rodapé com as regras do casamento (pos. 63–70, classes de ocorrência e idempotência por hash);\n- Estado vazio explicativo (ícone de banido) quando a empresa ativa não possui configuração Santander.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Somente a empresa GR INDÚSTRIA DE ALIMENTOS S/A (CNPJ 33516806000196, cedente 0661363, código de transmissão "400 30360066136301300701") possui convênio Santander: sem config, a tela exibe estado vazio e não permite operar;\n- Casamento EXCLUSIVAMENTE pelo Nosso Número GRAVADO no boleto da remessa (pos. 63–70 do detalhe, pad 8, sem recalcular DV) dentro dos boletos da empresa ativa;\n- Classes de ocorrência (tabela 033): códigos 06/07/08/16/17 liquidam; 09/10 baixam; códigos de rejeição marcam o boleto como rejeitado (rejeicao_motivo/rejeitado_em) e o título VOLTA à seleção de remessa; código desconhecido é apenas informativo e nunca altera o título;\n- Liquidação: boleto status "liquidado" com data_liquidacao/valor_pago/liquidado_em E baixa no recebível vinculado (status "recebido", valor_recebido, data_recebimento, forma_recebimento "Boleto Santander") — mesmo fluxo do Retorno Daycoval;\n- Baixa 09/10: boleto status "baixado" com baixado_em;\n- IDEMPOTÊNCIA: o hash SHA-256 do conteúdo do arquivo é comparado com financial_santander_retornos antes de confirmar; arquivo já importado bloqueia a confirmação (sem duplicar baixa);\n- Header conferido contra o codigo_transmissao da config (aviso de divergência, mas confirmação não bloqueada — cabe ao operador decidir);\n- Import com auditoria: grava arquivo_nome, arquivo_hash, código de transmissão do header, contadores por ocorrência, valor liquidado, resultado json e importado_por em financial_santander_retornos (migração 0411);\n- Isolamento multitenant: todas as consultas filtram pela empresa ativa (withTenantData no serviço @/services/santander-retorno).',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O operador acessa /admin/financeiro/santander-retorno; a tela carrega a config Santander e o histórico de retornos da empresa (skeletons durante a carga).\n2. Anexa o arquivo de retorno baixado do Internet Banking Santander; o ERP lê em ISO-8859-1, calcula o hash e faz o parse (header + detalhes tipo 1).\n3. Confere o resumo: indicadores por ocorrência, títulos casados (Nosso Número, cliente, valor, data) e rejeições/informativos com motivo traduzido.\n4. Confirma "Confirmar e aplicar retorno": boletos liquidados/baixados/rejeitados são atualizados, os recebíveis vinculados recebem a baixa e o import é gravado com auditoria em financial_santander_retornos.\n5. Reimportar o MESMO arquivo é bloqueado pelo hash (idempotência) — a tela mostra quando e quem importou.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: `financial_santander_retornos` (imports de retorno — migração 0411), `financial_santander_boletos` (boletos com data_liquidacao/valor_pago/liquidado_em/baixado_em/rejeitado_em/rejeicao_motivo/retorno_arquivo_hash — migração 0411), `financial_santander_config` (badge do convênio e conferência do header), `financial_receivables` (baixa dos recebíveis);\n- Parser: `src/lib/cnab/santander-retorno.ts` (parseSantanderRetorno, hashArquivoRetornoSantander — tolerante, nunca lança) e `src/lib/cnab/santander-retorno-codigos.ts` (tabela de ocorrências 033);\n- Serviço: `@/services/santander-retorno` (findRetornoJaImportado, getRetornosImportados, getBoletosParaRetornoSantander, processarRetornoSantander, resumirRetornoSantander).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Remessa Santander (/admin/financeiro/santander-remessa): origem dos boletos casados; títulos rejeitados/baixados voltam à seleção;\n- Histórico de Remessas Santander (/admin/financeiro/santander-historico): remessas de origem dos boletos;\n- Configuração Santander (/admin/financeiro/santander-configuracao): fornece o código de transmissão usado na conferência do header;\n- Contas a Receber e Cobrança (/admin/financeiro/contas-a-receber-cobranca): recebíveis que recebem a baixa pela liquidação;\n- Sem chamadas externas: o upload do arquivo de retorno ao banco segue manual (Internet Banking Santander).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização e operação: controladas por `canViewFinancial(role)` (perfis SUP, ADMIN, FINANCEIRO e DIRETORIA);\n- Item de menu e rota restritos à GR INDÚSTRIA DE ALIMENTOS S/A via empresasOnly (GR_INDUSTRIA_EMPRESA_ID), como nas demais telas Santander.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenSantanderRetorno` (src/components/financial/screens/screen-santander-retorno.tsx), renderizado pela página Financeiro (screen="santander-retorno");\n- Serviço: `@/services/santander-retorno`;\n- Parser: `@/lib/cnab/santander-retorno`;\n- Coleções: `financial_santander_retornos`, `financial_santander_boletos`, `financial_santander_config`, `financial_receivables`;\n- UI: Card, Input, Label, Badge, Skeleton, JetroTable e useToast.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Arquivo vazio, header fora do tipo 0 ou sem detalhe tipo 1: parse devolve erro descritivo (nunca lança) exibido em toast destrutivo;\n- Arquivo já importado (mesmo hash ou nome): aviso explicativo e botão de confirmação BLOQUEADO;\n- Código de transmissão do header divergente da config: aviso âmbar antes de confirmar (o operador decide);\n- Falha ao carregar config/histórico: toast destrutivo "Erro ao carregar";\n- Título não conciliado (Nosso Número sem boleto na empresa): contado no resumo como "não conciliado" e registrado no resultado json, sem interromper os demais;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro), orientando que o retorno é exclusivo da GR INDÚSTRIA.',
     },
   },
 }

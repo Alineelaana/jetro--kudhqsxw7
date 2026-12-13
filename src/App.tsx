@@ -1155,6 +1155,10 @@ const App = () => (
                                     element={<Financial screen="santander-remessa-titulos" />}
                                   />
                                   <Route
+                                    path="/admin/financeiro/santander-retorno"
+                                    element={<Financial screen="santander-retorno" />}
+                                  />
+                                  <Route
                                     path="/admin/financeiro/planejamento-gestao"
                                     element={<Financial screen="planejamento-gestao" />}
                                   />
