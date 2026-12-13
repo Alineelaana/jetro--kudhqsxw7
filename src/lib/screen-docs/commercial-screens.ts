@@ -58,8 +58,8 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/comercial/relatorio-flex',
     title: 'Relatório de FLEX',
     moduleGroup: 'Comercial',
-    docVersion: '1.1.0',
-    lastUpdated: '2026-12-13',
+    docVersion: '1.2.0',
+    lastUpdated: '2026-12-14',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -69,7 +69,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     features: {
       title: 'Funcionalidades',
       content:
-        '- Filtros no servidor: período (data inicial/final), RCA/Vendedor (select alimentado por flex_accounts), cliente, produto, marca e fornecedor.\n- Cards de resumo: quantidade de movimentos do filtro (totalItems), FLEX criado (valores positivos) e FLEX gasto (valores negativos) da página atual.\n- Gráficos calculados no cliente a partir dos MESMOS registros filtrados da tabela (sem segunda consulta): barras por marca (soma de valor_flex por marca, top 10) e evolução mensal (soma por mês/ano do filtro de período, com barras verdes para FLEX criado e vermelhas para FLEX gasto); com a coleção sem registros exibem estado vazio amigável.\n- Tabela paginada (100 linhas/página) com data, pedido, cliente, RCA, produto, marca, fornecedor, tipo e valor.\n- Botões Atualizar e Limpar filtros.',
+        '- Filtros no servidor: período (data inicial/final), RCA/Vendedor (select alimentado por flex_accounts), cliente, produto, marca e fornecedor.\n- Cards de resumo: quantidade de movimentos do filtro (totalItems), FLEX criado (valores positivos) e FLEX gasto (valores negativos) da página atual.\n- Gráficos calculados no cliente a partir dos MESMOS registros filtrados da tabela (sem segunda consulta): barras por marca (soma de valor_flex por marca, top 10) e evolução mensal (soma por mês/ano do filtro de período, com barras verdes para FLEX criado e vermelhas para FLEX gasto); com a coleção sem registros exibem estado vazio amigável.\n- Barras clicáveis: clicar numa barra do gráfico por marca abre Dialog shadcn com os movimentos daquela marca no período filtrado (cliente, produto, marca, fornecedor, valor, data); clicar numa barra verde/vermelha do gráfico de evolução mensal abre os movimentos daquele mês/ano do tipo correspondente (criado ou gasto), com a mesma apresentação da tabela da tela.\n- Tabela paginada (100 linhas/página) com data, pedido, cliente, RCA, produto, marca, fornecedor, tipo e valor.\n- Botões Atualizar e Limpar filtros.',
     },
     businessRules: {
       title: 'Regras de Negócio',
@@ -79,7 +79,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        '1. A tela consulta flex_movements via getList com filtro composto (filtros do usuário && isolamento por empresa) e flex_accounts para as opções de RCA.\n2. O usuário aplica filtros; a consulta volta a página 1 e a tabela/totais/gráficos são recalculados (os gráficos agregam via useMemo a própria página carregada, reagindo junto com a tabela).\n3. Paginação Anterior/Próxima refaz a consulta mantendo os filtros — os gráficos refletem sempre a página exibida.',
+        '1. A tela consulta flex_movements via getList com filtro composto (filtros do usuário && isolamento por empresa) e flex_accounts para as opções de RCA.\n2. O usuário aplica filtros; a consulta volta a página 1 e a tabela/totais/gráficos são recalculados (os gráficos agregam via useMemo a própria página carregada, reagindo junto com a tabela).\n3. Clique numa barra do gráfico abre Dialog de detalhe filtrando em memória os mesmos rows (por marca, ou por mês/ano e criado/gasto no gráfico mensal) — sem nova consulta ao PocketBase; o cabeçalho do detalhe mostra quantidade, criado e gasto do recorte.\n4. Fechar o detalhe (X, Escape ou clique fora) volta à tela exatamente como estava — filtros, página e seleção preservados.\n5. Paginação Anterior/Próxima refaz a consulta mantendo os filtros — os gráficos refletem sempre a página exibida.',
     },
     dataSource: {
       title: 'Origem dos Dados',
@@ -104,7 +104,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Filtros vazios NÃO são enviados à consulta: só entram na expressão quando têm valor — marca/fornecedor vazio não gera 400.\n- Valores digitados em cliente/produto/marca/fornecedor/RCA/datas têm aspas duplas escapadas (função esc) antes de entrar na expressão de filtro — um valor com " quebraria a expressão no PocketBase e a consulta voltaria 400.\n- O filtro de período usa o autodate `created` da migração 0416 (início 00:00:00.000Z, fim 23:59:59.999Z); filtro malformado volta 400 e a tela exibe aviso com corpo vazio.\n- Falha ao carregar flex_accounts apenas esvazia as opções de RCA, sem bloquear a tela.\n- Os gráficos não fazem consulta própria: agregam os registros já carregados (página de até 100 linhas) e, com 0 linhas, mostram estado vazio amigável sem erro.',
+        '- Filtros vazios NÃO são enviados à consulta: só entram na expressão quando têm valor — marca/fornecedor vazio não gera 400.\n- Valores digitados em cliente/produto/marca/fornecedor/RCA/datas têm aspas duplas escapadas (função esc) antes de entrar na expressão de filtro — um valor com " quebraria a expressão no PocketBase e a consulta voltaria 400.\n- O filtro de período usa o autodate `created` da migração 0416 (início 00:00:00.000Z, fim 23:59:59.999Z); filtro malformado volta 400 e a tela exibe aviso com corpo vazio.\n- Falha ao carregar flex_accounts apenas esvazia as opções de RCA, sem bloquear a tela.\n- Os gráficos não fazem consulta própria: agregam os registros já carregados (página de até 100 linhas) e, com 0 linhas, mostram estado vazio amigável sem erro.\n- O detalhe do gráfico usa os mesmos rows em memória (useMemo), sem nova consulta; marca sem nome aparece como (Sem marca), movimento sem data como (Sem data), e só existe barra (logo detalhe) quando há movimento — detalhe vazio é impossível. Fechar o detalhe não altera filtros, página nem seleção.',
     },
   },
 
