@@ -402,7 +402,6 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           { label: 'Tabelas de Preços', route: '/admin/cadastros/tabelas-precos' },
           { label: 'Transportadoras', route: '/admin/cadastros/transportadoras' },
           { label: 'Unidades de Medida', route: '/admin/cadastros/unidades-medida' },
-          { label: 'Usuários', route: '/admin/cadastros/usuarios' },
           { label: 'Vendedores', route: '/admin/cadastros/vendedores' },
         ],
       },

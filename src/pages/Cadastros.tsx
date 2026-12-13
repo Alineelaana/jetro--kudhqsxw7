@@ -46,6 +46,12 @@ export default function Cadastros({ screen }: CadastrosProps) {
   const params = useParams<{ screen?: string }>()
   const resolvedScreen = screen || params.screen || 'empresas'
 
+  // Consolidação §2 do revisao-operacao.md (Usuários): a tela única de Usuários é /admin/usuarios
+  // (UserManagement). Link antigo do grupo Cadastros redireciona preservando o acesso autorizado.
+  if (resolvedScreen === 'usuarios') {
+    return <Navigate to="/admin/usuarios" replace />
+  }
+
   if (LEGACY_PARTNER_ROUTES[resolvedScreen]) {
     return <Navigate to="/admin/cadastros/parceiros" replace />
   }

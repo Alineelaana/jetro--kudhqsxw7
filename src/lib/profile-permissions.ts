@@ -287,6 +287,12 @@ export function checkProfileScreenAccess(
     equivalentRoutes.push('/admin/configuracoes/permissoes')
   } else if (normalizedRoute === '/admin/configuracoes/permissoes') {
     equivalentRoutes.push('/admin/cadastros/perfis-permissoes')
+  } else if (normalizedRoute === '/admin/cadastros/usuarios') {
+    // Consolidação de Usuários (revisao-operacao.md §2): a tela única é /admin/usuarios.
+    // Perfis autorizados na rota antiga de Cadastros continuam autorizados na consolidada.
+    equivalentRoutes.push('/admin/usuarios')
+  } else if (normalizedRoute === '/admin/usuarios') {
+    equivalentRoutes.push('/admin/cadastros/usuarios')
   }
 
   // 1. Checar se alguma rota equivalente tem permissão pontual configurada (screens)
@@ -362,6 +368,11 @@ function hasStaticAccess(
     equivalentRoutes.push('/admin/configuracoes/permissoes')
   } else if (normalizedRoute === '/admin/configuracoes/permissoes') {
     equivalentRoutes.push('/admin/cadastros/perfis-permissoes')
+  } else if (normalizedRoute === '/admin/cadastros/usuarios') {
+    // Consolidação de Usuários (revisao-operacao.md §2): equivalência também no fallback estático.
+    equivalentRoutes.push('/admin/usuarios')
+  } else if (normalizedRoute === '/admin/usuarios') {
+    equivalentRoutes.push('/admin/cadastros/usuarios')
   }
 
   const staticAllowed = getStaticMenusForRole(roleUpper)

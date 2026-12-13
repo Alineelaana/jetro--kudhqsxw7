@@ -905,22 +905,26 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     },
   },
 
-  '/admin/cadastros/usuarios': {
-    route: '/admin/cadastros/usuarios',
-    title: 'Usuários',
+  // '/admin/cadastros/usuarios' foi CONSOLIDADA em /admin/usuarios (revisao-operacao.md §2).
+  // A rota antiga virou redirecionamento (src/pages/Cadastros.tsx) e a doc da tela
+  // consolidada vive em src/lib/screen-docs/users-screens.ts.
+
+  '/admin/cadastros/importacao-produtos': {
+    route: '/admin/cadastros/importacao-produtos',
+    title: 'Importação de Produtos',
     moduleGroup: 'Organização',
     docVersion: '1.2.0',
-    lastUpdated: '2026-11-29',
+    lastUpdated: '2026-12-09',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
       content:
-        'Gerenciar os usuários do ERP HURAM: criação, edição, ativação/inativação, exclusão, vínculos multiempresa (empresas, filial padrão, perfil de acesso) e parâmetros de sessão (tempo de inatividade para deslogar, criação obrigatória de nova senha no próximo login).',
+        'Cadastrar produtos em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (2ª aba da planilha), gravando o mestre em products e a camada fiscal/tributária por empresa em product_company_links, com upsert pelo código/REFERENCIA — o código gravado no Huram é exatamente o da planilha, sem renumerar nem gerar código automático.',
     },
     features: {
       title: 'Funcionalidades',
       content:
-        '- Listagem de usuários cadastrados com código, avatar, nome, login, e-mail, cargo, papel de acesso, empresa(s) vinculada(s), situação e indicativo de MFA.\n- Busca por código, login, nome, e-mail ou cargo.\n- Botão "Novo Cadastro": abre o formulário de criação de usuário (nome, login, e-mail, senha, papel/perfil de acesso, cargo, CPF, empresas vinculadas multiempresa, empresa/filial padrão, tempo de inatividade, "Criar nova senha no próximo login" e foto de perfil).\n- Edição via UserEditDialog (ícone de lápis na linha do usuário), incluindo o toggle "Pode vender com desconto acima do permitido" (campo users.pode_desconto_acima) — visível e alterável SOMENTE pelo usuário SUP, pelo Huram; a integração Avatar FV não tem autorização sobre este campo (guard no servidor).\n- Ativação/inativação de acesso por linha (exclusiva de SUP) e exclusão de usuário.\n- Flag "Liberador Comercial" (users.liberador) e tipos de liberação (users.liberador_tipos — lista com bonificacao, consumo_proprio, desconto_acima e restricao_financeira): configurados na edição do usuário e guardados no servidor pelo hook users_liberador_guard.js (somente SUP autenticado altera; não-SUP recebe 403). Um usuário liberador só decide na Liberações Comerciais os tipos marcados (mais os tipos sem lista definida); SUP decide tudo.\n- Atualização da listagem em tempo real via realtime PocketBase.',
+        '- Anexar planilha .xlsx: a leitura acontece no navegador (biblioteca xlsx); o arquivo só é enviado à base após a confirmação do usuário.\n- Busca por código, login, nome, e-mail ou cargo.\n- Botão "Novo Cadastro": abre o formulário de criação de usuário (nome, login, e-mail, senha, papel/perfil de acesso, cargo, CPF, empresas vinculadas multiempresa, empresa/filial padrão, tempo de inatividade, "Criar nova senha no próximo login" e foto de perfil).\n- Edição via UserEditDialog (ícone de lápis na linha do usuário), incluindo o toggle "Pode vender com desconto acima do permitido" (campo users.pode_desconto_acima) — visível e alterável SOMENTE pelo usuário SUP, pelo Huram; a integração Avatar FV não tem autorização sobre este campo (guard no servidor).\n- Ativação/inativação de acesso por linha (exclusiva de SUP) e exclusão de usuário.\n- Flag "Liberador Comercial" (users.liberador) e tipos de liberação (users.liberador_tipos — lista com bonificacao, consumo_proprio, desconto_acima e restricao_financeira): configurados na edição do usuário e guardados no servidor pelo hook users_liberador_guard.js (somente SUP autenticado altera; não-SUP recebe 403). Um usuário liberador só decide na Liberações Comerciais os tipos marcados (mais os tipos sem lista definida); SUP decide tudo.\n- Atualização da listagem em tempo real via realtime PocketBase.',
     },
     businessRules: {
       title: 'Regras de Negócio',
