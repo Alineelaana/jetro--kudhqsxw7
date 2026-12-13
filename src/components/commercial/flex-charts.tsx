@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
@@ -18,11 +18,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { BarChart3, TrendingUp } from 'lucide-react'
-import pb from '@/lib/pocketbase/client'
-import {
-  DialogVisualizacaoDocumento,
-  type DocumentoConsulta,
-} from '@/components/comissao/comissao-analitica-dialogs'
+import { usePedidoDialog } from './use-pedido-dialog'
 
 // Gráficos do Relatório de FLEX — mesmo padrão do Dashboard de Boletos
 // (screen-dashboard-boletos.tsx): barras em CSS puro, sem biblioteca de
@@ -142,29 +138,8 @@ export function FlexCharts({ rows }: { rows: FlexChartRow[] }) {
   // Comissão Analítica): busca sales_orders por order_number e abre o mesmo
   // dialog de documento usado lá — a tela de origem permanece montada, então
   // filtros, página, seleção e rolagem do relatório ficam preservados.
-  const [documento, setDocumento] = useState<DocumentoConsulta | null>(null)
-  const [dialogPedidoAberto, setDialogPedidoAberto] = useState(false)
-  const [buscandoPedido, setBuscandoPedido] = useState<string | null>(null)
-
-  const abrirPedido = useCallback(async (numeroPedido: string) => {
-    const codigo = numeroPedido.trim()
-    if (!codigo) return
-    setBuscandoPedido(codigo)
-    let dados: Record<string, unknown> | null = null
-    try {
-      dados = (await pb
-        .collection('sales_orders')
-        .getFirstListItem(`order_number = "${codigo.replace(/"/g, '\\"')}"`)) as Record<
-        string,
-        unknown
-      >
-    } catch {
-      // Pedido não encontrado: abre o dialog com as informações disponíveis
-    }
-    setDocumento({ tipo: 'pedido', codigo, dados })
-    setDialogPedidoAberto(true)
-    setBuscandoPedido(null)
-  }, [])
+  // Hook compartilhado com a tabela principal da tela (use-pedido-dialog).
+  const { abrirPedido, buscandoPedido, dialogPedido } = usePedidoDialog()
 
   const maxAbsMarca = Math.max(1, ...marcas.map((m) => Math.abs(m.total)))
   const maxAbsMes = Math.max(1, ...meses.flatMap((m) => [m.criado, m.gasto]))
@@ -326,14 +301,11 @@ export function FlexCharts({ rows }: { rows: FlexChartRow[] }) {
         onClose={() => setDetalhe(null)}
       />
 
-      {/* Mesmo dialog de documento da Comissão Analítica: consulta o pedido em
-          sales_orders e exibe os dados — a tela de origem fica montada, então
-          filtros, página e rolagem do relatório permanecem preservados. */}
-      <DialogVisualizacaoDocumento
-        documento={documento}
-        open={dialogPedidoAberto}
-        onOpenChange={setDialogPedidoAberto}
-      />
+      {/* Mesmo dialog de documento da Comissão Analítica (hook compartilhado
+          use-pedido-dialog): consulta o pedido em sales_orders e exibe os
+          dados — a tela de origem fica montada, então filtros, página e
+          rolagem do relatório permanecem preservados. */}
+      {dialogPedido}
     </div>
   )
 }

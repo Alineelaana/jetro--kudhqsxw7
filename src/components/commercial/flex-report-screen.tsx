@@ -23,6 +23,7 @@ import {
 import { AlertCircle, RefreshCw, Search } from 'lucide-react'
 import { mergeTenantFilter } from '@/lib/multitenancy'
 import { FlexCharts } from './flex-charts'
+import { usePedidoDialog } from './use-pedido-dialog'
 
 // Campos conforme a coleção flex_movements real (migração 0385, autodate
 // created/updated pela 0416). A tela antiga usava rca_nome/cliente/produto/
@@ -155,6 +156,32 @@ export function FlexReportScreen() {
     setProduto('')
     setMarca('')
     setFornecedor('')
+  }
+
+  // Coluna "Pedido" clicável na tabela principal: mesmo padrão do detalhe dos
+  // gráficos (hook compartilhado use-pedido-dialog) — busca em sales_orders
+  // por order_number e abre o DialogVisualizacaoDocumento (Comissão Analítica)
+  // como dialog sobre a própria tela, sem troca de rota; ao fechar, filtros,
+  // página e rolagem da tabela ficam intactos.
+  const { abrirPedido, buscandoPedido, dialogPedido } = usePedidoDialog()
+
+  const pedidoComAcao = (numero: string | undefined): React.ReactNode => {
+    const codigo = (numero || '').trim()
+    // Sem pedido na linha: "—" como texto puro, sem link e sem erro.
+    if (!codigo) return EMPTY
+    return (
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0 py-0 text-xs underline-offset-2"
+        disabled={buscandoPedido === codigo}
+        onClick={() => void abrirPedido(codigo)}
+        aria-label={`Abrir pedido ${codigo}`}
+      >
+        {buscandoPedido === codigo ? 'Abrindo…' : codigo}
+      </Button>
+    )
   }
 
   return (
@@ -319,7 +346,7 @@ export function FlexReportScreen() {
                       <TableCell>
                         {r.created ? new Date(r.created).toLocaleDateString('pt-BR') : EMPTY}
                       </TableCell>
-                      <TableCell>{r.pedido_huram || EMPTY}</TableCell>
+                      <TableCell>{pedidoComAcao(r.pedido_huram)}</TableCell>
                       <TableCell>{r.cliente_name || EMPTY}</TableCell>
                       <TableCell>{r.rca_name || EMPTY}</TableCell>
                       <TableCell>{r.produto_descricao || EMPTY}</TableCell>
@@ -369,6 +396,11 @@ export function FlexReportScreen() {
           </Button>
         </div>
       )}
+
+      {/* Mesmo dialog de documento da Comissão Analítica (hook compartilhado
+          use-pedido-dialog): abre o pedido sobre a própria tela, sem troca de
+          rota — ao fechar, filtros, página e rolagem da tabela ficam intactos. */}
+      {dialogPedido}
     </div>
   )
 }
