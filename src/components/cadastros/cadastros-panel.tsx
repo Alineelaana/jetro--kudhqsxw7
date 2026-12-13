@@ -9,9 +9,6 @@ const ProductsPanel = lazy(() =>
 const ServicesOfferedPanel = lazy(() =>
   import('@/components/services-offered-panel').then((m) => ({ default: m.ServicesOfferedPanel })),
 )
-const UserManagement = lazy(() =>
-  import('@/components/user-management').then((m) => ({ default: m.UserManagement })),
-)
 const PartnerManagement = lazy(() =>
   import('@/components/partner-management').then((m) => ({ default: m.PartnerManagement })),
 )
@@ -34,10 +31,11 @@ function ExistingComponent({ type }: { type: string }) {
     <Suspense fallback={fallback}>
       {type === 'products' && <ProductsPanel />}
       {type === 'services' && <ServicesOfferedPanel />}
-      {type === 'users' && <UserManagement />}
       {type === 'partners' && <PartnerManagement />}
       {type === 'priceTables' && <PricingTables />}
       {type === 'redesClientes' && <RedesClientesScreen />}
+      {/* 'users' consolidado em /admin/usuarios (UsersAdminPage) — revisao-operacao.md §2;
+          /admin/cadastros/usuarios apenas redireciona (Cadastros.tsx). */}
     </Suspense>
   )
 }

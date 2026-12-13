@@ -17,6 +17,7 @@ import { GOVERNANCA_SCREEN_DOCS } from './governanca-screens'
 import { ROTINAS_SCREEN_DOCS } from './rotinas-screens'
 import { AUTH_SCREEN_DOCS } from './auth-screens'
 import { CHAMADOS_SCREEN_DOCS } from './chamados-screens'
+import { USERS_SCREEN_DOCS } from './users-screens'
 
 /**
  * REGISTRO CENTRAL DE DOCUMENTAÇÃO TÉCNICA DAS TELAS DO ERP HURAM
@@ -677,6 +678,7 @@ const ALL_MODULE_DOCS: Record<string, ScreenDocEntry>[] = [
   ROTINAS_SCREEN_DOCS,
   AUTH_SCREEN_DOCS,
   CHAMADOS_SCREEN_DOCS,
+  USERS_SCREEN_DOCS,
 ]
 
 /**

@@ -166,12 +166,6 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
         perm: canViewScreenDocs,
       },
       {
-        label: 'Usuários',
-        icon: Users,
-        route: '/admin/usuarios',
-        perm: canManageUsers,
-      },
-      {
         label: 'Configurações do HURAM On-line',
         icon: Sparkles,
         route: '/admin/configuracoes/jetro-online',
@@ -406,6 +400,10 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           { label: 'Tabelas de Preços', route: '/admin/cadastros/tabelas-precos' },
           { label: 'Transportadoras', route: '/admin/cadastros/transportadoras' },
           { label: 'Unidades de Medida', route: '/admin/cadastros/unidades-medida' },
+          // Usuários: entrada ÚNICA de usuários no menu (Consolidação 1, revisao-operacao.md §2) —
+          // a tela mora em /admin/usuarios (Central de Usuários); o endereço antigo
+          // /admin/cadastros/usuarios apenas redireciona para lá (Cadastros.tsx).
+          { label: 'Usuários', route: '/admin/usuarios', perm: canManageUsers },
           { label: 'Vendedores', route: '/admin/cadastros/vendedores' },
         ],
       },
