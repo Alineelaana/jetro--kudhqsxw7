@@ -16,6 +16,7 @@ import { ScreenSantanderConfig } from '@/components/financial/screens/screen-san
 import { ScreenSantanderHistorico } from '@/components/financial/screens/screen-santander-historico'
 import { ScreenSantanderRemessaTitulos } from '@/components/financial/screens/screen-santander-remessa-titulos'
 import { ScreenSantanderRetorno } from '@/components/financial/screens/screen-santander-retorno'
+import { ScreenDashboardBoletos } from '@/components/financial/screens/screen-dashboard-boletos'
 
 const TITLES: Record<string, string> = {
   central: 'Central Financeira',
@@ -31,6 +32,7 @@ const TITLES: Record<string, string> = {
   'daycoval-remessa-titulos': 'Remessa Daycoval — Seleção de Títulos',
   'daycoval-historico': 'Histórico de Remessas Daycoval',
   'daycoval-retorno': 'Retorno Daycoval',
+  'dashboard-boletos': 'Dashboard Boletos',
   'santander-config': 'Remessa Boletos Santander — Configuração',
   'santander-remessa-titulos': 'Remessa Santander — Seleção de Títulos',
   'santander-historico': 'Histórico de Remessas Santander',
@@ -123,6 +125,9 @@ export default function Financial({ screen }: { screen: string }) {
 
       case 'santander-retorno':
         return <ScreenSantanderRetorno />
+
+      case 'dashboard-boletos':
+        return <ScreenDashboardBoletos />
 
       default:
         return <ScreenCentralFinanceira />

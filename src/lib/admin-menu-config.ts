@@ -507,6 +507,11 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/financeiro/cnab-configuracoes',
           },
           {
+            label: 'Dashboard Boletos',
+            route: '/admin/financeiro/dashboard-boletos',
+            perm: canViewFinancial,
+          },
+          {
             label: 'Configuração Daycoval',
             route: '/admin/financeiro/daycoval-configuracao',
             perm: canViewFinancial,
