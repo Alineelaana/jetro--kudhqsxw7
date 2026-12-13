@@ -34,8 +34,15 @@ routerAdd('POST', '/backend/v1/audit/rules/evaluate', function (e) {
       '</div>' +
       '</div>'
 
-    var senderAddress = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+    // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+    var configuredSender = ($app.settings().meta.senderAddress || '').toLowerCase()
+    var senderAddress =
+      configuredSender.indexOf('@huram.com.br') !== -1
+        ? $app.settings().meta.senderAddress
+        : 'no-reply@huram.com.br'
     var senderName = $app.settings().meta.senderName || 'HURAM — Auditoria do Sistema'
+    if ((senderName || '').toLowerCase().indexOf('jetro') !== -1)
+      senderName = 'HURAM — Auditoria do Sistema'
 
     for (var i = 0; i < recipients.length; i++) {
       var email = recipients[i]
@@ -323,8 +330,15 @@ routerAdd('POST', '/backend/v1/audit/rules/dispatch-event', function (e) {
       '</div>' +
       '</div>'
 
-    var senderAddressDispatch = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+    // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+    var configuredSenderDispatch = ($app.settings().meta.senderAddress || '').toLowerCase()
+    var senderAddressDispatch =
+      configuredSenderDispatch.indexOf('@huram.com.br') !== -1
+        ? $app.settings().meta.senderAddress
+        : 'no-reply@huram.com.br'
     var senderNameDispatch = $app.settings().meta.senderName || 'HURAM — Auditoria do Sistema'
+    if ((senderNameDispatch || '').toLowerCase().indexOf('jetro') !== -1)
+      senderNameDispatch = 'HURAM — Auditoria do Sistema'
 
     for (var i = 0; i < recipients.length; i++) {
       var email = recipients[i]

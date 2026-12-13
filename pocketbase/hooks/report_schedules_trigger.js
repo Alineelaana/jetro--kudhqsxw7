@@ -1975,10 +1975,19 @@ routerAdd('POST', '/backend/v1/report-schedules/trigger', function (e) {
     })
 
     var mailOptions = {
-      from: {
-        address: $app.settings().meta.senderAddress || 'no-reply@huram.com.br',
-        name: $app.settings().meta.senderName || 'Sistema HURAM',
-      },
+      from: (function () {
+        // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+        var cfgSender = ($app.settings().meta.senderAddress || '').toLowerCase()
+        var cfgName = $app.settings().meta.senderName || ''
+        if ((cfgName || '').toLowerCase().indexOf('jetro') !== -1) cfgName = 'Sistema HURAM'
+        return {
+          address:
+            cfgSender.indexOf('@huram.com.br') !== -1
+              ? $app.settings().meta.senderAddress
+              : 'no-reply@huram.com.br',
+          name: cfgName || 'Sistema HURAM',
+        }
+      })(),
       to: toList,
       cc: ccList,
       bcc: bccList,

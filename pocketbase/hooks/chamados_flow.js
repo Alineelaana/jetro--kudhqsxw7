@@ -304,8 +304,15 @@ onRecordAfterCreateSuccess((e) => {
       return true
     }
 
-    var senderAddress = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+    // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+    var configuredSender = ($app.settings().meta.senderAddress || '').toLowerCase()
+    var senderAddress =
+      configuredSender.indexOf('@huram.com.br') !== -1
+        ? $app.settings().meta.senderAddress
+        : 'no-reply@huram.com.br'
     var senderName = $app.settings().meta.senderName || 'HURAM — Central de Chamados'
+    if ((senderName || '').toLowerCase().indexOf('jetro') !== -1)
+      senderName = 'HURAM — Central de Chamados'
 
     // 2a. E-mail para o responsável
     if (respEmail && isRealEmail(respEmail)) {
@@ -533,8 +540,15 @@ onRecordAfterUpdateSuccess((e) => {
         '</div>' +
         '</div>'
 
-      var senderAddressUp = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+      // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+      var configuredSenderUp = ($app.settings().meta.senderAddress || '').toLowerCase()
+      var senderAddressUp =
+        configuredSenderUp.indexOf('@huram.com.br') !== -1
+          ? $app.settings().meta.senderAddress
+          : 'no-reply@huram.com.br'
       var senderNameUp = $app.settings().meta.senderName || 'HURAM — Central de Chamados'
+      if ((senderNameUp || '').toLowerCase().indexOf('jetro') !== -1)
+        senderNameUp = 'HURAM — Central de Chamados'
 
       for (var j = 0; j < emailsParaNotificar.length; j++) {
         var destEm = emailsParaNotificar[j].email || ''

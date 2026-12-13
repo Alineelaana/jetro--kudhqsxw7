@@ -370,8 +370,14 @@ cronAdd('jetro_agenda_reminders_worker', '*/2 * * * *', () => {
 
   if (!pendingReminders || pendingReminders.length === 0) return
 
-  var senderAddress = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+  // Domínio Huram ativo (huram.com.br no ar): remetente fixo @huram.com.br, ignorando meta legado Jetro.
+  var configuredSender = ($app.settings().meta.senderAddress || '').toLowerCase()
+  var senderAddress =
+    configuredSender.indexOf('@huram.com.br') !== -1
+      ? $app.settings().meta.senderAddress
+      : 'no-reply@huram.com.br'
   var senderName = $app.settings().meta.senderName || 'HURAM — Agenda'
+  if ((senderName || '').toLowerCase().indexOf('jetro') !== -1) senderName = 'HURAM — Agenda'
 
   for (var i = 0; i < pendingReminders.length; i++) {
     var rem = pendingReminders[i]

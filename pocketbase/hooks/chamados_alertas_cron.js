@@ -274,8 +274,15 @@ cronAdd('chamados_alertas_cron', '0 * * * *', () => {
         }
 
         try {
-          var senderEmail = $app.settings().meta.senderAddress || 'no-reply@huram.com.br'
+          // Domínio Huram ativo: remetente fixo @huram.com.br, ignorando meta legado Jetro.
+          var configuredSender = ($app.settings().meta.senderAddress || '').toLowerCase()
+          var senderEmail =
+            configuredSender.indexOf('@huram.com.br') !== -1
+              ? $app.settings().meta.senderAddress
+              : 'no-reply@huram.com.br'
           var senderName = $app.settings().meta.senderName || 'HURAM — Central de Chamados'
+          if ((senderName || '').toLowerCase().indexOf('jetro') !== -1)
+            senderName = 'HURAM — Central de Chamados'
           var msgAlerta = new MailerMessage({
             from: { address: senderEmail, name: senderName },
             to: [{ address: dest.email }],

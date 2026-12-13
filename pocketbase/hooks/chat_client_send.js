@@ -447,6 +447,10 @@ routerAdd('POST', '/backend/v1/chat/send', (e) => {
         var rSet = app.findFirstRecordByData('settings', 'key', 'jeh_notification_recipients')
         if (rSet && rSet.getString('value')) recipients = rSet.getString('value')
       } catch (_) {}
+      // Domínio Huram ativo: ignorar destinatário legado Jetro eventualmente gravado em settings.
+      if ((recipients || '').toLowerCase().indexOf('@jetro.com.br') !== -1) {
+        recipients = 'comercial@huram.com.br'
+      }
 
       var eventLabel =
         eventType === 'demo_requested' ? 'Solicitação de Demonstração' : 'Novo lead captado'
