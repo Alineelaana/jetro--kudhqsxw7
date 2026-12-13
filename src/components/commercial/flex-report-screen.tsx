@@ -26,7 +26,7 @@ import { mergeTenantFilter } from '@/lib/multitenancy'
 // Campos conforme a coleção flex_movements real (migração 0385, autodate
 // created/updated pela 0416). A tela antiga usava rca_nome/cliente/produto/
 // tipo/valor — campos que não existem na coleção, o que esvaziava colunas e
-// filtros. Todos os filtros vão ao servidor ( PocketBase filtra no banco);
+// filtros. Todos os filtros vão ao servidor (PocketBase filtra no banco);
 // os totais e a contagem refletem a consulta inteira (totalItems/páginas).
 interface FlexMovementRow {
   id: string
@@ -49,6 +49,10 @@ interface FlexMovementRow {
 const EMPTY = '—'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+// Escapa aspas duplas do valor digitado: sem isso um valor com " quebra a
+// expressão de filtro no PocketBase e a consulta volta 400.
+const esc = (v: string) => v.replace(/"/g, '\\"')
 
 export function FlexReportScreen() {
   const [rows, setRows] = useState<FlexMovementRow[]>([])
@@ -76,13 +80,13 @@ export function FlexReportScreen() {
         const filters: string[] = []
         // created/updated autodate adicionados à flex_movements pela migração
         // 0416 — antes disso qualquer filtro por created dava 400 no vivo.
-        if (from) filters.push(`created>="${from} 00:00:00.000Z"`)
-        if (to) filters.push(`created<="${to} 23:59:59.999Z"`)
-        if (rca !== 'todos') filters.push(`rca_id="${rca}"`)
-        if (cliente) filters.push(`cliente_name~"${cliente}"`)
-        if (produto) filters.push(`produto_descricao~"${produto}"`)
-        if (marca) filters.push(`marca~"${marca}"`)
-        if (fornecedor) filters.push(`fornecedor~"${fornecedor}"`)
+        if (from) filters.push(`created>="${esc(from)} 00:00:00.000Z"`)
+        if (to) filters.push(`created<="${esc(to)} 23:59:59.999Z"`)
+        if (rca !== 'todos') filters.push(`rca_id="${esc(rca)}"`)
+        if (cliente) filters.push(`cliente_name~"${esc(cliente)}"`)
+        if (produto) filters.push(`produto_descricao~"${esc(produto)}"`)
+        if (marca) filters.push(`marca~"${esc(marca)}"`)
+        if (fornecedor) filters.push(`fornecedor~"${esc(fornecedor)}"`)
         const filter = mergeTenantFilter('empresa_id', filters.join(' && '))
         const list = await pb
           .collection('flex_movements')

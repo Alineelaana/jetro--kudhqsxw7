@@ -904,30 +904,14 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
         '- Falha ao reservar o código: o dialog nem abre, com toast de erro — o código nunca é digitado à mão.\n- Menos de 2 clientes ou nome vazio: bloqueio com mensagem clara antes de gravar.\n- Tabela de preço já exclusiva de outra rede: salvamento abortado com mensagem nomeando a tabela.\n- Falhas de gravação/exclusão exibem toast de erro sem perder o formulário.',
     },
   },
+}
 
-  // '/admin/cadastros/usuarios' foi CONSOLIDADA em /admin/usuarios (revisao-operacao.md §2).
-  // A rota antiga virou redirecionamento (src/pages/Cadastros.tsx) e a doc da tela
-  // consolidada vive em src/lib/screen-docs/users-screens.ts.
+/*
+  DOC LEGADO FORA DO REGISTRO — referência histórica do conteúdo antigo da tela
+  '/admin/cadastros/usuarios' (UserManagement), desativada pela consolidação §2 do
+  revisao-operacao.md: a rota antiga hoje redireciona para /admin/usuarios
+  (UsersAdminPage). Doc fiel da tela atual é pendência da consolidação (§2).
 
-  '/admin/cadastros/importacao-produtos': {
-    route: '/admin/cadastros/importacao-produtos',
-    title: 'Importação de Produtos',
-    moduleGroup: 'Organização',
-    docVersion: '1.2.0',
-    lastUpdated: '2026-12-09',
-    author: 'Engenharia de Software HURAM',
-    objective: {
-      title: 'Objetivo',
-      content:
-        'Cadastrar produtos em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (2ª aba da planilha), gravando o mestre em products e a camada fiscal/tributária por empresa em product_company_links, com upsert pelo código/REFERENCIA — o código gravado no Huram é exatamente o da planilha, sem renumerar nem gerar código automático.',
-    },
-    features: {
-      title: 'Funcionalidades',
-      content:
-        '- Anexar planilha .xlsx: a leitura acontece no navegador (biblioteca xlsx); o arquivo só é enviado à base após a confirmação do usuário.\n- Busca por código, login, nome, e-mail ou cargo.\n- Botão "Novo Cadastro": abre o formulário de criação de usuário (nome, login, e-mail, senha, papel/perfil de acesso, cargo, CPF, empresas vinculadas multiempresa, empresa/filial padrão, tempo de inatividade, "Criar nova senha no próximo login" e foto de perfil).\n- Edição via UserEditDialog (ícone de lápis na linha do usuário), incluindo o toggle "Pode vender com desconto acima do permitido" (campo users.pode_desconto_acima) — visível e alterável SOMENTE pelo usuário SUP, pelo Huram; a integração Avatar FV não tem autorização sobre este campo (guard no servidor).\n- Ativação/inativação de acesso por linha (exclusiva de SUP) e exclusão de usuário.\n- Flag "Liberador Comercial" (users.liberador) e tipos de liberação (users.liberador_tipos — lista com bonificacao, consumo_proprio, desconto_acima e restricao_financeira): configurados na edição do usuário e guardados no servidor pelo hook users_liberador_guard.js (somente SUP autenticado altera; não-SUP recebe 403). Um usuário liberador só decide na Liberações Comerciais os tipos marcados (mais os tipos sem lista definida); SUP decide tudo.\n- Atualização da listagem em tempo real via realtime PocketBase.',
-    },
-    businessRules: {
-      title: 'Regras de Negócio',
       content:
         '- Apenas usuários com papel SUP podem criar novos usuários (bloqueio no servidor pelo hook on_user_create).\n- Senha mínima de 8 caracteres e tempo de inatividade entre 1 e 480 minutos (padrão corporativo: 480 min).\n- CPF validado com dígitos verificadores quando informado; foto de perfil limitada a 2MB.\n- Login é único globalmente entre todas as empresas do grupo (validado preventivamente antes da gravação).\n- Usuário criado nasce verificado (verified = true no hook de banco, pós-validação), conseguindo logar no primeiro acesso com a senha definida no cadastro.\n- Campos de MFA nunca podem ser definidos manualmente na criação.\n- Vínculos multiempresa gravados na coleção usuarios_empresas (usuario, empresa, filial_padrao, ativo).\n- Se nenhuma empresa for informada, a criação é revertida (o usuário não fica gravado sem vínculo).\n- Falha ao gravar o vínculo em usuarios_empresas reverte a criação (usuário recém-criado é excluído, sem registro órfão) e propaga erro claro; sucesso só é confirmado com usuário gravado E vinculado.\n- O código sequencial é calculado como máximo existente + 1; como a criação falha é revertida por completo, não há furo na sequência.\n- Toggle "Pode vender com desconto acima do permitido": liberado EXCLUSIVAMENTE pelo Huram e por usuário SUP (nível irrestrito) — admin comum não vê nem altera o campo, e a integração Avatar FV (rotas /backend/v1/erp e /backend/v2/erp, autenticadas por X-Avatar-Token) não tem autorização para definir ou alterar este campo. No servidor, o hook users_discount_flag_guard.js (onRecordUpdateRequest na coleção users) recusa com 403 qualquer mudança de pode_desconto_acima que não venha de SUP autenticado; o hook auth_audit_user_security.js também lista o campo entre os sensíveis de controle de acesso. Visível/alterável apenas quando o usuário pertence a uma das 3 empresas Gran Romano (t4wx2m5n5jucy9z, y44jlxfap2sdcyq, 0gaubzi9jasu4ci). Com a marca ativa, o vendedor pode emitir pedido com desconto acima do limite (parâmetro max_discount do módulo Vendas) e o pedido é gravado como pendente de análise comercial (status "Aguardando Aprovação", restricao_comercial = "pendente_analise"); sem a marca, o pedido com desconto acima do limite é recusado (HTTP 422 via API AvatarFV) ou bloqueado no editor de pedido, sem gravação. Toda alteração do toggle gera registro de auditoria.',
     },
@@ -963,6 +947,9 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     },
   },
 
+*/
+
+Object.assign(CADASTROS_SCREEN_DOCS, {
   '/admin/cadastros/importacao-produtos': {
     route: '/admin/cadastros/importacao-produtos',
     title: 'Importação de Produtos',
@@ -1016,4 +1003,4 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
         '- Erros de leitura do arquivo (formato inválido, aba de dados ausente) exibem toast e voltam ao passo de seleção.\n- Validação linha a linha na prévia: campos obrigatórios faltando, NCM com quantidade de dígitos inválida, EAN inválido, código duplicado na planilha — linhas com erro destacadas em vermelho e NÃO gravadas.\n- Falhas de gravação por produto são acumuladas e exibidas no resultado final (código + mensagem), sem interromper as demais linhas; falha geral da importação exibe toast e volta à prévia.',
     },
   },
-}
+})

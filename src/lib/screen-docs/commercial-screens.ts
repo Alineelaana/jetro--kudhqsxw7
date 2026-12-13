@@ -58,7 +58,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/admin/comercial/relatorio-flex',
     title: 'Relatório de FLEX',
     moduleGroup: 'Comercial',
-    docVersion: '1.0.0',
+    docVersion: '1.1.0',
     lastUpdated: '2026-12-13',
     author: 'Engenharia de Software HURAM',
     objective: {
@@ -104,7 +104,7 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     errorHandling: {
       title: 'Tratamento de Erros',
       content:
-        '- Falha na consulta exibe aviso de erro na tela com corpo vazio; falha ao carregar flex_accounts apenas esvazia as opções de RCA.',
+        '- Filtros vazios NÃO são enviados à consulta: só entram na expressão quando têm valor — marca/fornecedor vazio não gera 400.\n- Valores digitados em cliente/produto/marca/fornecedor/RCA/datas têm aspas duplas escapadas (função esc) antes de entrar na expressão de filtro — um valor com " quebraria a expressão no PocketBase e a consulta voltaria 400.\n- O filtro de período usa o autodate `created` da migração 0416 (início 00:00:00.000Z, fim 23:59:59.999Z); filtro malformado volta 400 e a tela exibe aviso com corpo vazio.\n- Falha ao carregar flex_accounts apenas esvazia as opções de RCA, sem bloquear a tela.',
     },
   },
 
