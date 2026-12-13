@@ -21,20 +21,27 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AlertCircle, RefreshCw, Search } from 'lucide-react'
+import { mergeTenantFilter } from '@/lib/multitenancy'
 
+// Campos conforme a coleção flex_movements real (migração 0385).
+// A tela antiga usava rca_nome/cliente/produto/tipo/valor — campos que não
+// existem na coleção, o que esvaziava colunas e filtros. Tipo e valor vêm
+// mapeados para type/valor_flex; marca/fornecedor existem desde a 0385 e os
+// seus filtros ficam NO CLIENTE (só página de 100 por vez é carregada).
 interface FlexMovementRow {
   id: string
   created: string
-  tipo: string
-  valor: number
+  type: string
+  valor_flex: number
+  charged_value: number
   rca_id: string
-  rca_nome: string
+  rca_name: string
   empresa_id: string
-  client_id: string
-  cliente: string
-  order_id: string
-  product_id: string
-  produto: string
+  cliente_id: string
+  cliente_name: string
+  pedido_huram: string
+  produto_id: string
+  produto_descricao: string
   marca: string
   fornecedor: string
 }
@@ -71,7 +78,7 @@ export function FlexReportScreen() {
         if (from) filters.push(`created>="${from} 00:00:00"`)
         if (to) filters.push(`created<="${to} 23:59:59"`)
         if (rca !== 'todos') filters.push(`rca_id="${rca}"`)
-        const filter = filters.join(' && ')
+        const filter = mergeTenantFilter('empresa', filters.join(' && '))
         const list = await pb
           .collection('flex_movements')
           .getList<FlexMovementRow>(targetPage, 100, {
