@@ -507,19 +507,8 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/financeiro/cnab-configuracoes',
           },
           {
-            label: 'Dashboard Boletos',
-            route: '/admin/financeiro/dashboard-boletos',
-            perm: canViewFinancial,
-          },
-          {
             label: 'Configuração Daycoval',
             route: '/admin/financeiro/daycoval-configuracao',
-            perm: canViewFinancial,
-            empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
-          },
-          {
-            label: 'Histórico de Remessas Daycoval',
-            route: '/admin/financeiro/daycoval-historico',
             perm: canViewFinancial,
             empresasOnly: [GR_INDUSTRIA_EMPRESA_ID],
           },
@@ -534,6 +523,11 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
           {
             label: 'Contas a Receber e Cobrança',
             route: '/admin/financeiro/contas-a-receber-cobranca',
+          },
+          {
+            label: 'Dashboard Boletos',
+            route: '/admin/financeiro/dashboard-boletos',
+            perm: canViewFinancial,
           },
           {
             label: 'Planejamento e Gestão',

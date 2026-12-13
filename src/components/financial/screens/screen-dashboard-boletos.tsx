@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { mergeTenantFilter } from '@/lib/multitenancy'
 import { LayoutDashboard, Landmark, ArrowRight, RefreshCw, Ban } from 'lucide-react'
 

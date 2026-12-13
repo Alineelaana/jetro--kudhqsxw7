@@ -20,6 +20,7 @@ import type { ScreenDocEntry } from './types'
  * 15. Histórico de Remessas Santander (screen-santander-historico.tsx)
  * 16. Remessa Santander (screen-santander-remessa-titulos.tsx)
  * 17. Retorno Santander (screen-santander-retorno.tsx)
+ * 18. Dashboard Boletos (screen-dashboard-boletos.tsx)
  */
 export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
   // -------------------------------------------------------------
@@ -986,6 +987,63 @@ export const FINANCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
       title: 'Tratamento de Erros',
       content:
         '- Arquivo vazio, header fora do tipo 0 ou sem detalhe tipo 1: parse devolve erro descritivo (nunca lança) exibido em toast destrutivo;\n- Arquivo já importado (mesmo hash ou nome): aviso explicativo e botão de confirmação BLOQUEADO;\n- Código de transmissão do header divergente da config: aviso âmbar antes de confirmar (o operador decide);\n- Falha ao carregar config/histórico: toast destrutivo "Erro ao carregar";\n- Título não conciliado (Nosso Número sem boleto na empresa): contado no resumo como "não conciliado" e registrado no resultado json, sem interromper os demais;\n- Empresa sem configuração Santander: estado vazio explicativo (não é erro), orientando que o retorno é exclusivo da GR INDÚSTRIA.',
+    },
+  },
+
+  // -------------------------------------------------------------
+  // 18. DASHBOARD BOLETOS
+  // -------------------------------------------------------------
+  '/admin/financeiro/dashboard-boletos': {
+    route: '/admin/financeiro/dashboard-boletos',
+    title: 'Dashboard Boletos',
+    moduleGroup: 'Financeiro',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-13',
+    author: 'Engenharia de Software Huram',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Dar ao gestor financeiro uma visão executiva, SOMENTE-LEITURA, dos boletos de cobrança de todos os bancos com convênio ativo (Daycoval 707 e Santander 033, preparado para o próximo banco BTG), agrupando-os por status (gerados, liquidados, baixados, rejeitados, cancelados e outros) com quantidade, valor em aberto e valor liquidado por banco e consolidado entre bancos.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Card por banco (Daycoval e Santander) com código do banco, quantidade total de boletos, valor em aberto, valor liquidado e barras de distribuição por status (largura proporcional à quantidade, cores por grupo: liquidado verde, rejeitado vermelho, baixado/cancelado âmbar, demais cor primária);\n- Card "Consolidado — todos os bancos" somando quantidade, valor em aberto, valor liquidado e barras por status de TODOS os bancos;\n- Filtro de EMPRESA alimentado pelas próprias empresas presentes nos boletos carregados (opção "Todas (que tenho acesso)");\n- Filtro de PERÍODO com escolha do campo de data (vencimento ou emissão) e intervalo De/Até, aplicado no cliente sobre os boletos já carregados;\n- Cada card de banco é clicável e navega para o Histórico de Remessas do respectivo banco (Daycoval → /admin/financeiro/daycoval-historico; Santander → /admin/financeiro/santander-historico), com aria-label e anel de foco;\n- Botão "Atualizar" para recarregar as coleções de boletos;\n- Estado de carregamento com skeletons e estado de erro com card explicativo.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Tela somente-leitura: NÃO emite, NÃO cancela e NÃO liquida boleto — a operação continua nas telas de remessa/retorno de cada banco;\n- Agrupamento de status: status brutos das coleções são normalizados em 6 grupos (gerado/pendentes: emitido, pendente, gerada, rascunho, em_aberto, aberto; liquidado: pago, recebido, liquidação; baixado: desistência, devolvido; rejeitado: rejeição; cancelado; e "outros" para qualquer status desconhecido);\n- "Valor em aberto" soma boletos nos grupos gerado, rejeitado e outros (ainda sem baixa no banco) — liquidado, baixado e cancelado não compõem o aberto;\n- "Valor liquidado" usa valor_pago do boleto quando existir; sem valor_pago, usa o valor nominal;\n- Isolamento multitenant: a carga de cada coleção aplica mergeTenantFilter("empresa"), garantindo que o usuário só veja boletos das empresas às quais está vinculado;\n- O filtro de empresa exibido vem exclusivamente dos boletos carregados (sem consulta extra a cadastros); o filtro de período é aplicado no cliente, comparando datas AAAA-MM-DD (boleto sem a data escolhida fica fora do período);\n- Banco sem coleção na base ou sem boletos no filtro aparece com card zerado e aviso "Nenhum boleto neste filtro";\n- Preparado para novos bancos: basta acrescentar a entrada no array BANCOS da tela (coleção + rota de histórico) — nada mais muda.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O gestor acessa /admin/financeiro/dashboard-boletos (item "Dashboard Boletos" no submenu Financeiro, ordem alfabética);\n2. A tela carrega em paralelo financial_daycoval_boletos e financial_santander_boletos com o filtro de empresa do usuário (mergeTenantFilter), mostrando skeletons durante a carga;\n3. Os boletos são agregados no cliente: totais por status, valor em aberto e valor liquidado por banco e consolidado;\n4. O usuário refina por empresa e/ou período (vencimento ou emissão, De/Até) — os cards e barras são recalculados instantaneamente, sem nova consulta;\n5. Clicar em um card de banco leva ao Histórico de Remessas do banco; "Atualizar" recarrega as coleções.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase (somente leitura): `financial_daycoval_boletos` (migração 0398) e `financial_santander_boletos` (migrações 0408/0411, com valor_pago/data_liquidacao/baixado_em/rejeitado_em do retorno CNAB);\n- Campos usados: empresa, empresa_nome, valor, status, data_emissao, data_vencimento, valor_pago;\n- Helper multitenant: `mergeTenantFilter` de @/lib/multitenancy (filtro "empresa");\n- Agregação feita NO CLIENTE (sem novas coleções, sem hooks) — coleção ausente na base é tratada como banco sem boletos, sem erro.',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Histórico de Remessas Daycoval (/admin/financeiro/daycoval-historico): destino do card Daycoval;\n- Histórico de Remessas Santander (/admin/financeiro/santander-historico): destino do card Santander;\n- Remessa/Retorno Daycoval e Santander: continuam sendo os pontos de emissão, transmissão, retorno e baixa dos boletos agregados aqui;\n- BTG: novo convênio entra adicionando uma entrada no array BANCOS da tela.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Visualização: controlada por `canViewFinancial(role)` (perfis SUP, ADMIN, FINANCEIRO e DIRETORIA), tanto no item de menu quanto na rota;\n- Dados filtrados pelo vínculo de empresa do usuário (mergeTenantFilter) — não há permissão adicional por banco.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente: `ScreenDashboardBoletos` (src/components/financial/screens/screen-dashboard-boletos.tsx), renderizado pela página Financeiro (screen="dashboard-boletos") na rota /admin/financeiro/dashboard-boletos;\n- Cliente PocketBase: default export de @/lib/pocketbase/client;\n- UI: Card, Badge, Skeleton, Input, Label, Select, Button e ícones lucide (LayoutDashboard, Landmark, ArrowRight, RefreshCw, Ban);\n- Item de menu: "Dashboard Boletos" em src/lib/admin-menu-config.ts (submenu Financeiro, ordem alfabética).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Falha ao ler uma coleção (coleção inexistente na base, permissão): o banco correspondente aparece com lista vazia — sem travar os demais;\n- Falha na carga geral: estado de erro com card, ícone e mensagem "Não foi possível carregar os boletos.", preservando o botão Atualizar após recarregar;\n- Boletos sem data escolhida no filtro de período: excluídos do período (não distorcem os totais);\n- Valores numéricos inválidos/ausentes: tratados como 0 em brl().',
     },
   },
 }
