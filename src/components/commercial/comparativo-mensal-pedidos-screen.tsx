@@ -31,11 +31,15 @@ import { AlertCircle, Download, RefreshCw, X } from 'lucide-react'
 import { mergeTenantFilter, isUserSup } from '@/lib/multitenancy'
 import { usePedidoDialog } from './use-pedido-dialog'
 import { exportComparativoCsv } from './comparativo-mensal-export'
+import { STATUS_PEDIDO_OPTIONS, STATUS_TODOS, isStatusValido } from './comparativo-mensal-status'
 
 // Campos reais da coleção sales_orders (conferidos no backend): order_number,
 // status, client_name, rca_name, company (isolamento multitenancy), total_value
 // (text) e created (autodate). total_value chega como text — conversão via
-// Number no agregador. Não existem campos inventados.
+// Number no agregador. Não existem campos inventados. status (text com índice):
+// valores reais conferidos no backend — a esteira grava as strings legíveis de
+// SALES_ORDER_STAGES (src/lib/order-sales-rules.ts), ex. "Aguardando
+// Aprovação", "Cancelado"; opções em comparativo-mensal-status.ts.
 interface SalesOrderRow {
   id: string
   created: string
@@ -98,6 +102,7 @@ export function ComparativoMensalPedidosScreen() {
   const [ano, setAno] = useState(ANO_ATUAL)
   const [cliente, setCliente] = useState('')
   const [rca, setRca] = useState('todos')
+  const [status, setStatus] = useState(STATUS_TODOS)
   const [marca, setMarca] = useState('')
   const [produto, setProduto] = useState('')
   const [empresa, setEmpresa] = useState('todas')
@@ -126,6 +131,12 @@ export function ComparativoMensalPedidosScreen() {
       const filters: string[] = []
       if (cliente) filters.push(`client_name~"${esc(cliente)}"`)
       if (rca !== 'todos') filters.push(`rca_name="${esc(rca)}"`)
+      // Status é campo real da coleção (índice idx_sales_orders_status): vai ao
+      // servidor nas DUAS consultas, combinado via && com os demais. Valor
+      // validado contra as opções conhecidas (isStatusValido) e com aspas
+      // escapadas — valor inválido não entra na expressão (evita 400) e apenas
+      // não casa com nenhum pedido (estado vazio amigável).
+      if (status !== STATUS_TODOS && isStatusValido(status)) filters.push(`status="${esc(status)}"`)
       if (empresa !== 'todas') filters.push(`company="${esc(empresa)}"`)
       const base = filters.join(' && ')
 
@@ -147,7 +158,7 @@ export function ComparativoMensalPedidosScreen() {
     } finally {
       setLoading(false)
     }
-  }, [ano, cliente, rca, empresa])
+  }, [ano, cliente, rca, empresa, status])
 
   useEffect(() => {
     void fetchOrders()
@@ -305,6 +316,7 @@ export function ComparativoMensalPedidosScreen() {
   const clearFilters = () => {
     setCliente('')
     setRca('todos')
+    setStatus(STATUS_TODOS)
     setMarca('')
     setProduto('')
     setEmpresa('todas')
@@ -323,7 +335,7 @@ export function ComparativoMensalPedidosScreen() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => exportComparativoCsv(agg, ano, { cliente, rca, marca, produto })}
+            onClick={() => exportComparativoCsv(agg, ano, { cliente, rca, marca, produto, status })}
           >
             <Download className="mr-2 h-4 w-4" /> Exportar CSV
           </Button>
@@ -388,6 +400,22 @@ export function ComparativoMensalPedidosScreen() {
                 {rcas.map((opt) => (
                   <SelectItem key={opt.id} value={opt.name}>
                     {opt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-medium">Status do pedido</span>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger aria-label="Status do pedido">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={STATUS_TODOS}>Todos os status</SelectItem>
+                {STATUS_PEDIDO_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -465,7 +493,8 @@ export function ComparativoMensalPedidosScreen() {
             </div>
           ) : semPedidos ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              Nenhum pedido encontrado para {ano} e {ano - 1} com os filtros aplicados.
+              Nenhum pedido encontrado para {ano} e {ano - 1}
+              {status !== STATUS_TODOS ? ` no status "${status}"` : ''} com os filtros aplicados.
             </div>
           ) : (
             <div className="space-y-3">
