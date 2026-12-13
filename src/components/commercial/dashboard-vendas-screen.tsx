@@ -32,6 +32,18 @@ import { mergeTenantFilter, isUserSup } from '@/lib/multitenancy'
 import { usePedidoDialog } from './use-pedido-dialog'
 import { exportVendasDashboardCsv } from './dashboard-vendas-export'
 import { STATUS_PEDIDO_OPTIONS, STATUS_TODOS, isStatusValido } from './comparativo-mensal-status'
+import {
+  agregaMargem,
+  buildMapaCusto,
+  lucroPedido,
+  type MapaCusto,
+  type MargemAgregada,
+} from './dashboard-vendas-margem'
+// Custo unitário dos produtos (products.last_cost → cost_average → cost_price),
+// casado pelos campos reais dos itens via product_id/product_code. Produto sem
+// custo não entra no mapa — item sem custo não vira margem 0.
+const PRODUTOS_FIELDS = 'id,code,sku,last_cost,cost_average,cost_price'
+const LOTE_PRODUTOS = 500
 
 // Campos reais da coleção sales_orders (conferidos no backend — mesma fonte do
 // Comparativo Mensal): order_number, status (text, índice
@@ -50,6 +62,7 @@ interface SalesOrderRow {
   total_value: string
   company: string
   items?: unknown
+  margin_estimated?: string
 }
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
@@ -57,6 +70,10 @@ const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'O
 const EMPTY = '—'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+// Margem % exibida: null (sem custo conhecido) = "—", nunca 0%.
+const fmtMargem = (m: MargemAgregada | null) =>
+  !m || m.pct === null ? EMPTY : `${m.pct.toFixed(1).replace('.', ',')}%`
 
 // Escapa aspas duplas do valor digitado: sem isso um valor com " quebra a
 // expressão de filtro no PocketBase e a consulta volta 400 (pegadinha já
@@ -99,10 +116,17 @@ const corVariacao = (v: number | null) =>
 const fmtVariacao = (v: number | null) =>
   v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')}%`
 
+// Variação da margem em PONTOS PERCENTUAIS (p.p.) — % sobre % não faz sentido
+// gerencial. Mesma cor (verde/vermelho), formato com "p.p.".
+const fmtVariacaoPp = (v: number | null) =>
+  v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')} p.p.`
+const corVariacaoPp = corVariacao
+
 interface AggNome {
   nome: string
   valor: number
   qtd: number
+  margem: MargemAgregada | null
 }
 
 function topPorNome(
@@ -114,12 +138,40 @@ function topPorNome(
   for (const o of orders) {
     const nome = key(o)
     if (!nome) continue
-    const atual = map.get(nome) || { nome, valor: 0, qtd: 0 }
+    const atual = map.get(nome) || { nome, valor: 0, qtd: 0, margem: null }
     atual.valor += Number(o.total_value) || 0
     atual.qtd += 1
     map.set(nome, atual)
   }
   return [...map.values()].sort((a, b) => b.valor - a.valor).slice(0, top)
+}
+
+// Agrupa por nome somando valor/qtd E a margem agregada do grupo (mesma
+// regra: só os pedidos com custo conhecido entram na % do grupo).
+function topPorNomeComMargem(
+  orders: SalesOrderRow[],
+  key: (o: SalesOrderRow) => string,
+  mapaCusto: MapaCusto,
+  top = 10,
+): AggNome[] {
+  const map = new Map<string, AggNome>()
+  const grupos = new Map<string, SalesOrderRow[]>()
+  for (const o of orders) {
+    const nome = key(o)
+    if (!nome) continue
+    const atual = map.get(nome) || { nome, valor: 0, qtd: 0, margem: null }
+    atual.valor += Number(o.total_value) || 0
+    atual.qtd += 1
+    map.set(nome, atual)
+    const g = grupos.get(nome) || []
+    g.push(o)
+    grupos.set(nome, g)
+  }
+  const lista = [...map.values()].sort((a, b) => b.valor - a.valor).slice(0, top)
+  for (const item of lista) {
+    item.margem = agregaMargem(grupos.get(item.nome) || [], mapaCusto)
+  }
+  return lista
 }
 
 export function DashboardVendasScreen() {
@@ -134,6 +186,7 @@ export function DashboardVendasScreen() {
   const [rcas, setRcas] = useState<{ id: string; name: string }[]>([])
   const [ordersAtual, setOrdersAtual] = useState<SalesOrderRow[]>([])
   const [ordersAnterior, setOrdersAnterior] = useState<SalesOrderRow[]>([])
+  const [mapaCusto, setMapaCusto] = useState<MapaCusto>(() => new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -225,6 +278,28 @@ export function DashboardVendasScreen() {
     void fetchOrders()
   }, [fetchOrders])
 
+  // Custo unitário por produto (products.last_cost → cost_average → cost_price),
+  // índice por id/code/sku. Carregado UMA vez em lote de 500; falha só deixa o
+  // mapa vazio — a margem fica "—" (dado ausente), sem derrubar a tela.
+  useEffect(() => {
+    let ativo = true
+    pb.collection('products')
+      .getFullList<Record<string, unknown>>({
+        fields: PRODUTOS_FIELDS,
+        batch: LOTE_PRODUTOS,
+      })
+      .then((res) => {
+        if (!ativo) return
+        setMapaCusto(buildMapaCusto(res || []))
+      })
+      .catch(() => {
+        if (ativo) setMapaCusto(new Map())
+      })
+    return () => {
+      ativo = false
+    }
+  }, [])
+
   // Opções de RCA: cadastro de representantes (mesma fonte do Comparativo
   // Mensal, que filtra por rca_name). Falha só esvazia as opções.
   useEffect(() => {
@@ -312,18 +387,50 @@ export function DashboardVendasScreen() {
   const varFaturamento = variacaoPct(faturamento, faturamentoAnterior)
   const varPedidos = variacaoPct(pedidosQtd, pedidosAnteriorQtd)
 
+  // Margem de lucro: lucro (R$) e % = lucro / faturamento base, SOMENTE sobre
+  // os pedidos com custo conhecido (custo ausente = indeterminado, nunca 0).
+  // Reage aos mesmos filtros (rows já filtradas por marca incluída).
+  const margemAtual = useMemo(
+    () => agregaMargem(rowsAtualFiltradas, mapaCusto),
+    [rowsAtualFiltradas, mapaCusto],
+  )
+  const margemAnterior = useMemo(
+    () => agregaMargem(rowsAnteriorFiltradas, mapaCusto),
+    [rowsAnteriorFiltradas, mapaCusto],
+  )
+  // Variação da margem em PONTOS PERCENTUAIS (p.p.) — % sobre % não faz
+  // sentido gerencial; anterior indeterminado = "—".
+  const varMargemPp =
+    margemAtual.pct !== null && margemAnterior.pct !== null
+      ? margemAtual.pct - margemAnterior.pct
+      : null
+
+  // Margem por mês (para o gráfico de evolução e o CSV).
+  const margemMensal = useMemo(() => {
+    const grupos: SalesOrderRow[][] = Array.from({ length: 12 }, () => [])
+    for (const o of rowsAtualFiltradas) {
+      const d = new Date(o.created)
+      if (Number.isNaN(d.getTime())) continue
+      grupos[d.getMonth()].push(o)
+    }
+    return grupos.map((g) => agregaMargem(g, mapaCusto).pct)
+  }, [rowsAtualFiltradas, mapaCusto])
+
   const valorMensal = useMemo(() => agregaMes(rowsAtualFiltradas), [rowsAtualFiltradas])
   const maxMensal = Math.max(1, ...valorMensal)
 
   const topClientes = useMemo(
-    () => topPorNome(rowsAtualFiltradas, (o) => (o.client_name || '').trim()),
-    [rowsAtualFiltradas],
+    () => topPorNomeComMargem(rowsAtualFiltradas, (o) => (o.client_name || '').trim(), mapaCusto),
+    [rowsAtualFiltradas, mapaCusto],
   )
   const maxCliente = Math.max(1, ...topClientes.map((c) => c.valor))
 
   // Top marcas: casado em memória sobre os itens (igual Comparativo Mensal).
   const topMarcas = useMemo(() => {
-    const map = new Map<string, AggNome>()
+    const map = new Map<
+      string,
+      { nome: string; valor: number; qtd: number; pedidos: SalesOrderRow[] }
+    >()
     for (const o of rowsAtualFiltradas) {
       const items = parseOrderItems((o as unknown as { items?: unknown }).items)
       const vistas = new Set<string>()
@@ -331,14 +438,28 @@ export function DashboardVendasScreen() {
         const marcaItem = String((it as unknown as Record<string, unknown>)?.marca ?? '').trim()
         if (!marcaItem || vistas.has(marcaItem.toLowerCase())) continue
         vistas.add(marcaItem.toLowerCase())
-        const atual = map.get(marcaItem) || { nome: marcaItem, valor: 0, qtd: 0 }
+        const atual = map.get(marcaItem) || {
+          nome: marcaItem,
+          valor: 0,
+          qtd: 0,
+          pedidos: [] as SalesOrderRow[],
+        }
         atual.valor += Number(o.total_value) || 0
         atual.qtd += 1
+        if (!atual.pedidos.some((p) => p.id === o.id)) atual.pedidos.push(o)
         map.set(marcaItem, atual)
       }
     }
-    return [...map.values()].sort((a, b) => b.valor - a.valor).slice(0, 10)
-  }, [rowsAtualFiltradas])
+    return [...map.values()]
+      .sort((a, b) => b.valor - a.valor)
+      .slice(0, 10)
+      .map((m) => ({
+        nome: m.nome,
+        valor: m.valor,
+        qtd: m.qtd,
+        margem: agregaMargem(m.pedidos, mapaCusto),
+      }))
+  }, [rowsAtualFiltradas, mapaCusto])
   const maxMarca = Math.max(1, ...topMarcas.map((c) => c.valor))
 
   const porStatus = useMemo(
@@ -375,6 +496,13 @@ export function DashboardVendasScreen() {
         faturamentoAnterior,
         pedidosAnterior: pedidosAnteriorQtd,
         variacaoPct: varFaturamento,
+        margemPct: margemAtual.pct,
+        margemLucro: margemAtual.lucro,
+        margemBase: margemAtual.receitaBase,
+        pedidosComMargem: margemAtual.pedidosComMargem,
+        margemAnteriorPct: margemAnterior.pct,
+        variacaoMargemPct: varMargemPp,
+        margemMensal,
       },
       f,
     )
@@ -510,7 +638,7 @@ export function DashboardVendasScreen() {
       {/* Cards de resumo — reagem aos filtros aplicados; a variação compara
           com o período anterior equivalente (mesma duração, terminando na
           véspera do início). Alta em verde, queda em vermelho. */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Faturamento do período</p>
@@ -566,6 +694,35 @@ export function DashboardVendasScreen() {
             )}
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Margem de lucro</p>
+            <p className="text-2xl font-semibold">{fmtMargem(margemAtual)}</p>
+            {margemAtual.pct !== null && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {brl(margemAtual.lucro)} de lucro sobre {brl(margemAtual.receitaBase)} com custo
+                conhecido ({margemAtual.pedidosComMargem} de {pedidosQtd} pedido(s)).
+              </p>
+            )}
+            {margemAtual.pct === null && !loading && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Sem custo cadastrado nos produtos dos pedidos — margem indeterminada.
+              </p>
+            )}
+            {periodoAnterior && (
+              <p
+                className={`mt-1 flex items-center gap-1 text-xs font-medium ${corVariacaoPp(varMargemPp)}`}
+              >
+                {varMargemPp !== null && varMargemPp >= 0 ? (
+                  <TrendingUp className="h-3.5 w-3.5" />
+                ) : varMargemPp !== null ? (
+                  <TrendingDown className="h-3.5 w-3.5" />
+                ) : null}
+                {fmtVariacaoPp(varMargemPp)} vs. período anterior
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Evolução mensal: barras CSS próprias (padrão flex-charts/Dashboard
@@ -573,7 +730,7 @@ export function DashboardVendasScreen() {
           abre o detalhe do mês. */}
       <Card>
         <CardContent className="p-4">
-          <h2 className="mb-3 text-sm font-medium">Evolução mensal do faturamento</h2>
+          <h2 className="mb-3 text-sm font-medium">Evolução mensal do faturamento e margem</h2>
           {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -613,6 +770,16 @@ export function DashboardVendasScreen() {
                     />
                   </div>
                   <span className="text-[11px] text-muted-foreground">{mes}</span>
+                  {/* Margem do mês: só aparece quando o mês tem pedidos com
+                      custo conhecido; sem custo = "—" (dado ausente). */}
+                  <span
+                    className="text-[11px] font-medium text-muted-foreground"
+                    title={`Margem de lucro de ${mes}`}
+                  >
+                    {margemMensal[i] === null
+                      ? EMPTY
+                      : `${margemMensal[i]!.toFixed(1).replace('.', ',')}%`}
+                  </span>
                 </div>
               ))}
             </div>
@@ -666,6 +833,12 @@ export function DashboardVendasScreen() {
                     </span>
                     <span className="w-28 shrink-0 text-right text-xs font-medium">
                       {brl(c.valor)}
+                    </span>
+                    <span
+                      className="w-14 shrink-0 text-right text-[11px] text-muted-foreground"
+                      title={`Margem do cliente ${c.nome}: ${fmtMargem(c.margem)}`}
+                    >
+                      {fmtMargem(c.margem)}
                     </span>
                   </button>
                 ))}
@@ -726,6 +899,12 @@ export function DashboardVendasScreen() {
                     </span>
                     <span className="w-28 shrink-0 text-right text-xs font-medium">
                       {brl(m.valor)}
+                    </span>
+                    <span
+                      className="w-14 shrink-0 text-right text-[11px] text-muted-foreground"
+                      title={`Margem da marca ${m.nome}: ${fmtMargem(m.margem)}`}
+                    >
+                      {fmtMargem(m.margem)}
                     </span>
                   </button>
                 ))}
@@ -820,11 +999,13 @@ export function DashboardVendasScreen() {
                   <TableHead>RCA</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Valor</TableHead>
+                  <TableHead className="text-right">Margem</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {(detalhe?.pedidos ?? []).map((o) => {
                   const codigo = (o.order_number || '').trim()
+                  const lucro = lucroPedido(o, mapaCusto)
                   return (
                     <TableRow key={o.id}>
                       <TableCell>
@@ -852,6 +1033,11 @@ export function DashboardVendasScreen() {
                       <TableCell>{o.status || EMPTY}</TableCell>
                       <TableCell className="text-right">
                         {brl(Number(o.total_value) || 0)}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {lucro.margem === null
+                          ? EMPTY
+                          : `${lucro.margem.toFixed(1).replace('.', ',')}%`}
                       </TableCell>
                     </TableRow>
                   )
