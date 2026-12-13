@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Search,
   PanelLeftClose,
@@ -42,8 +42,22 @@ interface AdminSidebarProps {
   onMobileClose?: () => void
 }
 
+/** Normaliza texto para busca tolerante a acentos: "producao" acha "Produção". */
+export function normalizeForSearch(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+/** Chave da posição de scroll do menu por usuário (sessionStorage — sobrevive a F5). */
+function sidebarScrollKey(userId?: string): string {
+  return `jetro:sidebar-scroll:${userId || 'anonymous'}`
+}
+
 export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { user, userRole } = useAuth()
   const { brand, empresasDoUsuario, empresaAtivaId, setEmpresaAtivaId } = useBrand()
   const isMobile = useIsMobile()
@@ -68,6 +82,9 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
 
   const [searchQuery, setSearchQuery] = useState('')
   const isSearching = searchQuery.trim().length > 0
+  const [searchIndex, setSearchIndex] = useState(0)
+  const [favOpen, setFavOpen] = useState(true)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   // No rail, não resetamos railFlyoutArea se o pathname ainda pertencer à mesma área de menu
   useEffect(() => {
@@ -94,6 +111,37 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
   const toggleArea = (key: string) => {
     setActiveArea((prev) => (prev === key ? null : key))
   }
+
+  // Módulo do item ativo permanece aberto: no load, F5 e voltar/avançar do
+  // navegador, reabre o módulo que contém a rota atual (comportamento acordeão).
+  useEffect(() => {
+    if (isSearching) return
+    for (const g of ADMIN_MENU) {
+      for (const it of g.items) {
+        if (it.route === pathname) {
+          setActiveArea(it.route)
+          return
+        }
+        if (it.children?.some((c) => c.route === pathname)) {
+          setActiveArea(it.route)
+          return
+        }
+      }
+    }
+    // Rotas com parâmetro/sufixo: herda o módulo do prefixo mais longo.
+    for (const g of ADMIN_MENU) {
+      for (const it of g.items) {
+        if (it.children?.length && pathname.startsWith(it.route + '/')) {
+          setActiveArea(it.route)
+          return
+        }
+        if (it.children?.some((c) => pathname.startsWith(c.route + '/'))) {
+          setActiveArea(it.route)
+          return
+        }
+      }
+    }
+  }, [pathname, isSearching])
 
   // Helper para verificar se um item ou seus filhos estão na rota atual
   const isItemActive = (item: MenuEntry): boolean => {
@@ -132,24 +180,53 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
 
   const searchResults = useMemo<SearchResult[]>(() => {
     if (!isSearching) return []
-    const q = searchQuery.toLowerCase()
+    const q = normalizeForSearch(searchQuery.trim())
     const results: SearchResult[] = []
     for (const group of ADMIN_MENU) {
       for (const item of group.items) {
         if (!canAccessEntry(item)) continue
-        if (item.label.toLowerCase().includes(q))
+        if (normalizeForSearch(item.label).includes(q))
           results.push({ label: item.label, route: item.route, parent: group.title })
         if (item.children) {
           for (const child of item.children) {
             if (!canAccessEntry(child)) continue
-            if (child.label.toLowerCase().includes(q))
+            if (normalizeForSearch(child.label).includes(q))
               results.push({ label: child.label, route: child.route, parent: item.label })
           }
         }
       }
     }
     return results
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, isSearching, userRole, empresaAtivaId, brand.empresaId])
+
+  // Navegação por teclado na busca: setas movem, Enter abre, Escape limpa.
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSearchIndex((i) => Math.min(i + 1, Math.max(searchResults.length - 1, 0)))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSearchIndex((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      const chosen = searchResults[searchIndex]
+      if (chosen) {
+        e.preventDefault()
+        navigate(chosen.route)
+        setSearchQuery('')
+        setSearchIndex(0)
+        searchInputRef.current?.blur()
+      }
+    } else if (e.key === 'Escape') {
+      setSearchQuery('')
+      setSearchIndex(0)
+      searchInputRef.current?.blur()
+    }
+  }
+
+  useEffect(() => {
+    setSearchIndex(0)
+  }, [searchQuery])
 
   const favItems = ADMIN_MENU.flatMap((g) => g.items).filter(
     (item) => isFavorite(item.route) && canAccessEntry(item),
@@ -179,6 +256,17 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
     if (isRestoringRef.current) return
     if (expandedNavRef.current) {
       savedScrollRef.current.expanded = expandedNavRef.current.scrollTop
+      try {
+        sessionStorage.setItem(
+          sidebarScrollKey(user?.id as string),
+          JSON.stringify({
+            expanded: savedScrollRef.current.expanded,
+            rail: savedScrollRef.current.rail,
+          }),
+        )
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -187,6 +275,17 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
     if (isRestoringRef.current) return
     if (railNavRef.current) {
       savedScrollRef.current.rail = railNavRef.current.scrollTop
+      try {
+        sessionStorage.setItem(
+          sidebarScrollKey(user?.id as string),
+          JSON.stringify({
+            expanded: savedScrollRef.current.expanded,
+            rail: savedScrollRef.current.rail,
+          }),
+        )
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -197,6 +296,24 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
       savedScrollRef.current.flyouts[railFlyoutArea] = flyoutNavRef.current.scrollTop
     }
   }
+
+  // Recarrega a posição de scroll persistida (F5 / novo login na aba)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(sidebarScrollKey(user?.id as string))
+      if (raw) {
+        const parsed = JSON.parse(raw) as { expanded?: number; rail?: number }
+        savedScrollRef.current.expanded = parsed.expanded || 0
+        savedScrollRef.current.rail = parsed.rail || 0
+      } else {
+        savedScrollRef.current.expanded = 0
+        savedScrollRef.current.rail = 0
+      }
+    } catch {
+      savedScrollRef.current.expanded = 0
+      savedScrollRef.current.rail = 0
+    }
+  }, [user?.id])
 
   // Preservar e restaurar posição de scroll entre renderizações e trocas de rota
   useEffect(() => {
@@ -576,15 +693,19 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#66736D]" />
                 <Input
+                  ref={searchInputRef}
                   type="text"
-                  placeholder="Buscar tela..."
+                  placeholder="Buscar telas e funções..."
+                  aria-label="Buscar telas e funções do menu"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
                   className="pl-7 pr-7 h-8 text-xs bg-white border-[#E4EAE6] text-[#202B28] placeholder:text-[#66736D]/70 focus-visible:ring-[var(--brand-primary,#063D30)]"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
+                    aria-label="Limpar busca"
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-[#66736D] hover:text-[#202B28]"
                   >
                     <X className="w-3 h-3" />
@@ -605,19 +726,24 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
                       Nenhuma tela encontrada
                     </div>
                   ) : (
-                    searchResults.map((r) => (
+                    searchResults.map((r, idx) => (
                       <Link
-                        key={r.route}
+                        key={`${r.route}-${idx}`}
                         to={r.route}
-                        onClick={() => setSearchQuery('')}
+                        onClick={() => {
+                          setSearchQuery('')
+                          setSearchIndex(0)
+                        }}
+                        onMouseEnter={() => setSearchIndex(idx)}
+                        aria-selected={idx === searchIndex}
                         className={cn(
                           'block px-3 py-1.5 rounded text-sm transition-colors',
-                          pathname === r.route
+                          idx === searchIndex || pathname === r.route
                             ? 'bg-[var(--brand-primary,#063D30)] text-white font-semibold border-l-2 border-[var(--brand-secondary,#C69B45)]'
                             : 'text-[#202B28] hover:bg-[#F1F4F2] hover:text-[var(--brand-primary,#063D30)]',
                         )}
                         style={
-                          pathname === r.route
+                          idx === searchIndex || pathname === r.route
                             ? {
                                 backgroundColor: 'var(--brand-primary, #063D30)',
                                 borderLeftColor: 'var(--brand-secondary, #C69B45)',
@@ -626,7 +752,16 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
                         }
                       >
                         <div className="truncate">{r.label}</div>
-                        <div className="text-xs text-[#66736D] truncate">{r.parent}</div>
+                        <div
+                          className="text-xs truncate"
+                          style={
+                            idx === searchIndex || pathname === r.route
+                              ? { color: 'var(--brand-secondary, #C69B45)' }
+                              : undefined
+                          }
+                        >
+                          {r.parent}
+                        </div>
                       </Link>
                     ))
                   )}
@@ -635,8 +770,12 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
                 <>
                   {favItems.length > 0 && (
                     <div className="pb-2 border-b border-[#E4EAE6]">
-                      <div
-                        className="px-3 py-1 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5"
+                      <button
+                        type="button"
+                        onClick={() => setFavOpen((o) => !o)}
+                        aria-expanded={favOpen}
+                        aria-label={favOpen ? 'Recolher favoritos' : 'Expandir favoritos'}
+                        className="w-full px-3 py-1 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                         style={{ color: 'var(--brand-primary, #063D30)' }}
                       >
                         <Star
@@ -646,27 +785,31 @@ export function AdminSidebar({ onMobileClose }: AdminSidebarProps = {}) {
                             color: 'var(--brand-secondary, #C69B45)',
                           }}
                         />
-                        <span>Favoritos</span>
-                      </div>
-                      {favItems.map((item) => {
-                        const childActive =
-                          pathname.startsWith(item.route + '/') || pathname === item.route
-                        const isExpanded = activeArea === item.route
-                        return (
-                          <MenuLink
-                            key={`fav-${item.route}`}
-                            entry={item}
-                            userRole={userRole}
-                            isFavorite={true}
-                            onToggleFavorite={toggleFavorite}
-                            isActive={pathname === item.route}
-                            isChildActive={childActive}
-                            currentPathname={pathname}
-                            isExpanded={isExpanded}
-                            onToggleExpand={toggleArea}
-                          />
-                        )
-                      })}
+                        <span className="flex-1 text-left">Favoritos</span>
+                        <ChevronDown
+                          className={cn('w-3 h-3 transition-transform', !favOpen && '-rotate-90')}
+                        />
+                      </button>
+                      {favOpen &&
+                        favItems.map((item) => {
+                          const childActive =
+                            pathname.startsWith(item.route + '/') || pathname === item.route
+                          const isExpanded = activeArea === item.route
+                          return (
+                            <MenuLink
+                              key={`fav-${item.route}`}
+                              entry={item}
+                              userRole={userRole}
+                              isFavorite={true}
+                              onToggleFavorite={toggleFavorite}
+                              isActive={pathname === item.route}
+                              isChildActive={childActive}
+                              currentPathname={pathname}
+                              isExpanded={isExpanded}
+                              onToggleExpand={toggleArea}
+                            />
+                          )
+                        })}
                     </div>
                   )}
                   {ADMIN_MENU.map((group) => {
