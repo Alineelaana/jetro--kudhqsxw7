@@ -1,6 +1,60 @@
 import type { ScreenDocEntry } from './types'
 
 export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
+  '/admin/comercial/dashboard-vendas': {
+    route: '/admin/comercial/dashboard-vendas',
+    title: 'Dashboard de Vendas',
+    moduleGroup: 'Comercial',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-16',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Visão gerencial consolidada das vendas do período: faturamento, quantidade de pedidos e ticket médio com comparativo percentual contra o período anterior equivalente, evolução mensal do faturamento, rankings de clientes e marcas e distribuição por status do pedido — tudo reagindo aos filtros aplicados.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Filtros combinados: empresa (seletor multi-empresa exibido apenas para SUP), período (data inicial e final), cliente (texto), RCA/Representante (select alimentado por representantes), marca (texto, aplicada sobre os itens do pedido) e status do pedido (select com "Todos os status" como padrão); botão "Limpar filtros" restaura o período padrão (últimos 12 meses) e zera todos os demais.\n- Cards de resumo que reagem aos filtros: Faturamento do período (soma de total_value), Pedidos (quantidade) e Ticket Médio (faturamento / pedidos), cada um com a variação % contra o período anterior de MESMA duração (alta em verde, queda em vermelho, empate em neutro; período anterior zerado exibe "—").\n- Gráfico de evolução mensal (barras CSS próprias, sem biblioteca de gráfico, mesmo padrão do Comparativo Mensal/Relatório de FLEX): uma barra por mês presente no período filtrado, do faturamento do mês; clicável, abre Dialog de detalhe com os pedidos daquele mês.\n- Gráfico de barras por cliente (top 10 do faturamento no recorte): clicável, abre Dialog de detalhe com os pedidos daquele cliente.\n- Gráfico de barras por marca (top 10): a marca não é campo de sales_orders (fica no JSON items) — o filtro e o ranking casam o termo em memória sobre os campos reais de cada item (product_id, product_code, product_name, name ou description), igual ao Comparativo Mensal; clicável, abre detalhe com os pedidos que casam com a marca.\n- Seção por status do pedido: distribuição da quantidade de pedidos do recorte por status, com barras CSS na cor por status; clicável, abre detalhe com os pedidos daquele status.\n- Detalhe clicável: Dialog shadcn sobre a própria tela com os pedidos do recorte (data, pedido, cliente, RCA, status e valor) e o número da coluna "Pedido" clicável abrindo a visualização padrão de pedido (DialogVisualizacaoDocumento) via hook compartilhado use-pedido-dialog — sem navegação; fechar o detalhe preserva filtros, período e rolagem.\n- Exportação CSV (padrão Excel BR: separador ";" e BOM UTF-8) com uma linha por pedido do recorte e cabeçalho com os filtros aplicados.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Período: data inicial 00:00:00.000Z e data final 23:59:59.999Z; padrão ao abrir = últimos 12 meses (1º dia do mês de 11 meses atrás até hoje). O comparativo usa o período anterior de MESMA duração (mesmo nº de dias, imediatamente anterior).\n- Faturamento usa o campo total_value de sales_orders (text no banco, convertido com Number); pedido sem valor numérico contabiliza 0 no faturamento mas conta na quantidade. Ticket médio = faturamento / pedidos (0 pedidos = "—").\n- Variação % = (atual - anterior) / anterior * 100; período anterior zerado não tem variação (exibe "—").\n- Status do pedido: campo status (text) de sales_orders — NÃO há exclusão física de pedidos; um pedido cancelado é um pedido com status "Cancelado" e entra na distribuição quando "Todos os status" está selecionado (padrão, igual à esteira de pedidos). Valor inválido no seletor não entra na expressão (isStatusValido), apenas não casa com nenhum pedido.\n- Marca não é campo próprio de sales_orders (fica no JSON items): o filtro casa o termo digitado (case-insensitive) nos campos reais de cada item; pedido sem items, com JSON malformado ou item sem os campos simplesmente não casa com o termo, sem quebrar a tela.\n- Isolamento multitenancy: a consulta sempre recebe mergeTenantFilter pelo campo company (SUP sem restrição); usuário não-SUP vê apenas as empresas às quais tem vínculo, mesmo que o seletor de empresa esteja visível.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. Ao abrir, a tela consulta sales_orders DUAS vezes em paralelo (período selecionado e período anterior equivalente) com os filtros combinados e o isolamento por empresa, e alimenta cards e gráficos.\n2. Alterar qualquer filtro refaz as duas consultas (cliente/RCA/empresa/status vão ao servidor; marca filtra em memória) — cards, evolução mensal, rankings e distribuição por status reagem juntos.\n3. Clicar numa barra (mês, cliente, marca ou status) abre Dialog de detalhe filtrando em memória os mesmos rows — sem nova consulta ao PocketBase.\n4. Dentro do detalhe, o número da coluna "Pedido" abre o DialogVisualizacaoDocumento sobre a própria tela (mesmo padrão do Comparativo Mensal e da Comissão Analítica); fechar qualquer dialog volta à tela exatamente como estava — filtros, período e rolagem preservados (sem troca de rota).\n5. Exportar CSV baixa os pedidos do recorte com os filtros do momento.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: sales_orders (pedidos: order_number, status, client_name, rca_name, total_value, items, company, created autodate), representantes (opções de RCA) e empresas (opções do seletor multi-empresa para SUP).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Comparativo Mensal de Pedidos e Consulta de Pedidos (mesma coleção sales_orders).\n- Visualização de pedido padrão do ERP: DialogVisualizacaoDocumento (src/components/comissao/comissao-analitica-dialogs.tsx) via hook compartilhado use-pedido-dialog (src/components/commercial/use-pedido-dialog.tsx).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Item de menu e rota para perfis autorizados em canViewSales(role) (SUP, COMERCIAL, VENDEDOR, SDR, DIRETORIA), mesmo gate das demais telas de relatório do Comercial; consulta isolada pela(s) empresa(s) do usuário via mergeTenantFilter. O seletor de empresa só é renderizado para SUP.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente DashboardVendasScreen (src/components/commercial/dashboard-vendas-screen.tsx) e export CSV em dashboard-vendas-export.ts; opções de status em comparativo-mensal-status.ts; hook compartilhado use-pedido-dialog; mergeTenantFilter de src/lib/multitenancy; client PocketBase (export default de src/lib/pocketbase/client); componentes shadcn (Card, Select, Input, Table, Dialog, Skeleton).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Valores digitados (cliente, marca, empresa, status) têm aspas duplas escapadas antes de entrar na expressão de filtro — um valor com " quebraria a expressão no PocketBase e a consulta voltaria 400.\n- Filtros vazios NÃO entram na expressão: só são enviados quando têm valor; o status só entra quando diferente de "Todos os status" e validado contra as opções conhecidas (isStatusValido) — valor inválido/legado não quebra a consulta, apenas não casa com nenhum pedido (estado vazio amigável).\n- Falha nas consultas de opções (representantes, empresas) apenas esvazia as opções dos selects, sem bloquear a tela.\n- Falha na consulta de pedidos exibe mensagem de erro com estado vazio amigável, sem derrubar a tela; botão Atualizar refaz a consulta.\n- Coleção vazia (nenhum pedido no período): cards mostram R$ 0,00 / 0 / "—" com a variação em "—", gráficos e distribuição exibem estado vazio amigável ("Nenhum pedido no período"), e nenhum detalhe é aberto — nada quebra com zero linhas.\n- O detalhe usa os mesmos rows em memória (useMemo), sem nova consulta; categoria sem pedido não tem barra clicável. Abrir pedido: pedido não encontrado abre o dialog de consulta com as informações disponíveis (id/código), sem erro na tela; linha sem pedido exibe "—" como texto puro, sem ação. Fechar qualquer dialog não altera filtros, período nem rolagem.',
+    },
+  },
+
   '/admin/comercial': {
     route: '/admin/comercial',
     title: 'Central Comercial — Torre de Controle',

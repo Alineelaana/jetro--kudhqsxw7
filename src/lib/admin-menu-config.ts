@@ -328,6 +328,10 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/comercial/contratos-devolucoes',
           },
           {
+            label: 'Dashboard de Vendas',
+            route: '/admin/comercial/dashboard-vendas',
+          },
+          {
             label: 'Cotações e Cotador',
             route: '/admin/comercial/cotacoes-cotador',
           },

@@ -96,6 +96,11 @@ const ComparativoMensalPedidosScreen = lazy(() =>
     default: m.ComparativoMensalPedidosScreen,
   })),
 )
+const DashboardVendasScreen = lazy(() =>
+  import('@/components/commercial/dashboard-vendas-screen').then((m) => ({
+    default: m.DashboardVendasScreen,
+  })),
+)
 const SalesOrdersQueryPage = lazy(() => import('./pages/sales/SalesOrdersQueryPage'))
 const PurchaseOrdersPanel = lazy(() =>
   import('@/components/purchasing/purchase-orders-panel').then((m) => ({
@@ -789,6 +794,10 @@ const App = () => (
                                   <Route
                                     path="/admin/comercial/comparativo-mensal-pedidos"
                                     element={<ComparativoMensalPedidosScreen />}
+                                  />
+                                  <Route
+                                    path="/admin/comercial/dashboard-vendas"
+                                    element={<DashboardVendasScreen />}
                                   />
 
                                   {/* TELAS PRESERVADAS INTOCADAS (Comissão Analítica e Consulta de Pedidos) */}
