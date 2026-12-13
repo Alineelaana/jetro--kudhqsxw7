@@ -67,6 +67,9 @@ import {
   canManageJetroOnline,
   canViewPlatformInfra,
   canViewReportSchedules,
+  canViewChamados,
+  canViewPainelChamados,
+  canViewSlaChamados,
 } from '@/lib/permissions'
 import { canViewFinancial } from '@/lib/financial-permissions'
 import { canViewLogistics } from '@/lib/logistics-permissions'
@@ -269,16 +272,19 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
         label: 'Central de Chamados',
         icon: Inbox,
         route: '/admin/chamados',
+        perm: canViewChamados,
       },
       {
         label: 'Painel de Chamados',
         icon: LayoutDashboard,
         route: '/admin/chamados/painel',
+        perm: canViewPainelChamados,
       },
       {
         label: 'SLA',
         icon: Clock,
         route: '/admin/chamados/sla',
+        perm: canViewSlaChamados,
       },
     ],
   },

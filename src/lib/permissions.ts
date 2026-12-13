@@ -117,6 +117,42 @@ export function canViewReportSchedules(role: string | undefined): boolean {
 }
 
 /**
+ * Chamados (Atendimento): permissões de visualização do módulo. Regra Huram:
+ * SUP é 100% irrestrito; para os demais, APENAS perfis_permissoes define o acesso —
+ * esta função é apenas o FALLBACK ESTÁTICO usado quando o perfil não tem configuração
+ * dinâmica (allowedMenus/screens) e pela tela de gestão de permissões.
+ */
+export function canViewChamados(role: string | undefined): boolean {
+  if (!role) return false
+  return [
+    'SUP',
+    'PADRAO',
+    'GESTAO',
+    'DIRETORIA',
+    'COMERCIAL',
+    'FINANCEIRO',
+    'SDR',
+    'Vendedor',
+  ].includes(role)
+}
+
+/**
+ * Painel de Chamados: visão operacional/gerencial — apenas gestão.
+ */
+export function canViewPainelChamados(role: string | undefined): boolean {
+  if (!role) return false
+  return ['SUP', 'GESTAO', 'DIRETORIA'].includes(role)
+}
+
+/**
+ * Configuração de SLA de Chamados: apenas gestão.
+ */
+export function canViewSlaChamados(role: string | undefined): boolean {
+  if (!role) return false
+  return ['SUP', 'GESTAO', 'DIRETORIA'].includes(role)
+}
+
+/**
  * Verifica se o usuário tem autorização para consultar/agendar relatórios de determinado módulo do ERP.
  */
 export function canUserAccessReportModule(role: string | undefined, moduleName: string): boolean {
