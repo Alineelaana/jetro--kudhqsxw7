@@ -91,6 +91,11 @@ const FlexReportScreen = lazy(() =>
     default: m.FlexReportScreen,
   })),
 )
+const ComparativoMensalPedidosScreen = lazy(() =>
+  import('@/components/commercial/comparativo-mensal-pedidos-screen').then((m) => ({
+    default: m.ComparativoMensalPedidosScreen,
+  })),
+)
 const SalesOrdersQueryPage = lazy(() => import('./pages/sales/SalesOrdersQueryPage'))
 const PurchaseOrdersPanel = lazy(() =>
   import('@/components/purchasing/purchase-orders-panel').then((m) => ({
@@ -780,6 +785,10 @@ const App = () => (
                                   <Route
                                     path="/admin/comercial/relatorio-flex"
                                     element={<FlexReportScreen />}
+                                  />
+                                  <Route
+                                    path="/admin/comercial/comparativo-mensal-pedidos"
+                                    element={<ComparativoMensalPedidosScreen />}
                                   />
 
                                   {/* TELAS PRESERVADAS INTOCADAS (Comissão Analítica e Consulta de Pedidos) */}

@@ -108,6 +108,60 @@ export const COMMERCIAL_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     },
   },
 
+  '/admin/comercial/comparativo-mensal-pedidos': {
+    route: '/admin/comercial/comparativo-mensal-pedidos',
+    title: 'Comparativo Mensal de Pedidos',
+    moduleGroup: 'Comercial',
+    docVersion: '1.0.0',
+    lastUpdated: '2026-12-15',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Comparar mês a mês (jan a dez) os pedidos do ano de referência com os do ano anterior, em quantidade e valor, com variação percentual destacada (altas em verde, quedas em vermelho).',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Filtros: ano de referência (o ano anterior é calculado automaticamente), cliente (texto), RCA/Representante (select alimentado por representantes), empresa (seletor multi-empresa exibido apenas para SUP) e marca (texto, aplicado sobre os itens do pedido).\n- Cards de totais: quantidade e valor do ano de referência e do ano anterior.\n- Gráfico de barras CSS próprio (dois tons, sem biblioteca de gráfico, mesmo padrão do Relatório de FLEX/Dashboard de Boletos): uma barra por mês para cada ano, do valor total do mês.\n- Tabela comparativa com as 12 linhas do ano: pedidos, valor de cada ano e variação % de valor (e de quantidade, entre parênteses), com altas em verde e quedas em vermelho; sem base de comparação (ano anterior zerado no mês) exibe "—".\n- Clique no nome do mês na tabela ou numa barra do gráfico abre Dialog shadcn com os pedidos daquele mês (dados já em memória, sem nova consulta), com pedido, data, cliente, RCA, status e valor.\n- Na tabela do detalhe, a coluna "Pedido" é clicável e abre o MESMO dialog de consulta de documento da Comissão Analítica (DialogVisualizacaoDocumento) via hook compartilhado use-pedido-dialog; linha sem número de pedido exibe "—" como texto puro.\n- Exportação CSV (ponto e vírgula + BOM, padrão Excel brasileiro) do comparativo com os filtros aplicados.\n- Botões Atualizar e Limpar filtros.',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Período: o ano de referência inteiro (jan a dez, 00:00:00.000Z de 1º de janeiro a 23:59:59.999Z de 31 de dezembro), para o ano selecionado e o anterior, consultados em paralelo.\n- Valor do mês usa o campo total_value de sales_orders (text no banco, convertido com Number); pedidos sem valor numérico contabilizam 0.\n- Variação % = (atual - anterior) / anterior * 100; ano anterior zerado no mês não tem variação (exibe "—").\n- Marca não é campo próprio de sales_orders (fica no JSON items): o filtro de marca é aplicado em memória sobre os pedidos carregados, sem inventar campo no banco.\n- Isolamento multitenancy: a consulta sempre recebe mergeTenantFilter pelo campo company (SUP sem restrição); usuário não-SUP vê apenas as empresas às quais tem vínculo, mesmo que o seletor de empresa esteja visível.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. Ao abrir, a tela carrega os pedidos dos dois anos (consulta paralela em sales_orders com os filtros e o isolamento por empresa) e alimenta cards, gráfico e tabela.\n2. Alterar qualquer filtro refaz as consultas dos dois anos em paralelo (cliente/RCA/empresa vão ao servidor; marca filtra em memória).\n3. Clicar no mês (tabela ou barra do gráfico) abre Dialog de detalhe filtrando em memória os mesmos rows — sem nova consulta ao PocketBase; a coluna "Pedido" do detalhe abre o DialogVisualizacaoDocumento sobre a própria tela.\n4. Fechar o detalhe ou o dialog de pedido volta à tela exatamente como estava — filtros, ano e rolagem preservados (sem troca de rota).\n5. Exportar CSV baixa o comparativo (12 linhas + totais implícitos por mês) com os filtros do momento.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleções PocketBase: sales_orders (pedidos: order_number, status, client_name, rca_name, total_value, items, company, created autodate), representantes (opções de RCA) e empresas (opções do seletor multi-empresa para SUP).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Consulta de Pedidos e Pedido de Venda (mesma coleção sales_orders, campo rca_name de RCA e order_number do pedido).\n- Visualização de pedido padrão do ERP: DialogVisualizacaoDocumento (src/components/comissao/comissao-analitica-dialogs.tsx) via hook compartilhado use-pedido-dialog (src/components/commercial/use-pedido-dialog.tsx).',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        '- Item de menu e rota para perfis autorizados em canViewSales(role) (SUP, COMERCIAL, VENDEDOR, SDR, DIRETORIA), mesmo gate das demais telas de relatório do Comercial; consulta isolada pela(s) empresa(s) do usuário via mergeTenantFilter.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componente ComparativoMensalPedidosScreen (src/components/commercial/comparativo-mensal-pedidos-screen.tsx) e export CSV em comparativo-mensal-export.ts; hook compartilhado use-pedido-dialog; mergeTenantFilter de src/lib/multitenancy; client PocketBase (export default de src/lib/pocketbase/client); componentes shadcn (Card, Select, Table, Dialog, Skeleton).',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Valores digitados (cliente, RCA, empresa, marca) têm aspas duplas escapadas antes de entrar na expressão de filtro — um valor com " quebraria a expressão no PocketBase e a consulta voltaria 400.\n- Filtros vazios NÃO entram na expressão: só são enviados quando têm valor.\n- Falha nas consultas de opções (representantes, empresas) apenas esvazia as opções dos selects, sem bloquear a tela.\n- Falha na consulta de pedidos exibe mensagem de erro com corpo vazio (estado vazio amigável), sem derrubar a tela; botão Atualizar refaz a consulta.\n- O detalhe do mês usa os mesmos rows em memória (useMemo), sem nova consulta; mês sem pedido não tem barra clicável (botão desabilitado) e a tabela mantém a linha do mês.\n- Abrir pedido: pedido não encontrado abre o dialog de consulta com as informações disponíveis (id/código), sem erro na tela; linha sem pedido exibe "—" como texto puro, sem ação. Fechar qualquer dialog não altera filtros, ano nem rolagem.',
+    },
+  },
+
   '/admin/comercial/clientes': {
     route: '/admin/comercial/clientes',
     title: 'Cadastro Oficial de Clientes',

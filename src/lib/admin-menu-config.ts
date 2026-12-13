@@ -310,6 +310,10 @@ const RAW_ADMIN_MENU: MenuGroup[] = [
             route: '/admin/vendas/faturamento',
           },
           {
+            label: 'Comparativo Mensal de Pedidos',
+            route: '/admin/comercial/comparativo-mensal-pedidos',
+          },
+          {
             label: 'Clientes',
             route: '/admin/comercial/clientes',
           },
