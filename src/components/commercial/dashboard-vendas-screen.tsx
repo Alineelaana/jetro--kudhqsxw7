@@ -58,6 +58,7 @@ interface SalesOrderRow {
   order_number: string
   status: string
   client_name: string
+  salesperson_name: string
   rca_name: string
   total_value: string
   company: string
@@ -243,8 +244,10 @@ export function DashboardVendasScreen() {
   const [status, setStatus] = useState(STATUS_TODOS)
   const [marca, setMarca] = useState('')
   const [empresa, setEmpresa] = useState('todas')
+  const [vendedor, setVendedor] = useState('todos')
   const [empresas, setEmpresas] = useState<{ id: string; nome: string }[]>([])
   const [rcas, setRcas] = useState<{ id: string; name: string }[]>([])
+  const [vendedores, setVendedores] = useState<{ id: string; name: string }[]>([])
   const [ordersAtual, setOrdersAtual] = useState<SalesOrderRow[]>([])
   const [ordersAnterior, setOrdersAnterior] = useState<SalesOrderRow[]>([])
   const [mapaCusto, setMapaCusto] = useState<MapaCusto>(() => new Map())
@@ -290,6 +293,7 @@ export function DashboardVendasScreen() {
     cliente,
     marca,
     rca !== 'todos',
+    vendedor !== 'todos',
     status !== STATUS_TODOS,
     empresa !== 'todas',
   ].some(Boolean)
@@ -319,6 +323,9 @@ export function DashboardVendasScreen() {
       const filters: string[] = []
       if (cliente) filters.push(`client_name~"${esc(cliente)}"`)
       if (rca !== 'todos') filters.push(`rca_name="${esc(rca)}"`)
+      // Vendedor é distinto de RCA: campo salesperson_name de sales_orders,
+      // casamento exato igual ao padrão rca_name (mesmas aspas escapadas).
+      if (vendedor !== 'todos') filters.push(`salesperson_name="${esc(vendedor)}"`)
       if (status !== STATUS_TODOS && isStatusValido(status)) filters.push(`status="${esc(status)}"`)
       if (empresa !== 'todas') filters.push(`company="${esc(empresa)}"`)
       const base = filters.join(' && ')
@@ -348,7 +355,7 @@ export function DashboardVendasScreen() {
     } finally {
       setLoading(false)
     }
-  }, [cliente, rca, status, empresa, dataInicial, dataFinal, periodoAnterior])
+  }, [cliente, rca, vendedor, status, empresa, dataInicial, dataFinal, periodoAnterior])
 
   useEffect(() => {
     void fetchOrders()
@@ -388,6 +395,31 @@ export function DashboardVendasScreen() {
       })
       .catch(() => {
         if (ativo) setRcas([])
+      })
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  // Opções de Vendedor: cadastro de vendedores (coleção vendedores, active =
+  // true — MESMA fonte do editor de pedidos, que grava salesperson_name no
+  // sales_orders). Falha só esvazia as opções.
+  useEffect(() => {
+    let ativo = true
+    pb.collection('vendedores')
+      .getFullList<{ id: string; name: string }>({
+        filter: 'active = true',
+        sort: 'name',
+        batch: 500,
+      })
+      .then((res) => {
+        if (!ativo) return
+        setVendedores(
+          (res || []).filter((r) => r.name).map((r) => ({ id: r.id, name: String(r.name) })),
+        )
+      })
+      .catch(() => {
+        if (ativo) setVendedores([])
       })
     return () => {
       ativo = false
@@ -561,6 +593,7 @@ export function DashboardVendasScreen() {
     setDataFinal(padrao.dataFinal)
     setCliente('')
     setRca('todos')
+    setVendedor('todos')
     setStatus(STATUS_TODOS)
     setMarca('')
     setEmpresa('todas')
@@ -571,6 +604,7 @@ export function DashboardVendasScreen() {
     f.push(`Período;${periodoLabel}`)
     if (cliente) f.push(`Cliente;${cliente}`)
     if (rca !== 'todos') f.push(`RCA;${rca}`)
+    if (vendedor !== 'todos') f.push(`Vendedor;${vendedor}`)
     if (status !== STATUS_TODOS) f.push(`Status;${status}`)
     if (marca) f.push(`Marca;${marca}`)
     if (empresa !== 'todas') f.push('Empresa;selecionada')
@@ -690,6 +724,22 @@ export function DashboardVendasScreen() {
               <SelectContent>
                 <SelectItem value="todos">Todos</SelectItem>
                 {rcas.map((opt) => (
+                  <SelectItem key={opt.id} value={opt.name}>
+                    {opt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-medium">Vendedor</span>
+            <Select value={vendedor} onValueChange={setVendedor}>
+              <SelectTrigger aria-label="Vendedor">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                {vendedores.map((opt) => (
                   <SelectItem key={opt.id} value={opt.name}>
                     {opt.name}
                   </SelectItem>
