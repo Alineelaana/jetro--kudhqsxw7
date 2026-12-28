@@ -87,7 +87,7 @@ export function LoginOrbitPanel() {
       {/* Título do ambiente (acima da órbita) */}
       <div className="relative z-20 text-center px-6">
         <p className="text-[#C69B45] font-serif font-bold uppercase tracking-[0.22em] text-xs sm:text-sm">
-          Tudo o que sua gestão precisa, em um só lugar.
+          Tudo o que sua empresa precisa, em um só lugar.
         </p>
       </div>
 
