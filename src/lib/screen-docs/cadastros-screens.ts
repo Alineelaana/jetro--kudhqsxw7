@@ -954,6 +954,60 @@ export const CADASTROS_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
 */
 
 Object.assign(CADASTROS_SCREEN_DOCS, {
+  '/admin/produtos': {
+    route: '/admin/produtos',
+    title: 'Cadastro de Produtos',
+    moduleGroup: 'Organização',
+    docVersion: '2.0.0',
+    lastUpdated: '2026-12-28',
+    author: 'Engenharia de Software HURAM',
+    objective: {
+      title: 'Objetivo',
+      content:
+        'Cadastrar e manter o mestre de produtos do ERP (coleção `products`) com a camada fiscal consolidada e as colunas Sankhya da migração 0417 (planilha TGFPRO), pronto para NF-e mod 55 e para a importação em lote por planilha. O formulário é multiestabelecimento (Dec Eldorado e Gran Romano) e organiza os campos em abas temáticas, incluindo a distribuição fiel dos grupos Sankhya pelo catálogo de campos do sistema de origem.',
+    },
+    features: {
+      title: 'Funcionalidades',
+      content:
+        '- Listagem de produtos via ProductsPanel (busca, filtro de status e ações por linha) na rota /admin/produtos; o formulário de cadastro/edição abre no ProductFormDialog (dialog de largura ampla).\n- Cabeçalho do dialog com badge de status fiscal calculado em tempo real: "Pronto p/ NF-e" (verde) quando a avaliação fiscal passa, ou "Rascunho Incompleto" (âmbar) listando o primeiro requisito faltante.\n- Abas do formulário: Geral; Fiscal Geral; Fiscal por Empresa; Apresentações (Unidades); De-Para Fornecedor; Preços / Comercial; Estoque; Compras; Mídia; Integrações Sankhya.\n- Aba Geral: descrição, código (gerado automaticamente na criação via getNextProductCode), EAN (com opção "SEM GTIN"), fabricante, marca, categoria/subcategoria, unidade base, tipo de finalidade, referência externa, grupo do produto, situação ativo e variações (grade tamanho/cor/preço). Abaixo dos campos próprios, os blocos Sankhya dos grupos Identificação, EAN e Códigos de Barras e Embalagem e Paletização.\n- Aba Fiscal Geral: NCM, CEST, CFOP, origem, CST/CSOSN e alíquotas (ICMS, IPI, PIS, COFINS). Abaixo, os blocos Sankhya dos grupos Classificação Fiscal e Tributos.\n- Aba Fiscal por Empresa: configuração fiscal por empresa via product_company_links (NCM, origem, tipo de finalidade e parâmetros por estabelecimento), independente do mestre.\n- Aba Apresentações (Unidades): unidades de venda/embalagem do produto por vínculo; aba De-Para Fornecedor: códigos do produto no fornecedor; ambas alimentam coleções próprias por productId.\n- Aba Preços / Comercial: preço, custo inicial (só na criação), margem, comissão e desconto máximo. Abaixo, o bloco Sankhya do grupo Comercial, Preços e Contabilidade.\n- Aba Estoque: estoque atual, mínimo e máximo, localização, lote, validade e controles (lote, validade, série). Abaixo, o bloco Sankhya do grupo Estoque, Validade e WMS.\n- Aba Compras: fornecedor principal, código do produto no fornecedor, último custo (só na criação), última compra e tempo de reposição.\n- Aba Mídia: foto principal, galeria de fotos, ficha técnica e documentos (upload multipart).\n- Aba Integrações Sankhya: blocos dos grupos Integrações e Campos AD_, Setores Específicos e Outros Campos Sankhya — incluindo FILTRO_GRAN_ROMANO, AD_MAXIMA, AD_INTWEB e demais colunas AD_* da migração 0417.\n- Cada campo Sankhya exibe rótulo amigável quando existe no catálogo (ex.: CODPROD → "Código do Produto") e o nome técnico Sankhya ao lado; campos sem rótulo mapeado exibem o próprio nome técnico — fidelidade total à planilha TGFPRO.\n- Botões do rodapé: "Fechar", "Salvar como Rascunho" e "Validar e Liberar para Fiscal" (habilitado apenas quando a avaliação fiscal passa).',
+    },
+    businessRules: {
+      title: 'Regras de Negócio',
+      content:
+        '- Todos os campos Sankhya (migração 0417) são OPCIONAIS: no salvamento, apenas os campos preenchidos entram no FormData (laço sobre ALL_SANKHYA_FIELDS anexando somente valores não vazios) — nenhum campo Sankhya é obrigatório e nenhum é enviado vazio.\n- NCM e FABRICANTE não existem como colunas Sankhya duplicadas: são os campos próprios `ncm` e `fabricante` do mestre (comparação case-insensitive do PocketBase), e a migração 0417 não os recriou.\n- Arquitetura mestre-vínculo preservada: dados fiscais por empresa ficam em `product_company_links` (aba Fiscal por Empresa); o formulário grava o mestre em `products`.\n- Obrigatórios básicos: descrição do produto e unidade base — sem eles o salvamento é bloqueado com retorno à aba Geral.\n- Status fiscal: "Validar e Liberar para Fiscal" só grava com fiscal_status = validado_fiscal quando a avaliação (descricao, NCM, unidade, tipo de finalidade, origem/EAN/CEST/CFOP/CST) passa; caso contrário o produto é salvo como rascunho (fiscal_status = rascunho).\n- Custo e último custo só são enviados na criação (não em atualização).\n- Código do produto: gerado automaticamente na criação quando não informado; na edição o código existente é mantido.\n- EAN informado como "SEM GTIN" quando a opção sem GTIN está marcada.\n- Variações (tamanho, cor, preço) são gravadas como JSON somente as que tenham algum valor preenchido.',
+    },
+    workflow: {
+      title: 'Fluxo de Funcionamento',
+      content:
+        '1. O usuário acessa Produtos no menu lateral (rota /admin/produtos) e clica no botão de novo cadastro ou em editar numa linha da lista.\n2. O ProductFormDialog abre na aba Geral; ao reabrir para edição, o estado Sankhya é reconstruído do registro via buildSankhyaInitial (datas truncadas para AAAA-MM-DD).\n3. O usuário preenche as abas; os blocos "Campos Sankhya (planilha TGFPRO) — todos opcionais" ficam colapsados no fim de cada aba (Geral, Fiscal Geral, Preços, Estoque) e na aba dedicada Integrações Sankhya.\n4. Clica em "Salvar como Rascunho" ou "Validar e Liberar para Fiscal": o formulário valida os obrigatórios básicos, monta o FormData (campos próprios + variações + campos Sankhya preenchidos + arquivos) e grava via createProduct/updateProduct; na criação o código é obtido antes da gravação.\n5. Em caso de sucesso, toast de confirmação (com o código gerado na criação) e onSuccess recarrega a listagem; em erro, toast com a mensagem do backend e o dialog permanece aberto.',
+    },
+    dataSource: {
+      title: 'Origem dos Dados',
+      content:
+        '- Coleção PocketBase: `products` (mestre + colunas Sankhya da migração 0417_products_sankhya_459) e `product_company_links` (fiscal por empresa, aba Fiscal por Empresa).\n- Serviços: `src/services/products.ts` (createProduct, updateProduct, getNextProductCode).\n- Tipos e estado inicial: `src/lib/product-types.ts` (Product, ProductFormState, getInitialFormState, getInitialFileState).\n- Catálogo Sankhya: `src/lib/product-sankhya-fields.ts` (ALL_SANKHYA_FIELDS, SANKHYA_GROUPS, SANKHYA_LABELS, buildSankhyaInitial) e distribuição por aba em `src/components/product-sankhya-sections.tsx` (SANKHYA_TAB_BY_GROUP).',
+    },
+    integrations: {
+      title: 'Integrações',
+      content:
+        '- Sistema de origem Sankhya (planilha TGFPRO): os 459 campos técnicos expostos no formulário espelham as colunas criadas pela migração 0417 para importação/integração com o ERP de origem; NCM e FABRICANTE ficam nos campos próprios do mestre.\n- Avaliação fiscal em tempo real via `src/lib/fiscal-validations.ts` (evaluateProductFiscalReadiness) alimentando o badge do cabeçalho e o gate do botão "Validar e Liberar para Fiscal".\n- A importação em lote (rota /admin/cadastros/importacao-produtos) grava o mesmo mestre `products` por upsert de código — os campos Sankhya preenchidos no formulário e na planilha compartilham as mesmas colunas.',
+    },
+    permissions: {
+      title: 'Permissões',
+      content:
+        'Acesso conforme perfil do módulo Produtos (gate de autenticação da rota /admin/produtos em src/App.tsx e ProductsPanel), mesmo padrão das telas de cadastro do ERP.',
+    },
+    dependencies: {
+      title: 'Dependências',
+      content:
+        '- Componentes: `ProductsPanel` (src/components/products-panel.tsx), `ProductFormDialog` (src/components/product-form-dialog.tsx), abas ProductTab* (general, commercial, tax, stock, purchasing, images, company-fiscal, units, supplier-refs) e `SankhyaTabSection`/`SankhyaSubsection` (product-sankhya-sections.tsx / product-sankhya-fields.tsx).\n- Roteamento: rota `/admin/produtos` (src/App.tsx, página src/pages/Products.tsx).\n- Migração de origem dos campos: pocketbase/migrations/0417_products_sankhya_459.js.',
+    },
+    errorHandling: {
+      title: 'Tratamento de Erros',
+      content:
+        '- Obrigatórios básicos ausentes (descrição, unidade): toast "Preencha os campos obrigatórios básicos.", retorno à aba Geral e destaque nos campos com erro.\n- "Validar e Liberar para Fiscal" com pendências fiscais: toast destrutivo com os erros retornados por evaluateProductFiscalReadiness e o botão permanece desabilitado enquanto a avaliação não passa.\n- Falha na gravação (create/update): toast "Erro ao salvar produto." com a mensagem do backend; o dialog permanece aberto e os dados digitados são preservados.\n- Falha ao obter o próximo código na criação: interrompe o salvamento com o toast de erro geral.',
+    },
+  },
+
   '/admin/cadastros/importacao-produtos': {
     route: '/admin/cadastros/importacao-produtos',
     title: 'Importação de Produtos',

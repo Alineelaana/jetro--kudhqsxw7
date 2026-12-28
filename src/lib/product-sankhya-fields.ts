@@ -325,11 +325,8 @@ export const SANKHYA_LABELS: Record<string, string> = {
 }
 
 /** Lê um campo Sankhya de um registro Product carregado do backend. */
-export function getProductSankhyaValue(
-  product: Record<string, unknown> | null | undefined,
-  name: string,
-): string {
-  if (!product) return ''
+export function getProductSankhyaValue(product: unknown, name: string): string {
+  if (!product || typeof product !== 'object') return ''
   const v = (product as Record<string, unknown>)[name]
   if (v === null || v === undefined) return ''
   if (typeof v === 'string') return v
@@ -337,9 +334,7 @@ export function getProductSankhyaValue(
 }
 
 /** Estado inicial do grupo Sankhya a partir do registro do produto. */
-export function buildSankhyaInitial(
-  product?: Record<string, unknown> | null,
-): Record<string, string> {
+export function buildSankhyaInitial(product?: unknown): Record<string, string> {
   const state: Record<string, string> = {}
   for (const name of ALL_SANKHYA_FIELDS) {
     let value = getProductSankhyaValue(product, name)
