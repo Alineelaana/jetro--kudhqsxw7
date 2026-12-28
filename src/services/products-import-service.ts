@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { ALL_SANKHYA_FIELDS, sankhyaFieldType } from '@/lib/product-sankhya-fields'
 
 /**
  * Serviço de IMPORTAÇÃO DE PRODUTOS (padrão Sankhya/TGFPRO)
@@ -673,7 +674,357 @@ async function findProductByCode(code: string): Promise<{ id: string } | null> {
   }
 }
 
-async function ensureCompanyLink(
+/** Colunas da planilha que NÃO podem ser gravadas (não são campos da coleção). */
+const NAO_IMPORTAVEL: Record<string, string> = {
+  // "Imagem (bytes)" da planilha = tamanho do arquivo de imagem em bytes — não é a imagem em si.
+  IMAGEM: 'Tamanho do arquivo de imagem em bytes — importe a imagem pela tela do produto',
+}
+
+/**
+ * Lê a planilha TÉCNICA Sankhya (colunas técnicas na 1ª aba, chave CODPROD):
+ * mapeamento por nome de coluna → campo de mesmo nome na coleção products, com
+ * ALIASES confirmados na planilha real (comparação tolerante: caixa, acentos,
+ * espaços e conteúdo entre parênteses são ignorados).
+ */
+export interface ParsedSankhyaRow {
+  rowNumber: number
+  code: string
+  /** header original (display) → valor da célula */
+  raw: Record<string, string>
+  /** campo da coleção → valor normalizado pelo tipo esperado (texto/número/data) */
+  data: Record<string, string>
+  errors: string[]
+  duplicatedInSheet: boolean
+}
+
+export interface ParsedSankhyaWorkbook {
+  sheetName: string
+  headerRowIndex: number
+  headers: string[]
+  /** header display → campo da coleção (só as colunas reconhecidas) */
+  mappedHeaders: { header: string; field: string }[]
+  /** colunas nomeadas sem correspondência, com o motivo (não importáveis contam à parte) */
+  unmappedHeaders: string[]
+  nonImportableHeaders: { header: string; reason: string }[]
+  rows: ParsedSankhyaRow[]
+  skippedRows: { rowNumber: number; reason: string }[]
+  validCount: number
+  errorCount: number
+}
+
+/**
+ * Alias confirmado na planilha real do Gran Romano: apelido → nome técnico Sankhya.
+ * Extensível: basta acrescentar o apelido normalizado à lista.
+ */
+const SANKHYA_COLUMN_ALIASES: Record<string, string> = {
+  EAN_GTIN_UNIDADE: 'EAN_UNIDADE',
+  UNIDADE_EAN_GTIN: 'EAN_UNIDADE',
+  EAN_UNID: 'EAN_UNIDADE',
+  GTIN_UNIDADE: 'EAN_UNIDADE',
+  GTIN_CAIXA_OU_FARDO: 'EAN_CAIXA',
+  GTIN_CAIXA: 'EAN_CAIXA',
+  EAN_CAIXA_OU_FARDO: 'EAN_CAIXA',
+  ESPERSSURA: 'ESPESSURA',
+  CRITERIO_DE_INCLUSAO: 'FILTRO_GRAN_ROMANO',
+  CRITERIOINCLUSAO: 'FILTRO_GRAN_ROMANO',
+  IMAGEM_BYTES: 'IMAGEM',
+}
+
+/**
+ * Normalização tolerante de cabeçalho: caixa alta, sem acentos, sem espaços/pontuação,
+ * conteúdo entre parênteses removido (ex.: "Espessura (ESPESSURA)" → ESPESSURA) e
+ * "EAN/GTIN unidade" → EANGTINUNIDADE (normalizado pelo mesmo caminho do alias).
+ */
+export function normalizeHeaderKey(value: unknown): string {
+  const semParenteses = String(value ?? '').replace(/\([^)]*\)/g, ' ')
+  return semParenteses
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+}
+
+const SANKHYA_FIELD_SET = new Set(ALL_SANKHYA_FIELDS.map((f) => f.toUpperCase()))
+
+/** Campos da coleção que a planilha técnica pode alimentar diretamente. */
+const CAMPOS_COMUNS_MESTRE: Record<string, string> = {
+  NCM: 'ncm',
+  MARCA: 'brand',
+  UNIDADE: 'unit',
+}
+
+function resolveSankhyaColumn(
+  header: unknown,
+): { field: string; kind: 'sankhya' | 'mestre'; reason?: string } | null {
+  const norm = normalizeHeaderKey(header)
+  if (!norm) return null
+  if (NAO_IMPORTAVEL[norm]) {
+    return { field: norm, kind: 'sankhya', reason: NAO_IMPORTAVEL[norm] }
+  }
+  const technical = SANKHYA_COLUMN_ALIASES[norm] ?? norm
+  if (SANKHYA_FIELD_SET.has(technical)) return { field: technical, kind: 'sankhya' }
+  // Campos do mestre fora do catálogo (NCM é exclusão do catálogo; MARCA/UNIDADE alimentam name/brand/unit)
+  if (CAMPOS_COMUNS_MESTRE[technical])
+    return { field: CAMPOS_COMUNS_MESTRE[technical], kind: 'mestre' }
+  return null
+}
+
+/** Converte datas estilo "Thu Aug 06 2026 15:46:54 GMT+0000 (...)" para AAAA-MM-DD (PocketBase). */
+function parseSankhyaDate(value: string): string {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toISOString().slice(0, 10)
+}
+
+function normalizeSankhyaValue(field: string, value: string): string {
+  const type = sankhyaFieldType(field)
+  if (type === 'number') {
+    const v = normalizeDecimal(value)
+    return Number.isNaN(Number(v)) ? '' : v
+  }
+  if (type === 'date') return parseSankhyaDate(value)
+  return value
+}
+
+/** Lê a 1ª aba (única) da planilha técnica Sankhya. */
+export async function parseSankhyaWorkbook(file: File): Promise<ParsedSankhyaWorkbook> {
+  const XLSX = await import('xlsx')
+  const buffer = await file.arrayBuffer()
+  const workbook = XLSX.read(buffer, { type: 'array' })
+  const sheetName = workbook.SheetNames[0]
+  const sheet = workbook.Sheets[sheetName]
+  if (!sheet) throw new Error('A planilha não tem nenhuma aba de dados.')
+
+  const formatted = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    raw: false,
+  })
+  const rawCells = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: true })
+  const matrix = buildTextMatrix(formatted, rawCells)
+  const detected = detectHeaderRow(matrix)
+  if (!detected) {
+    throw new Error(
+      'Não encontramos a linha de cabeçalho: confira se a 1ª linha útil tem os cabeçalhos técnicos Sankhya (CODPROD e DESCRPROD, no mínimo).',
+    )
+  }
+  const headers = detected.headers
+
+  const mappedHeaders: { header: string; field: string }[] = []
+  const unmappedHeaders: string[] = []
+  const nonImportableHeaders: { header: string; reason: string }[] = []
+  const headerToField = new Map<string, string>() // norm → field
+  const colIndexByField = new Map<string, number>()
+  for (const [colIndex, header] of headers.entries()) {
+    if (!header || EMPTY_COLUMN_PATTERN.test(header)) continue
+    const resolved = resolveSankhyaColumn(header)
+    if (!resolved) {
+      unmappedHeaders.push(header)
+      continue
+    }
+    if (resolved.reason) {
+      colIndexByField.set(resolved.field, colIndex) // posição preservada, mas não gravada
+      nonImportableHeaders.push({ header, reason: resolved.reason })
+      continue
+    }
+    const key = resolved.field
+    if (colIndexByField.has(key)) continue // coluna repetida: vence a primeira
+    colIndexByField.set(key, colIndex)
+    mappedHeaders.push({ header, field: resolved.field })
+  }
+
+  const rows: ParsedSankhyaRow[] = []
+  const skippedRows: { rowNumber: number; reason: string }[] = []
+  for (let i = detected.index + 1; i < matrix.length; i++) {
+    const cells = matrix[i] ?? []
+    const raw: Record<string, string> = {}
+    let filled = 0
+    for (const { header, field } of mappedHeaders) {
+      const value = String(cells[colIndexByField.get(field) ?? -1] ?? '').trim()
+      if (!value) continue
+      raw[header] = value
+      filled++
+    }
+    if (filled === 0) {
+      skippedRows.push({ rowNumber: i + 1, reason: 'Linha em branco' })
+      continue
+    }
+    const row: ParsedSankhyaRow = {
+      rowNumber: i + 1,
+      code: '',
+      raw,
+      data: {},
+      errors: [],
+      duplicatedInSheet: false,
+    }
+    for (const [header, value] of Object.entries(raw)) {
+      const field = mappedHeaders.find((m) => m.header === header)?.field
+      if (!field) continue
+      row.data[field] = normalizeSankhyaValue(field, value)
+    }
+    // Campos do mestre alimentados por colunas técnicas
+    if (row.data.CODVOL && !row.data.unit) row.data.unit = row.data.CODVOL
+    if (row.data.DESCRPROD && !row.data.description) row.data.description = row.data.DESCRPROD
+    if (row.data.DESCRPROD && !row.data.name) row.data.name = row.data.DESCRPROD
+    row.code = (row.data.CODPROD ?? '').trim()
+    if (!row.code) row.errors.push('CODPROD (código) obrigatório não informado')
+    if (!row.data.DESCRPROD) {
+      row.errors.push('DESCRPROD (descrição) obrigatória não informada')
+    }
+    if (row.data.ncm && onlyDigits(row.data.ncm).length !== 8) {
+      row.errors.push(`NCM "${row.data.ncm}" inválido — deve ter 8 dígitos`)
+    }
+    rows.push(row)
+  }
+  // Duplicidade dentro da planilha (mesmo CODPROD)
+  const seen = new Map<string, number>()
+  for (const row of rows) {
+    if (!row.code) continue
+    if (seen.has(row.code)) {
+      row.duplicatedInSheet = true
+      row.errors.push(
+        `CODPROD ${row.code} duplicado na planilha (primeira ocorrência na linha ${seen.get(row.code)})`,
+      )
+    } else {
+      seen.set(row.code, row.rowNumber)
+    }
+  }
+  const validCount = rows.filter((r) => r.errors.length === 0).length
+  return {
+    sheetName,
+    headerRowIndex: detected.index + 1,
+    headers,
+    mappedHeaders,
+    unmappedHeaders,
+    nonImportableHeaders,
+    rows,
+    skippedRows,
+    validCount,
+    errorCount: rows.length - validCount,
+  }
+}
+
+/** Constrói o payload de gravação: campos Sankhya com o nome técnico + mestre básico. */
+function buildSankhyaPayload(row: ParsedSankhyaRow): Record<string, string> {
+  const payload: Record<string, string> = {}
+  for (const [field, value] of Object.entries(row.data)) {
+    if (value === '') continue
+    if (NAO_IMPORTAVEL[field]) continue // "Imagem (bytes)" não é gravável
+    payload[field] = value
+  }
+  return payload
+}
+
+async function findProductByCodprod(codprod: string): Promise<{ id: string } | null> {
+  try {
+    const found = await pb.collection('products').getList(1, 1, {
+      filter: `CODPROD = "${codprod.replace(/"/g, '\\"')}"`,
+    })
+    if (found.items[0]) return found.items[0]
+  } catch {
+    // filtro inválido ou rede: cai no fallback por code
+  }
+  // Fallback: produtos importados em rodadas anteriores com code = CODPROD
+  try {
+    const found = await pb.collection('products').getList(1, 1, {
+      filter: `code = "${codprod.replace(/"/g, '\\"')}"`,
+    })
+    return found.items[0] ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Gravação da importação TÉCNICA Sankhya: upsert por CODPROD (idempotente).
+ * Campos em branco na planilha NÃO apagam valor existente (update só envia preenchidos).
+ */
+export async function importSankhyaProducts(opts: {
+  rows: ParsedSankhyaRow[]
+  empresaIds: string[]
+  onProgress?: (progress: { done: number; total: number; currentCode: string }) => void
+}): Promise<ImportResult> {
+  const { rows, empresaIds, onProgress } = opts
+  const result: ImportResult = {
+    created: 0,
+    updated: 0,
+    linksCreated: 0,
+    linksKept: 0,
+    failures: [],
+  }
+  const total = rows.length
+  let done = 0
+  for (const row of rows) {
+    onProgress?.({ done, total, currentCode: row.code })
+    try {
+      const payload = buildSankhyaPayload(row)
+      const existing = await findProductByCodprod(row.code)
+      let productId: string
+      if (existing) {
+        await pb.collection('products').update(existing.id, payload)
+        productId = existing.id
+        result.updated++
+      } else {
+        const created = await pb.collection('products').create({
+          ...payload,
+          active: true,
+          cadastro_status: 'ativo',
+          // Obrigatórios da coleção garantidos a partir da planilha
+          name: row.data.name,
+          description: row.data.description,
+          ncm: payload.ncm ?? '',
+          ean: payload.EAN_UNIDADE ?? '',
+          code: row.code,
+        })
+        productId = created.id
+        result.created++
+      }
+      // vínculo por empresa (na criação e no update — idempotente)
+      for (const empresaId of empresaIds) {
+        const link = await ensureCompanyLink(productId, empresaId)
+        if (link.created) result.linksCreated++
+        else result.linksKept++
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      result.failures.push({ code: row.code, message })
+    } finally {
+      done++
+      onProgress?.({ done, total, currentCode: row.code })
+    }
+  }
+  return result
+}
+
+/**
+ * Gabarito: XLSX com os cabeçalhos técnicos Sankhya na ordem canônica do catálogo
+ * (ALL_SANKHYA_FIELDS = lista única da migração 0417), com 1ª aba "Produtos".
+ */
+export async function buildSankhyaTemplateWorkbook(): Promise<ArrayBuffer> {
+  const XLSX = await import('xlsx')
+  const ws = XLSX.utils.aoa_to_sheet([ALL_SANKHYA_FIELDS])
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'Produtos')
+  return XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer
+}
+
+/** Baixa o gabarito XLSX (cabeçalhos técnicos Sankhya na ordem canônica). */
+export async function downloadSankhyaTemplate(): Promise<void> {
+  const buffer = await buildSankhyaTemplateWorkbook()
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'gabarito-importacao-produtos-sankhya.xlsx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+export async function ensureCompanyLink(
   productId: string,
   empresaId: string,
 ): Promise<{ created: boolean }> {

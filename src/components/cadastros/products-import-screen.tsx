@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress'
 import { Label } from '@/components/ui/label'
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   FileSpreadsheet,
   Info,
@@ -16,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { ProductsImportSankhyaFlow } from '@/components/cadastros/products-import-sankhya'
 import {
   FIELD_LABELS,
   importProducts,
@@ -48,6 +50,18 @@ const PREVIEW_COLUMNS: { field: string; label: string }[] = [
 ]
 
 export function ProductsImportScreen() {
+  const [mode, setMode] = useState<'choose' | 'sankhya' | 'fiscal'>('choose')
+  if (mode === 'sankhya') {
+    return <ProductsImportSankhyaFlow onBack={() => setMode('choose')} />
+  }
+  return <ModeChooser onChoose={setMode} />
+}
+
+/**
+ * Escolha do padrão de planilha: técnica Sankhya (1ª aba, CODPROD, pass-through)
+ * ou fiscal TGFPRO (2ª aba, REFERENCIA, validação fiscal) — o fluxo antigo.
+ */
+function ModeChooser({ onChoose }: { onChoose: (mode: 'sankhya' | 'fiscal') => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>('select')
   const [fileName, setFileName] = useState('')
@@ -189,14 +203,16 @@ export function ProductsImportScreen() {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho */}
       <div>
-        <h1 className="text-2xl font-bold">Importação de Produtos</h1>
+        <Button variant="ghost" onClick={() => onChoose('sankhya')} className="mb-2">
+          <ArrowLeft className="mr-2 h-4 w-4" /> Usar padrão técnico Sankhya (recomendado)
+        </Button>
+        <h1 className="text-2xl font-bold">Importação de Produtos — padrão fiscal (2ª aba)</h1>
         <p className="text-sm text-muted-foreground">
-          Cadastro em lote de produtos a partir de planilha Excel no padrão Sankhya/TGFPRO (os dados
-          de cadastro ficam na 2ª aba da planilha). O código/REFERENCIA da planilha é gravado
-          exatamente igual no Huram — produto existente com o mesmo código é atualizado, nunca
-          duplicado.
+          Cadastro em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (dados de cadastro na
+          2ª aba). O código/REFERENCIA da planilha é gravado exatamente igual no Huram — produto
+          existente com o mesmo código é atualizado, nunca duplicado. Para a planilha técnica de 1ª
+          aba com cabeçalhos Sankhya, use o padrão técnico no botão acima.
         </p>
       </div>
 

@@ -1018,7 +1018,7 @@ Object.assign(CADASTROS_SCREEN_DOCS, {
     objective: {
       title: 'Objetivo',
       content:
-        'Cadastrar produtos em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (2ª aba da planilha), gravando o mestre em products e a camada fiscal/tributária por empresa em product_company_links, com upsert pelo código/REFERENCIA — o código gravado no Huram é exatamente o da planilha, sem renumerar nem gerar código automático.',
+        'Cadastrar produtos em lote a partir de planilha enviada pelo usuário (XLSX ou CSV). Dois padrões: TÉCNICO SANKHYA (padrão da tela) — 1ª aba com cabeçalhos técnicos Sankhya (CODPROD, DESCRPROD, ATIVO, MARCA, NCM...), cada coluna gravada direto no campo Sankhya de mesmo nome na coleção products, com idempotência pelo CODPROD; e FISCAL TGFPRO — planilha do padrão Sankhya/TGFPRO com o cadastro na 2ª aba, gravando o mestre em products e a camada fiscal/tributária por empresa em product_company_links, com upsert pelo código/REFERENCIA.',
     },
     features: {
       title: 'Funcionalidades',
@@ -1033,7 +1033,17 @@ Object.assign(CADASTROS_SCREEN_DOCS, {
     workflow: {
       title: 'Fluxo de Funcionamento',
       content:
-        '1. O usuário acessa Cadastros > Importação de Produtos no menu lateral.\n2. Anexa o arquivo .xlsx (padrão Sankhya/TGFPRO); o sistema lê a 2ª aba e valida cada linha.\n3. Na prévia, confere linhas válidas (verde) e com erro (vermelho), o mapeamento de colunas e as empresas de destino.\n4. Clica em "Importar": a gravação ocorre em lotes, com progresso por produto; linhas com erro ficam de fora.\n5. O resultado exibe criados × atualizados, vínculos gravados e falhas por código; "Importar outro arquivo" reinicia o fluxo.',
+        '1. O usuário acessa Cadastros > Importação de Produtos no menu lateral e escolhe o padrão (técnico Sankhya ou fiscal TGFPRO).\n2. Anexa o arquivo .xlsx/.csv; no padrão técnico o sistema lê a 1ª aba com os cabeçalhos Sankhya e no padrão fiscal lê a 2ª aba, validando cada linha.\n3. Na prévia, confere linhas válidas (verde) e com erro (vermelho), o mapeamento de colunas (reconhecidas, não mapeadas e não importáveis) e as empresas de destino.\n4. Clica em "Importar": a gravação ocorre em lotes, com progresso por produto; linhas com erro ficam de fora.\n5. O resultado exibe criados × atualizados, vínculos gravados e falhas por código; "Importar outro arquivo" reinicia o fluxo.',
+    },
+    aliases: {
+      title: 'Mapeamento de Cabeçalhos (padrão técnico Sankhya)',
+      content:
+        'A comparação entre o cabeçalho da planilha e o nome técnico do campo ignora maiúsculas/minúsculas, acentos, espaços e qualquer conteúdo entre parênteses (ex.: "Espessura (ESPESSURA)" = ESPESSURA). Aliases confirmados na planilha do Gran Romano: "EAN/GTIN unidade" → EAN_UNIDADE; "GTIN caixa ou fardo" → EAN_CAIXA; "Espessura (ESPESSURA)" → ESPESSURA; "Critério de inclusão" → FILTRO_GRAN_ROMANO. A coluna "Imagem (bytes)" contém o tamanho da imagem em bytes, não um dado de produto — é tratada como NÃO IMPORTÁVEL e apenas reportada na prévia. Códigos de referência (GRUPOICMS, GRUPOPIS, CODMARCA, CODGRUPOPROD etc.) são gravados como vieram (texto), sem resolução em outras coleções.',
+    },
+    idempotency: {
+      title: 'Idempotência (padrão técnico Sankhya)',
+      content:
+        'A chave é o CODPROD da planilha. Produto já existente (mesma empresa) é ATUALIZADO somente nos campos preenchidos na planilha — campos em branco NÃO apagam o valor existente — e nunca é duplicado. O botão "Baixar gabarito/modelo (.xlsx)" gera uma planilha com todos os cabeçalhos técnicos válidos na ordem canônica do catálogo Sankhya (459 colunas da migração 0417), base para montar as cargas completas por fornecedor.',
     },
     dataSource: {
       title: 'Origem dos Dados',
