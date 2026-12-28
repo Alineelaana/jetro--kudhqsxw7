@@ -10,7 +10,7 @@ import {
   BarChart3,
   type LucideIcon,
 } from 'lucide-react'
-import logoHuram from '@/assets/logo-huram-em-verde-e-dourado-1-6c1c1.png'
+import logoHuram from '@/assets/emblema-circular-huram-dourado-e-verde-4259e.png'
 
 interface OrbitItem {
   label: string
@@ -101,14 +101,8 @@ export function LoginOrbitPanel() {
       >
         {/* Trilhos concêntricos (o externo é a trilha real dos chips: raio
             40% do palco = inset 10%; slot alcança 50% e o chip é centrado nele) */}
-        <div
-          className="pointer-events-none absolute inset-[10%] rounded-full border border-[#C69B45]/25"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-[30%] rounded-full border border-[#C69B45]/15"
-          aria-hidden="true"
-        />
+        <div className="pointer-events-none absolute inset-[10%] rounded-full border border-[#C69B45]/25" />
+        <div className="pointer-events-none absolute inset-[30%] rounded-full border border-[#C69B45]/15" />
 
         {/* Anel giratório (div absoluta que cobre o palco e gira em torno do
             próprio centro). A classe de animação fica SEMPRE presente —
@@ -121,34 +115,33 @@ export function LoginOrbitPanel() {
         >
           {ORBIT_ITEMS.map((item, i) => {
             const ang = angleFor(i, total)
-            const Icon = item.icon
             return (
-              // Slot: linha do topo até o centro do anel, girada em i*45°.
-              // transform-origin "bottom center" = o centro do anel.
               <div
                 key={item.label}
-                className="orbita-slot-login"
+                className="orbita-slot-login absolute top-0 left-1/2 w-0 h-1/2 origin-bottom flex justify-center"
                 style={{ transform: `rotate(${ang}deg)` }}
               >
                 {/* Âncora: centraliza o chip no ponto do anel e desfaz
                     estaticamente a rotação do slot (rotate(-ang)) */}
                 <div
-                  className="orbita-anchor-login"
+                  className="orbita-anchor-login absolute top-full left-1/2"
                   style={{ transform: `translate(-50%, -50%) rotate(${-ang}deg)` }}
                 >
                   {/* Contra-rotação sincronizada: texto sempre horizontal */}
                   <div className="orbita-counter-login">
                     <div
+                      className="orbita-chip-login group/chip flex flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-[background,border-color,box-shadow,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 focus-visible:ring-offset-[#063D30] w-[92px] sm:w-[108px]"
                       tabIndex={0}
                       role="listitem"
                       aria-label={item.label}
+                      onMouseEnter={() => setPausado(true)}
+                      onMouseLeave={() => setPausado(false)}
                       onFocus={() => setPausado(true)}
                       onBlur={() => setPausado(false)}
-                      className="orbita-chip-login group/chip flex flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-[background,border-color,box-shadow,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 focus-visible:ring-offset-[#063D30] w-[92px] sm:w-[108px]"
                     >
-                      <Icon
-                        className="w-4.5 h-4.5 text-[#C69B45] transition-transform duration-200 group-hover/chip:scale-110 group-focus-visible/chip:scale-110"
+                      <item.icon
                         aria-hidden="true"
+                        className="w-4.5 h-4.5 text-[#C69B45] transition-transform duration-200 group-hover/chip:scale-110 group-focus-visible/chip:scale-110"
                       />
                       <span className="text-[10px] sm:text-[11px] font-semibold leading-tight text-white">
                         {item.label}
@@ -161,25 +154,25 @@ export function LoginOrbitPanel() {
           })}
         </div>
 
-        {/* Núcleo: logo do Huram CENTRALIZADA no meio do anel */}
+        {/* Núcleo: logomarca HURAM (medalhão circular) CENTRALIZADA no meio do anel */}
         <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-          <div className="rounded-full bg-white/10 backdrop-blur-sm p-4 sm:p-6 border border-[#C69B45]/40 shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
+          <div className="rounded-full border border-[#C69B45]/40 shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
             <img
               src={logoHuram}
               alt="HURAM — Sistema Inteligente de Gestão"
               width={200}
-              height={80}
-              className="w-auto h-14 sm:h-16 lg:h-20 max-w-[200px] object-contain"
+              height={200}
+              className="w-32 h-32 sm:w-40 sm:h-40 lg:w-48 lg:h-48 object-cover object-center rounded-full"
               style={{ filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.35))' }}
               loading="eager"
-              fetchPriority="high"
+              decoding="async"
             />
           </div>
         </div>
       </div>
 
       {/* Respiro inferior do painel (a frase institucional vive no lado esquerdo) */}
-      <div className="pb-8" aria-hidden="true" />
+      <div className="relative z-20 h-2" />
     </aside>
   )
 }

@@ -9,8 +9,8 @@ export const AUTH_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     route: '/login',
     title: 'Login Huram',
     moduleGroup: 'Acesso',
-    docVersion: '1.4.0',
-    lastUpdated: '2026-12-28',
+    docVersion: '1.4.1',
+    lastUpdated: '2026-12-29',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -50,7 +50,7 @@ export const AUTH_SCREEN_DOCS: Record<string, ScreenDocEntry> = {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componentes: Input e Label do kit shadcn/ui; ícones lucide-react (Building2, Search, Lock, Eye, EyeOff, Clock, AlertCircle, Loader2, Check); MfaVerifyScreen.\n- Painel de órbita: src/components/auth/login-orbit-panel.tsx (LoginOrbitPanel), com animações CSS .animate-orbita-login (anel) e .orbita-counter-login (contra-rotação), slots .orbita-slot-login/.orbita-anchor-login e chip .orbita-chip-login definidos em src/main.css.\n- Assets: logomarca Huram em src/assets/logo-huram-em-verde-e-dourado-1-6c1c1.png e paleta HURAM_PALETTE (src/lib/brand-assets).\n- Hooks: use-auth e use-brand.',
+        '- Componentes: Input e Label do kit shadcn/ui; ícones lucide-react (Building2, Search, Lock, Eye, EyeOff, Clock, AlertCircle, Loader2, Check); MfaVerifyScreen.\n- Painel de órbita: src/components/auth/login-orbit-panel.tsx (LoginOrbitPanel), com animações CSS .animate-orbita-login (anel) e .orbita-counter-login (contra-rotação), slots .orbita-slot-login/.orbita-anchor-login e chip .orbita-chip-login definidos em src/main.css.\n- Assets: logomarca Huram (medalhão circular dourado/verde) em src/assets/emblema-circular-huram-dourado-e-verde-4259e.png e paleta HURAM_PALETTE (src/lib/brand-assets).\n- Hooks: use-auth e use-brand.',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
