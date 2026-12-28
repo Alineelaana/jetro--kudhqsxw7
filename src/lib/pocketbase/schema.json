@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T20:16:39.949Z",
+  "generatedAt": "2026-12-28T21:08:41.681Z",
   "collections": [
     {
       "name": "users",
@@ -3191,6 +3191,2748 @@
         },
         {
           "name": "transport_restrictions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDEMB",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LASTRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CAMADAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALTURA",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LARGURA",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESPESSURA",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PESOLIQ",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PESOBRUTO",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "M3",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MARGLUCRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MULTIPVENDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DECCUSTO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DECVLR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DECQTD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "COMGER",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "COMVEND",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCMAX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRAZOVAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AGRUPMIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALERTAESTMIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCIRF",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCINSS",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REDBASEINSS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTMAX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTMIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCAUMENTCUSTO",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCQUEBRATEC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FATTOTAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ARREDPRECO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REDBASEIRF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RENDIMENTO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RENDIMENTOPR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INTERVALO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CARENCIA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RENDIMENTOHA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCMAXFLEX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ACRESCMAX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDNFLAUDOSINT",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMPMINIMA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMPMAXIMA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MVAAJUSTADO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TAMLOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TAMSERIE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VALCAPM3",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDPECAFRAC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTROCA",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONVERVOL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQICMSINTEFD",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDCST",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DIASCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTOLVARCST",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDPEDPEND",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LEADTIME",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DIASEXPEDICAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SHELFLIFEMIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SHELFLIFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VALCBGLOBAL",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCROYALTY",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCCMTNAC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCCMTIMP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VLRCOMERC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VLRPARCIMPEXT",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQNAC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQIMP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTSEGQTD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTSEGDIAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LOTECOMPRAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTMAXQTD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ESTMAXDIAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESVIOMAX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LOTECOMPMINIMO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AGRUPCOMPMINIMO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTOLPESOMAIOR",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTOLPESOMENOR",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTOLPESOMAIORSEP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCTOLPESOMENORSEP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PCT_BF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRZ_BF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DECVLRENT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCCMTFED",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCCMTEST",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCCMTMUN",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MVAPADRAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQGERAL",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MAXMULTECONECT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDIDENTIF",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCMISTGLP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCMISTGNN",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCMISTGNI",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VLRPARTIDAGLP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCINSSESPECIAL",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "QTDAGRUPAMENTOMTZ",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESVIOMAXTOLCONFSEP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESVIOMINTOLCONFSEP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCREDBASEICMSEFET",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MVAORIGINALDRCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TAMANHOMEDIOPECA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCENTSEPPUL",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQFETHAB",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MVAORIGINALADRCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQFECOP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ALIQINTERNACAT42",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_PERCCOM",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERCINDMISTURA",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_QTDMAX",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_ALIQICMS",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_PESOIMP",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VLRCOMERCCALC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VLRPARCIMPEXTCALC",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ATIVO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PROMOCAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMICMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMISS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMIPIVENDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMIPICOMPRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMIRF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMINSS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SELECIONADO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USALOCAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "HRDOBRADA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMCIAP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMPLAUDOLOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SOLCOMPRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONFERE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REMETER",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMCOMISSAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "COMPONOBRIG",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONFCEGAPESO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UTILIZAWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "BALANCA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RECEITUARIO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EXIGEBENEFIC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMPRIMIR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONFIRMAIMP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "APURAPRODEPE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INDESPPRODEPE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LISTALPM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ONEROSO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TERMOLABIL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONTROLADO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODFALTA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USASTATUSLOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USACODBARRASQTD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UTILORDCORTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMPORDEMCORTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMCREDPISCOFINSDEPR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UTILSMARTCARD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RECUPAVARIA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMMEDICAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONTARPORPESO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PERMCOMPPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USAPONTOS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INTEGRAECONECT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NOTIFCONF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USASERIEFAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EXCLUIRCONF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODUZAUT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USAIMPAGRUPMIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "RASTRESTOQUE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMPETIQCONF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SERVPARAINDUST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USASERIESEPWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GERACUSTCOMPSEG",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EXIGELASTROCAMADAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FIXOAGENDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USALOTEDTVAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USALOTEDTFAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EXIBCOMPEXPKIT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USACONTPESOVAR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VISIVELAPPOS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UTILIZAENDFLUT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMPETIQSEPWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMRASTROLOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "COMERCIALIZACAOAGRI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OBRACONSTCIVIL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CALCDIFAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FORCAEXPECONECT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REGISTRARPESO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FRAGMENTALOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONSPRODCAT42",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INCPESOBRUTO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INCPESOLIQUIDO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ATUNUVERSAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRADEPADRAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OBTSTANTMEDENT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PARTICIPAADRCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODSUJFECOP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GERIMPNRETREINFAQ",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODALIADRCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODINTERNO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ENVIAECOMMERCE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "BLOQVENDAFRAC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_INTWEB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_LIBERADO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_OBRIGATORIO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_LIBERADO_BKP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_ALTERNATIVO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_FORALINHA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_AUDCOMP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_AUDWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_AUDFSC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CREDPISCOFINSAQUIPAR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMCREDPISCOFINSAQUI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DTALTER",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DTVALDIF",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DTSUBST",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DTALTERESQ",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DTALTEREMQ",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCRPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MARCA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EAN_UNIDADE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EAN_CAIXA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODESPECST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DIMENSOES",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "USOPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ORIGPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODGRUPOPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODMARCA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REFERENCIA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODBARDIFGTIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODBARTRIBDIFGTIN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOICMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOICMS2",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOPIS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOCOFINS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOCSSL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODIPI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FILTRO_GRAN_ROMANO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "COMPLDESC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CARACTERISTICAS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LOCALIZACAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CLASSUBTRIB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFORMPREC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MEDAUX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPSUBST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODICMSFAST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPLANCNOTA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPCONTEST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODTAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCTACTB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IMAGEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "APRESDETALHE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TITCONTEST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LISCONTEST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODMOEDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "LOCAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "HOMEPAGE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCTACTB2",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCTACTB3",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TEMPOSERV",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ENDIMAGEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODUSU",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPARCFORN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLCOMPRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODROI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPODESCPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REFFORN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ICMSGERENCIA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODNAT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCENCUS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPROJ",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODGAR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCTACTB4",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFILTRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODGENERO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODLST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PADRAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ENDMODROTULO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NATUREZAOPERDES",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CNAE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MOTIVOINCEXC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NOMETAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AP1RCTEGO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CALCULOGIRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UNIDADE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFORMAPONTA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCOS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ORDCALCCUSTPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REGRAWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CSTIPIENT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CSTIPISAI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "STATUSINCEXC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPAIS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OBSETIQUETA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODANP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODAUTCODIF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODAGRUPAPT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODAGRUPAPTENC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CULTURA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CIENTIFICO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CLASSEAGT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOQUIMICO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CLASSETOX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRINCATIVO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FORMULACAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONCENTRACAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MODOAPLIC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "EPOCAAPLIC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MANEJOINT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DOSAGEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VOLDOSAGEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DOSAGEMPOR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VOLDOSAGEMPOR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOCLASSEAGT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOGRUPOQUIMICO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOPRINCATIVO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOCLASSETOX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOTRANSG",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GERAPLAPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "APLICACAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "PRODUTONFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPGTINNFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLPLAN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "FLEX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NUMITEMREA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODTRIBMUNISS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPCONTESTWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "REFMERCMED",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDENPORTARIA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDENOTC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDENCORRELATO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDENCOSME",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "STATUSMED",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCPR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SEQSPR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SEQSCA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SEQSTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCAT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODTER",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPAT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INFPUREZA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UNIDMINARMAZ",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ORIGEMFAT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MD5PAF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODPERDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCRUTILBEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CORFONTCONSPRECO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CORFUNDOCONSPRECO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLRES",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODAREASEP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDENTIMOB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "UTILIMOB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODINNATURA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ORDEMMEDIDA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODREGMAPA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "APRESFORM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODBARCOMP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFILTROREQ",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NATBCPISCOFINS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODLOCALPADRAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODEXNCM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODBARBALANCA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODRFA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ENQREINTEGRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODATIVREINTEGRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPSERNFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "VENCOMPINDIV",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFCI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCRPRODNFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CAT1799SPRES",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ARREDAGRUP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "APLICASAZO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TOPFATURCON",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SERFATURCON",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODGPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPARCCONSIG",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPORECEITAMOD21",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODSUBST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCOMP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NATEFDCONTM410M810",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLPESOVAR",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONTROLMEDIC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODENQIPIENT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODENQIPISAI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCVENCONSUL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODPRODSUBKIT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCONFKIT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOKIT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVTP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOIDENTIF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MODETIQSEPWMS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NROPROCESSO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOSN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ARMAZELOTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODANVISA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCRANP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODSERVTELECOM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOCONTAGEM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCTACTBEFD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCPRB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CLASSIFCESSAOOBRA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOINSSESPECIAL",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INDESCALA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CNPJFABRICANTE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODBENEFNAUF",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODAGREGACAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODIDCNAE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFILTROCTA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SERVPRESTTER",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NUVERSAOIMG",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INTEGRAFOX",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NUVERSAO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "MOTISENCAOANVISA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODNBS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPOITEMSPED",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NURFE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "IDGRADE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLFETHAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESCPRODDRCST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "DESDESCCALCPIS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CONESTORIGPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPUTILCOM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CALCFUSTPRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CALCFUNTTELPRO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "WMSPRODRASTSERMED",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "STATUSNCM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_GRUPOICMSPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_MAXIMA_TIPO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_MAXIMA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_IDEXTERNO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_GRUPOPRECO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_NOMEWEB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_RETORNOAPI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_DESCRICAOWEB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_DESCECOM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TPIRRFEXT",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODNATREND",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "INDTIPREFBCICMSST",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_TIPDISTRI",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODVOLKANBAN",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CALRUPTURAESTOQUE",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OPEEXPFETHAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OPEINTFETHAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "OPEINTESTFETHAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "SERVDESPNTRIB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_PRODPARC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_CATEGORIAMETA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_CODFAB",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_SEGUIMENTO",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_CODUSUALTER",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODIGONFCOM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_CODFAM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOIS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODCLASTRIBNAC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "GRUPOIBSCBS",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_NEWPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TPCREDPRESIBSZFM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "XCODINDOPERPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODINDOPERPROD",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "NPROCSUFRAMA",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_DUM",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "AD_INTCORP",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "CODFCICALC",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "TIPO",
           "type": "text",
           "required": false,
           "system": false

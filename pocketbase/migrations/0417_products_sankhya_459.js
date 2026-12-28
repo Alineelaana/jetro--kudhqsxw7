@@ -1,22 +1,29 @@
 // 0417_products_sankhya_459.js — Fidelidade total ao Sankhya (decisão do usuário):
 // garante na coleção `products` TODAS as 459 colunas do sistema de origem
-// (Sankhya) que ainda não existam, com os NOMES TÉCNICOS exatos usados no
-// cabeçalho da planilha futura de importação (CODPROD, DESCRPROD, ...).
+// (Sankhya) que ainda não existam, com os NOMES TÉCNICOS exatos do cabeçalho
+// da planilha futura de importação (CODPROD, DESCRPROD, ...).
 //
-// Regras desta migração (aditiva e idempotente):
+// Regras desta migração (aditiva, idempotente e SELETIVA):
 // - NÃO renomeia nem apaga campos existentes (ex.: `ean`, `brand`, `ncm` ficam);
 //   cada nome técnico entra como campo PRÓPRIO novo, mesmo quando há campo
 //   equivalente com outro nome (ex.: EAN_UNIDADE novo além de `ean`).
+// - Comparação de existência CASE-INSENSITIVE: o PocketBase não diferencia
+//   maiúsculas/minúsculas em nomes de campo, logo "NCM" vs `ncm` é O MESMO
+//   campo e NÃO é recriado (era o erro "Duplicated or invalid field name NCM"
+//   da rodada anterior; o mesmo vale para qualquer par equivalente).
 // - Rodar 2x não quebra nem duplica: verifica campo a campo antes de adicionar
 //   e só salva a coleção se algo foi adicionado.
 // - Em banco sem a coleção products: no-op (nada a fazer).
-// - Tipagem: number para quantidades/pesos/dimensões/percentuais claramente
-//   numéricos; bool para flags TEM*/USA*/EXIGE*/CONTROLADO/TERMOLABIL etc.;
-//   date para DTALTER/DTVALDIF/DTSUBST/DTALTERESQ/DTALTEREMQ; text no resto.
-//   (109 number + 94 bool + 5 date + 251 text = 459.)
+// - Tipagem (decisão do usuário desta rodada): TEXT por padrão; NUMBER somente
+//   quando o nome indica claramente número — prefixos PERC*/ALIQ*/VAL*/VLR*/
+//   QTD*/PESO* e os nomes M3/ALTURA/LARGURA/ESPESSURA (inclusive após o
+//   prefixo de integração AD_, ex.: AD_ALIQICMS, AD_QTDMAX, AD_PESOIMP);
+//   DATE somente DTALTER*/DTVAL*/DTSUBST (DTALTER, DTVALDIF, DTALTERESQ,
+//   DTALTEREMQ, DTSUBST). Em dúvida, TEXT — flags TEM*/USA*/EXIGE* etc. ficam
+//   como TEXT. Nenhum campo obrigatório (required=false): o que não tem valor
+//   na origem fica em branco.
 //
-// Rótulos legíveis e agrupamento por assunto ficam no catálogo do front
-// (src/lib/sankhya-fields.ts), usado pela tela de cadastro de produtos.
+// Rótulos legíveis e agrupamento por assunto ficam a cargo da tela (rodada futura).
 
 migrate(
   (app) => {
@@ -31,13 +38,35 @@ migrate(
       return
     }
 
+    // Chave SEMPRE em minúsculas: PocketBase compara nomes de campo sem caixa.
     const existentes = {}
     for (let i = 0; i < col.fields.length; i++) {
-      existentes[col.fields[i].name] = true
+      existentes[col.fields[i].name.toLowerCase()] = true
     }
 
-    // ——— NUMBER (109) — quantidades, pesos, dimensões, percentuais, estoques ———
-    const NUMBER =
+    const NOMES_DATE = {
+      DTALTER: true,
+      DTVALDIF: true,
+      DTSUBST: true,
+      DTALTERESQ: true,
+      DTALTEREMQ: true,
+    }
+    const NOMES_DIMENSAO = { M3: true, ALTURA: true, LARGURA: true, ESPESSURA: true }
+    const PREFIXOS_NUMBER = ['PERC', 'ALIQ', 'VAL', 'VLR', 'QTD', 'PESO']
+
+    function tipoDe(nome) {
+      if (NOMES_DATE[nome]) return 'date'
+      let base = nome
+      if (base.indexOf('AD_') === 0) base = base.slice(3)
+      if (NOMES_DIMENSAO[base]) return 'number'
+      for (let p = 0; p < PREFIXOS_NUMBER.length; p++) {
+        if (base.indexOf(PREFIXOS_NUMBER[p]) === 0) return 'number'
+      }
+      return 'text'
+    }
+
+    // ——— Fonte dos nomes: as 459 colunas Sankhya (grupos originais da análise) ———
+    const GRUPO_NUMERO =
       'QTDEMB,LASTRO,CAMADAS,ALTURA,LARGURA,ESPESSURA,PESOLIQ,PESOBRUTO,M3,' +
       'MARGLUCRO,MULTIPVENDA,DECCUSTO,DECVLR,DECQTD,COMGER,COMVEND,DESCMAX,PRAZOVAL,AGRUPMIN,ALERTAESTMIN,' +
       'PERCIRF,PERCINSS,REDBASEINSS,ESTMAX,ESTMIN,PERCAUMENTCUSTO,' +
@@ -58,8 +87,7 @@ migrate(
       'AD_QTDMAX,AD_ALIQICMS,AD_PESOIMP,' +
       'VLRCOMERCCALC,VLRPARCIMPEXTCALC'
 
-    // ——— BOOL (94) — flags TEM*/USA*/EXIGE*/controles ———
-    const BOOL =
+    const GRUPO_FLAG =
       'ATIVO,' +
       'PROMOCAO,TEMICMS,TEMISS,TEMIPIVENDA,TEMIPICOMPRA,TEMIRF,TEMINSS,SELECIONADO,' +
       'USALOCAL,HRDOBRADA,TEMCIAP,IMPLAUDOLOTE,' +
@@ -78,11 +106,9 @@ migrate(
       'ENVIAECOMMERCE,BLOQVENDAFRAC,AD_INTWEB,AD_LIBERADO,AD_OBRIGATORIO,' +
       'AD_LIBERADO_BKP,AD_ALTERNATIVO,AD_FORALINHA,AD_AUDCOMP,AD_AUDWMS,AD_AUDFSC,CREDPISCOFINSAQUIPAR,TEMCREDPISCOFINSAQUI'
 
-    // ——— DATE (5) ———
-    const DATE = 'DTALTER,DTVALDIF,DTSUBST,DTALTERESQ,DTALTEREMQ'
+    const GRUPO_DATA = 'DTALTER,DTVALDIF,DTSUBST,DTALTERESQ,DTALTEREMQ'
 
-    // ——— TEXT (251) — códigos, descrições, classificações, o resto ———
-    const TEXT =
+    const GRUPO_TEXTO =
       // 1–25
       'CODPROD,DESCRPROD,MARCA,EAN_UNIDADE,EAN_CAIXA,NCM,CODESPECST,CODVOL,DIMENSOES,USOPROD,' +
       'ORIGPROD,CODGRUPOPROD,CODMARCA,REFERENCIA,CODBARDIFGTIN,' +
@@ -139,36 +165,43 @@ migrate(
       // 451–459
       'XCODINDOPERPROD,CODINDOPERPROD,NPROCSUFRAMA,AD_DUM,AD_INTCORP,CODFCICALC,TIPO'
 
-    const grupos = [
-      { tipo: 'number', lista: NUMBER },
-      { tipo: 'bool', lista: BOOL },
-      { tipo: 'date', lista: DATE },
-      { tipo: 'text', lista: TEXT },
-    ]
+    const TODOS = GRUPO_NUMERO + ',' + GRUPO_FLAG + ',' + GRUPO_DATA + ',' + GRUPO_TEXTO
 
     let adicionados = 0
-    for (let g = 0; g < grupos.length; g++) {
-      const nomes = grupos[g].lista.split(',')
-      for (let i = 0; i < nomes.length; i++) {
-        const nome = nomes[i]
-        if (!nome || existentes[nome]) continue
-        if (grupos[g].tipo === 'number') {
-          col.fields.add(new NumberField({ name: nome, onlyInt: false }))
-        } else if (grupos[g].tipo === 'bool') {
-          col.fields.add(new BoolField({ name: nome }))
-        } else if (grupos[g].tipo === 'date') {
-          col.fields.add(new DateField({ name: nome }))
-        } else {
-          col.fields.add(new TextField({ name: nome }))
-        }
-        existentes[nome] = true
-        adicionados++
+    let jaExistiam = 0
+    const vistosNestaRodada = {}
+    const nomes = TODOS.split(',')
+    for (let i = 0; i < nomes.length; i++) {
+      const nome = nomes[i]
+      if (!nome) continue
+      const chave = nome.toLowerCase()
+      if (vistosNestaRodada[chave]) continue
+      vistosNestaRodada[chave] = true
+      if (existentes[chave]) {
+        jaExistiam++
+        continue
       }
+      const tipo = tipoDe(nome)
+      if (tipo === 'number') {
+        col.fields.add(new NumberField({ name: nome, onlyInt: false }))
+      } else if (tipo === 'date') {
+        col.fields.add(new DateField({ name: nome }))
+      } else {
+        col.fields.add(new TextField({ name: nome }))
+      }
+      existentes[chave] = true
+      adicionados++
     }
 
     if (adicionados > 0) {
       app.save(col)
-      console.log('0417: ' + adicionados + ' campos Sankhya adicionados a products')
+      console.log(
+        '0417: ' +
+          adicionados +
+          ' campos Sankhya adicionados a products (' +
+          jaExistiam +
+          ' já existiam e foram mantidos)',
+      )
     } else {
       console.log('0417: products já tem as 459 colunas Sankhya — nada a fazer')
     }
