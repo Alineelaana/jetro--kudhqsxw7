@@ -8,7 +8,7 @@
    componente poder ajustá-lo por breakpoint. Somente transform anima.
    ========================================================================== */
 :root {
-  --orbita-raio-login: 42%;
+  --orbita-raio-login: 46%;
 }
 
 @keyframes orbita-login-spin {

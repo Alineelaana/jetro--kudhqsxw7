@@ -8,10 +8,6 @@ import {
   Boxes,
   Landmark,
   BarChart3,
-  Truck,
-  FileText,
-  Users,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import logoHuram from '@/assets/logo-huram-em-verde-e-dourado-1-6c1c1.png'
@@ -23,7 +19,9 @@ interface OrbitItem {
 
 /**
  * Principais funcionalidades do ERP Huram (mesmos módulos do menu lateral).
- * Ordem escolhida para distribuir os chips de forma equilibrada no anel.
+ * Oito chips (os módulos principais citados pelo usuário): com 12 eles se
+ * sobrepunham durante a rotação. Ordem alternada por comprimento de rótulo
+ * para distribuir os textos com equilíbrio visual no anel.
  */
 const ORBIT_ITEMS: OrbitItem[] = [
   { label: 'Gestão Industrial', icon: Factory },
@@ -34,10 +32,6 @@ const ORBIT_ITEMS: OrbitItem[] = [
   { label: 'ERP Inteligente', icon: Boxes },
   { label: 'Gestão Financeira', icon: Landmark },
   { label: 'Inteligência Comercial', icon: BarChart3 },
-  { label: 'Logística', icon: Truck },
-  { label: 'Fiscal', icon: FileText },
-  { label: 'Comercial', icon: Users },
-  { label: 'Manutenção', icon: Wrench },
 ]
 
 /** Ângulo (em graus) de cada chip no anel */
@@ -88,7 +82,7 @@ export function LoginOrbitPanel() {
 
       {/* Palco da órbita: quadrado responsivo, o anel nunca vaza do painel */}
       <div
-        className="relative z-10 mt-6 mb-2 w-[min(88vw,560px)] lg:w-[min(80%,620px)] aspect-square"
+        className="relative z-10 mt-6 mb-2 w-[min(88vw,420px)] lg:w-[min(64%,520px)] aspect-square"
         onMouseEnter={() => setPausado(true)}
         onMouseLeave={() => setPausado(false)}
       >
@@ -120,13 +114,13 @@ export function LoginOrbitPanel() {
                     tabIndex={0}
                     role="listitem"
                     aria-label={item.label}
-                    className="orbita-chip-login group/chip flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 text-center transition-transform duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 focus-visible:ring-offset-[#063D30] hover:scale-110 focus-visible:scale-110 w-[104px] sm:w-[124px]"
+                    className="orbita-chip-login group/chip flex flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-center transition-transform duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C69B45] focus-visible:ring-offset-2 focus-visible:ring-offset-[#063D30] hover:scale-110 focus-visible:scale-110 w-[92px] sm:w-[104px]"
                   >
                     <Icon
-                      className="w-5 h-5 text-[#C69B45] transition-transform duration-200 group-hover/chip:scale-110 group-focus-visible/chip:scale-110"
+                      className="w-4.5 h-4.5 text-[#C69B45] transition-transform duration-200 group-hover/chip:scale-110 group-focus-visible/chip:scale-110"
                       aria-hidden="true"
                     />
-                    <span className="text-[11px] sm:text-xs font-semibold leading-tight text-white">
+                    <span className="text-[10px] sm:text-[11px] font-semibold leading-tight text-white">
                       {item.label}
                     </span>
                   </div>
@@ -153,11 +147,8 @@ export function LoginOrbitPanel() {
         </div>
       </div>
 
-      {/* Subtítulo discreto abaixo da órbita */}
-      <p className="relative z-10 mt-4 pb-6 text-center text-white/70 text-xs sm:text-sm max-w-md px-6 leading-relaxed">
-        Gestão inteligente com agentes de IA nativos conectando comercial, financeiro, fiscal,
-        logística e indústria.
-      </p>
+      {/* Respiro inferior do painel (a frase institucional vive no lado esquerdo) */}
+      <div className="pb-8" aria-hidden="true" />
     </aside>
   )
 }

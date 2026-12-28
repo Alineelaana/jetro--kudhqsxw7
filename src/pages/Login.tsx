@@ -15,6 +15,7 @@ import {
   Building2,
   Check,
   CheckCircle,
+  Sparkles,
 } from 'lucide-react'
 import { MfaVerifyScreen } from '@/components/mfa-verify-screen'
 import { LoginOrbitPanel } from '@/components/auth/login-orbit-panel'
@@ -488,6 +489,15 @@ export default function LoginPage() {
                 </p>
               </form>
             </div>
+
+            {/* Frase institucional abaixo do card (pedido do usuário) */}
+            <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs sm:text-sm text-[#063D30]/70 leading-relaxed">
+              <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#C69B45]" aria-hidden="true" />
+              <span className="max-w-sm">
+                Gestão inteligente com agentes de IA nativos conectando comercial, financeiro,
+                fiscal, logística e indústria.
+              </span>
+            </p>
           </div>
         </main>
 
