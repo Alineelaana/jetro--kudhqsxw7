@@ -2,6 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   LOGIN HURAM — ÓRBITA de funcionalidades (painel direito)
+   Anel de chips girando ao redor da logo. Raio em variável CSS para o
+   componente poder ajustá-lo por breakpoint. Somente transform anima.
+   ========================================================================== */
+:root {
+  --orbita-raio-login: 42%;
+}
+
+@keyframes orbita-login-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbita-login {
+  animation: orbita-login-spin 48s linear infinite;
+  will-change: transform;
+}
+
+/* Chip da órbita: contraste sobre o verde, elevação no hover/foco */
+.orbita-chip-login {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(198, 155, 69, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
+  cursor: default;
+}
+.orbita-chip-login:hover,
+.orbita-chip-login:focus-visible {
+  background: rgba(198, 155, 69, 0.18);
+  border-color: rgba(198, 155, 69, 0.75);
+}
+
+/* Reduced motion: sem rotação e sem transições do anel (chips estáticos) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbita-login {
+    animation: none;
+  }
+}
+
 @layer base {
   html {
     font-family:

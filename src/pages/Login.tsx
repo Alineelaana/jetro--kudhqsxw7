@@ -17,6 +17,7 @@ import {
   CheckCircle,
 } from 'lucide-react'
 import { MfaVerifyScreen } from '@/components/mfa-verify-screen'
+import { LoginOrbitPanel } from '@/components/auth/login-orbit-panel'
 import {
   useBrand,
   getFileUrl,
@@ -24,9 +25,6 @@ import {
   type EmpresaBrand,
 } from '@/hooks/use-brand'
 import { HURAM_PALETTE } from '@/lib/brand-assets'
-
-// Logomarca oficial HURAM (anexada pelo usuário)
-import logoHuram from '@/assets/logo-huram-em-verde-e-dourado-1-6c1c1.png'
 
 function normalizeText(value: string): string {
   return value
@@ -256,46 +254,7 @@ export default function LoginPage() {
           senão em lg:flex-row ele vira uma terceira coluna no topo direito) */}
       <div className="flex flex-col lg:flex-row flex-1">
         {/* ==========================================================
-          PAINEL ESQUERDO — IDENTIDADE HURAM (verde/dourado)
-          ========================================================== */}
-        <aside className="relative w-full lg:w-[45%] xl:w-[42%] min-h-[240px] lg:min-h-dvh flex flex-col items-center justify-center px-8 py-10 overflow-hidden bg-[#063D30]">
-          {/* Brilhos decorativos sutis em dourado */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              background:
-                'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(198,155,69,0.22) 0%, transparent 60%), radial-gradient(ellipse 80% 50% at 50% 100%, rgba(17,107,80,0.55) 0%, transparent 65%)',
-            }}
-          />
-          <div className="relative z-10 flex flex-col items-center text-center max-w-md">
-            <img
-              src={logoHuram}
-              alt="HURAM — Sistema Inteligente de Gestão"
-              width={280}
-              height={112}
-              className="w-auto h-20 sm:h-24 max-w-[260px] object-contain"
-              style={{ filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.35))' }}
-              loading="eager"
-            />
-            <p className="mt-5 text-[#C69B45] font-serif font-bold uppercase tracking-[0.22em] text-xs sm:text-sm">
-              Sistema Inteligente de Gestão
-            </p>
-            <div
-              className="mt-4 h-[2px] w-40 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(198,155,69,0) 0%, rgba(198,155,69,0.9) 50%, rgba(198,155,69,0) 100%)',
-              }}
-            />
-            <p className="mt-6 text-white/70 text-xs sm:text-sm leading-relaxed">
-              Gestão comercial, fiscal, financeira, logística e industrial em um único ambiente
-              multiempresa.
-            </p>
-          </div>
-        </aside>
-
-        {/* ==========================================================
-          PAINEL DIREITO — CARD BRANCO DE LOGIN
+          PAINEL ESQUERDO — CARD BRANCO DE LOGIN (inalterado)
           ========================================================== */}
         <main className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 lg:py-6 bg-white">
           <div className="w-full max-w-md">
@@ -531,6 +490,11 @@ export default function LoginPage() {
             </div>
           </div>
         </main>
+
+        {/* ==========================================================
+          PAINEL DIREITO — ÓRBITA DE FUNCIONALIDADES (verde/dourado)
+          ========================================================== */}
+        <LoginOrbitPanel />
       </div>
 
       {/* Rodapé da página — textos literais do briefing (sempre embaixo) */}
