@@ -1012,8 +1012,8 @@ Object.assign(CADASTROS_SCREEN_DOCS, {
     route: '/admin/cadastros/importacao-produtos',
     title: 'Importação de Produtos',
     moduleGroup: 'Organização',
-    docVersion: '1.2.0',
-    lastUpdated: '2026-12-09',
+    docVersion: '1.3.0',
+    lastUpdated: '2026-12-28',
     author: 'Engenharia de Software HURAM',
     objective: {
       title: 'Objetivo',
@@ -1048,7 +1048,7 @@ Object.assign(CADASTROS_SCREEN_DOCS, {
     dataSource: {
       title: 'Origem dos Dados',
       content:
-        '- Coleções PocketBase: `products` (mestre) e `product_company_links` (fiscal/tributário por empresa), além de `empresas` (destinos).\n- Leitura de arquivo: `src/services/products-import-service.ts` (biblioteca xlsx, 2ª aba da planilha).',
+        '- Coleções PocketBase: `products` (mestre) e `product_company_links` (fiscal/tributário por empresa), além de `empresas` (destinos).\n- Leitura de arquivo: `src/services/products-import-service.ts` (biblioteca xlsx, no navegador) — no padrão técnico Sankhya a 1ª aba é lida por parseSankhyaWorkbook e no padrão fiscal a 2ª aba por parseProductsWorkbook.\n- Catálogo dos 459 campos técnicos Sankhya (chave de idempotência, tipagem e gabarito): `src/lib/product-sankhya-fields.ts`.',
     },
     integrations: {
       title: 'Integrações',
@@ -1063,7 +1063,7 @@ Object.assign(CADASTROS_SCREEN_DOCS, {
     dependencies: {
       title: 'Dependências',
       content:
-        '- Componentes: `ProductsImportScreen` (src/components/cadastros/products-import-screen.tsx), primitivos shadcn/ui (Card, Badge, Alert, Progress, Checkbox, Label).\n- Roteamento: rota `/admin/cadastros/:screen` (src/pages/Cadastros.tsx, key `importacao_produtos`).\n- Configuração de menu: `src/lib/admin-menu-config.ts` (submenu Cadastros).',
+        '- Componentes: `ProductsImportScreen` (src/components/cadastros/products-import-screen.tsx) e `ProductsImportSankhyaFlow` (src/components/cadastros/products-import-sankhya.tsx, fluxo do padrão técnico), primitivos shadcn/ui (Card, Badge, Alert, Progress, Checkbox, Label).\n- Roteamento: rota `/admin/cadastros/:screen` (src/pages/Cadastros.tsx, key `importacao_produtos`).\n- Configuração de menu: `src/lib/admin-menu-config.ts` (submenu Cadastros).',
     },
     errorHandling: {
       title: 'Tratamento de Erros',
