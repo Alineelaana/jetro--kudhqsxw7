@@ -7,10 +7,6 @@
    Anel de chips girando ao redor da logo. Raio em variável CSS para o
    componente poder ajustá-lo por breakpoint. Somente transform anima.
    ========================================================================== */
-:root {
-  --orbita-raio-login: 46%;
-}
-
 @keyframes orbita-login-spin {
   from {
     transform: rotate(0deg);
@@ -20,9 +16,50 @@
   }
 }
 
+/* Contra-rotação do chip: mantém o texto na horizontal enquanto o anel gira.
+   Mesma duração/curva da rotação do anel — as duas ficam sempre em sincronia. */
+@keyframes orbita-login-counter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* Slot de chip no anel: uma linha fina (largura 0) do TOPO do palco até o
+   CENTRO do anel (top 10% + height 40% = exatamente metade do palco).
+   O transform-origin "bottom center" é o centro do anel — girar o slot em
+   i*45° leva o chip (ancorado no topo) para a sua posição angular, num raio
+   real de 40% do palco (o trilho externo decorativo, inset 10%, acompanha). */
+.orbita-slot-login {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  width: 0;
+  height: 40%;
+  transform-origin: bottom center;
+}
+
+/* Ancoragem: centraliza o chip sobre a ponta do slot (o ponto do anel) */
+.orbita-anchor-login {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+
 .animate-orbita-login {
   animation: orbita-login-spin 48s linear infinite;
+  /* Pausa SEM salto: play-state pausa no ângulo atual (remover a classe
+     reiniciaria a animação do zero e os chips saltariam de lugar). */
+  animation-play-state: var(--orbita-girando, running);
   will-change: transform;
+}
+
+.orbita-counter-login {
+  animation: orbita-login-counter 48s linear infinite;
+  animation-play-state: var(--orbita-girando, running);
 }
 
 /* Chip da órbita: contraste sobre o verde, elevação no hover/foco */
@@ -37,11 +74,16 @@
 .orbita-chip-login:focus-visible {
   background: rgba(198, 155, 69, 0.18);
   border-color: rgba(198, 155, 69, 0.75);
+  transform: scale(1.08);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
 }
 
-/* Reduced motion: sem rotação e sem transições do anel (chips estáticos) */
+/* Reduced motion: sem rotação e sem transições do anel (chips estáticos).
+   A compensação angular estática de cada chip (rotate(-ang) inline) mantém
+   os textos na horizontal mesmo sem a contra-rotação animada. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-orbita-login {
+  .animate-orbita-login,
+  .orbita-counter-login {
     animation: none;
   }
 }
