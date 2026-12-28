@@ -34,6 +34,9 @@ import { ProductTabImages } from '@/components/product-tab-images'
 import { ProductTabCompanyFiscal } from '@/components/product-tab-company-fiscal'
 import { ProductTabUnits } from '@/components/product-tab-units'
 import { ProductTabSupplierRefs } from '@/components/product-tab-supplier-refs'
+import { Plug } from 'lucide-react'
+import { SankhyaTabSection } from '@/components/product-sankhya-sections'
+import { ALL_SANKHYA_FIELDS, buildSankhyaInitial } from '@/lib/product-sankhya-fields'
 import {
   type Product,
   type ProductFormState,
@@ -65,7 +68,10 @@ export function ProductFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [createdProductId, setCreatedProductId] = useState<string | null>(product?.id || null)
-
+  const [sankhya, setSankhya] = useState<Record<string, string>>(buildSankhyaInitial(product))
+  const setSankhyaField = (name: string, value: string) => {
+    setSankhya((prev) => ({ ...prev, [name]: value }))
+  }
   const isEdit = !!product || !!createdProductId
   const currentProductId = product?.id || createdProductId
 
@@ -90,6 +96,7 @@ export function ProductFormDialog({
       setErrors({})
       setActiveTab('general')
       setCreatedProductId(product?.id || null)
+      setSankhya(buildSankhyaInitial(product))
       if (product?.variations && product.variations.length > 0) {
         setVariations(
           product.variations.map((v, i) => ({
@@ -180,6 +187,12 @@ export function ProductFormDialog({
       .filter((v) => v.size || v.color || v.price)
       .map(({ size, color, price }) => ({ size, color, price }))
     fd.append('variations', JSON.stringify(varsToSave))
+
+    // Campos Sankhya (migração 0417): só os preenchidos; todos opcionais.
+    for (const name of ALL_SANKHYA_FIELDS) {
+      const v = sankhya[name]
+      if (v !== undefined && v !== '') fd.append(name, v)
+    }
 
     if (files.mainPhoto) {
       fd.append('main_photo', files.mainPhoto)
@@ -361,6 +374,12 @@ export function ProductFormDialog({
               >
                 <Image className="w-3.5 h-3.5" /> Mídia
               </TabsTrigger>
+              <TabsTrigger
+                value="integracoes"
+                className="data-[state=active]:bg-transparent data-[state=active]:text-[#005B2E] data-[state=active]:border-b-2 data-[state=active]:border-[#005B2E] rounded-none px-3 text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Plug className="w-3.5 h-3.5" /> Integrações Sankhya
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -373,10 +392,12 @@ export function ProductFormDialog({
                 variations={variations}
                 setVariations={setVariations}
               />
+              <SankhyaTabSection tab="general" values={sankhya} onChange={setSankhyaField} />
             </TabsContent>
 
             <TabsContent value="tax" className="m-0 focus-visible:outline-none">
               <ProductTabTax form={form} setField={setField} errors={errors} />
+              <SankhyaTabSection tab="tax" values={sankhya} onChange={setSankhyaField} />
             </TabsContent>
 
             <TabsContent value="company_fiscal" className="m-0 focus-visible:outline-none">
@@ -400,10 +421,12 @@ export function ProductFormDialog({
 
             <TabsContent value="prices" className="m-0 focus-visible:outline-none">
               <ProductTabCommercial form={form} setField={setField} />
+              <SankhyaTabSection tab="prices" values={sankhya} onChange={setSankhyaField} />
             </TabsContent>
 
             <TabsContent value="stock" className="m-0 focus-visible:outline-none">
               <ProductTabStock form={form} setField={setField} />
+              <SankhyaTabSection tab="stock" values={sankhya} onChange={setSankhyaField} />
             </TabsContent>
 
             <TabsContent value="purchasing" className="m-0 focus-visible:outline-none">
@@ -412,6 +435,10 @@ export function ProductFormDialog({
 
             <TabsContent value="media" className="m-0 focus-visible:outline-none">
               <ProductTabImages product={product} fileState={files} setFileState={setFiles} />
+            </TabsContent>
+
+            <TabsContent value="integracoes" className="m-0 focus-visible:outline-none">
+              <SankhyaTabSection tab="integracoes" values={sankhya} onChange={setSankhyaField} />
             </TabsContent>
           </div>
         </Tabs>
