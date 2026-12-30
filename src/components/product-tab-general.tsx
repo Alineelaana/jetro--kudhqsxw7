@@ -77,7 +77,7 @@ export function ProductTabGeneral({
           <Input
             value={form.external_reference || ''}
             onChange={(e) => setField('external_reference', e.target.value)}
-            placeholder="Ex: Cód Sankhya / Cód Antigo"
+            placeholder="Ex: Cód SK / Cód Antigo"
             className="focus-visible:ring-[#005B2E]"
           />
         </div>
