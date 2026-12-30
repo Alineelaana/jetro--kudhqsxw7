@@ -2,7 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import { ALL_SANKHYA_FIELDS, sankhyaFieldType } from '@/lib/product-sankhya-fields'
 
 /**
- * Serviço de IMPORTAÇÃO DE PRODUTOS (padrão Sankhya/TGFPRO)
+ * Serviço de IMPORTAÇÃO DE PRODUTOS (padrão SK/TGFPRO)
  * - Lê a planilha XLSX no navegador via import dinâmico da lib `xlsx` (aba 2 = dados de cadastro).
  * - Detecção DINÂMICA da linha de cabeçalho: planilhas reais trazem linhas de título decorativas
  *   ("Cadastro completo de produtos Gran Romano") e colunas sem título (xlsx: __EMPTY) antes do
@@ -151,7 +151,7 @@ const FIELD_ALIASES: Record<string, string[]> = {
 }
 
 /**
- * Aliases Sankhya/TGFPRO (nomes reais da planilha do usuário) que entram como FALLBACK:
+ * Aliases SK/TGFPRO (nomes reais da planilha do usuário) que entram como FALLBACK:
  * o alias específico tem prioridade quando a mesma célula alimenta dois campos
  * (ex.: CODVOL → unit e UNIDADE → dim_unit).
  */
@@ -414,7 +414,7 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
   }
 
   // Matriz bruta (header:1) para detectar DINAMICAMENTE a linha de cabeçalho real —
-  // planilhas do Sankhya trazem linhas de título decorativas antes dos cabeçalhos.
+  // planilhas do SK trazem linhas de título decorativas antes dos cabeçalhos.
   // Lê em DUAS passadas (formatada + valores brutos): números grandes (EAN/GTIN) podem
   // vir em notação científica no texto formatado — a combinação preserva os dígitos.
   const formatted = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
@@ -431,7 +431,7 @@ export async function parseProductsWorkbook(file: File): Promise<ParsedWorkbook>
   const detected = detectHeaderRow(matrix)
   if (!detected) {
     throw new Error(
-      'Não encontramos a linha de cabeçalho na aba de dados: procure as colunas Código/REFERENCIA (ou CODPROD) e Descrição (ou DESCRPROD). Confira se o arquivo é a planilha padrão Sankhya/TGFPRO.',
+      'Não encontramos a linha de cabeçalho na aba de dados: procure as colunas Código/REFERENCIA (ou CODPROD) e Descrição (ou DESCRPROD). Confira se o arquivo é a planilha padrão SK/TGFPRO.',
     )
   }
   const headers = detected.headers
@@ -681,7 +681,7 @@ const NAO_IMPORTAVEL: Record<string, string> = {
 }
 
 /**
- * Lê a planilha TÉCNICA Sankhya (colunas técnicas na 1ª aba, chave CODPROD):
+ * Lê a planilha TÉCNICA SK (colunas técnicas na 1ª aba, chave CODPROD):
  * mapeamento por nome de coluna → campo de mesmo nome na coleção products, com
  * ALIASES confirmados na planilha real (comparação tolerante: caixa, acentos,
  * espaços e conteúdo entre parênteses são ignorados).
@@ -713,7 +713,7 @@ export interface ParsedSankhyaWorkbook {
 }
 
 /**
- * Alias confirmado na planilha real do Gran Romano: apelido → nome técnico Sankhya.
+ * Alias confirmado na planilha real do Gran Romano: apelido → nome técnico SK.
  * Extensível: basta acrescentar o apelido normalizado à lista.
  */
 const SANKHYA_COLUMN_ALIASES: Record<string, string> = {
@@ -786,7 +786,7 @@ function normalizeSankhyaValue(field: string, value: string): string {
   return value
 }
 
-/** Lê a 1ª aba (única) da planilha técnica Sankhya. */
+/** Lê a 1ª aba (única) da planilha técnica SK. */
 export async function parseSankhyaWorkbook(file: File): Promise<ParsedSankhyaWorkbook> {
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
@@ -805,7 +805,7 @@ export async function parseSankhyaWorkbook(file: File): Promise<ParsedSankhyaWor
   const detected = detectHeaderRow(matrix)
   if (!detected) {
     throw new Error(
-      'Não encontramos a linha de cabeçalho: confira se a 1ª linha útil tem os cabeçalhos técnicos Sankhya (CODPROD e DESCRPROD, no mínimo).',
+      'Não encontramos a linha de cabeçalho: confira se a 1ª linha útil tem os cabeçalhos técnicos SK (CODPROD e DESCRPROD, no mínimo).',
     )
   }
   const headers = detected.headers
@@ -904,7 +904,7 @@ export async function parseSankhyaWorkbook(file: File): Promise<ParsedSankhyaWor
   }
 }
 
-/** Constrói o payload de gravação: campos Sankhya com o nome técnico + mestre básico. */
+/** Constrói o payload de gravação: campos SK com o nome técnico + mestre básico. */
 function buildSankhyaPayload(row: ParsedSankhyaRow): Record<string, string> {
   const payload: Record<string, string> = {}
   for (const [field, value] of Object.entries(row.data)) {
@@ -936,7 +936,7 @@ async function findProductByCodprod(codprod: string): Promise<{ id: string } | n
 }
 
 /**
- * Gravação da importação TÉCNICA Sankhya: upsert por CODPROD (idempotente).
+ * Gravação da importação TÉCNICA SK: upsert por CODPROD (idempotente).
  * Campos em branco na planilha NÃO apagam valor existente (update só envia preenchidos).
  */
 export async function importSankhyaProducts(opts: {
@@ -997,7 +997,7 @@ export async function importSankhyaProducts(opts: {
 }
 
 /**
- * Gabarito: XLSX com os cabeçalhos técnicos Sankhya na ordem canônica do catálogo
+ * Gabarito: XLSX com os cabeçalhos técnicos SK na ordem canônica do catálogo
  * (ALL_SANKHYA_FIELDS = lista única da migração 0417), com 1ª aba "Produtos".
  */
 export async function buildSankhyaTemplateWorkbook(): Promise<ArrayBuffer> {
@@ -1008,7 +1008,7 @@ export async function buildSankhyaTemplateWorkbook(): Promise<ArrayBuffer> {
   return XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer
 }
 
-/** Baixa o gabarito XLSX (cabeçalhos técnicos Sankhya na ordem canônica). */
+/** Baixa o gabarito XLSX (cabeçalhos técnicos SK na ordem canônica). */
 export async function downloadSankhyaTemplate(): Promise<void> {
   const buffer = await buildSankhyaTemplateWorkbook()
   const blob = new Blob([buffer], {
@@ -1017,7 +1017,7 @@ export async function downloadSankhyaTemplate(): Promise<void> {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'gabarito-importacao-produtos-sankhya.xlsx'
+  a.download = 'gabarito-importacao-produtos-sk.xlsx'
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -1049,7 +1049,7 @@ export async function ensureCompanyLink(
       can_sell: true,
       can_move_stock: true,
       responsavel: 'importacao_produtos',
-      motivo: 'Vínculo criado pela Importação de Produtos (planilha Sankhya/TGFPRO)',
+      motivo: 'Vínculo criado pela Importação de Produtos (planilha SK/TGFPRO)',
       activated_at: new Date().toISOString(),
     })
     return { created: true }

@@ -1,5 +1,5 @@
 /**
- * Distribuição dos grupos Sankhya (catálogo da migração 0417) pelas abas do
+ * Distribuição dos grupos SK (catálogo da migração 0417) pelas abas do
  * ProductFormDialog e o bloco renderizado de cada aba — mantém o
  * product-form-dialog.tsx enxuto.
  */
@@ -32,14 +32,14 @@ interface SankhyaTabSectionProps {
   onChange: (name: string, value: string) => void
 }
 
-/** Blocos Sankhya de UMA aba, renderizados abaixo dos campos próprios da aba. */
+/** Blocos SK de UMA aba, renderizados abaixo dos campos próprios da aba. */
 export function SankhyaTabSection({ tab, values, onChange }: SankhyaTabSectionProps) {
   const grupos = getSankhyaGroupsForTab(tab)
   if (grupos.length === 0) return null
   return (
     <div className="mt-8 space-y-4 border-t pt-6">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Campos Sankhya (planilha TGFPRO) — todos opcionais
+        Campos SK (planilha TGFPRO) — todos opcionais
       </p>
       {grupos.map((g) => (
         <SankhyaSubsection

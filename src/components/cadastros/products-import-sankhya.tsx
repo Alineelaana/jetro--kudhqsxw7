@@ -32,7 +32,7 @@ import {
 
 type Step = 'select' | 'preview' | 'importing' | 'result'
 
-/** Colunas exibidas na prévia linha a linha (nomes técnicos Sankhya). */
+/** Colunas exibidas na prévia linha a linha (nomes técnicos SK). */
 const PREVIEW_COLUMNS: { field: string; label: string }[] = [
   { field: 'CODPROD', label: 'Código' },
   { field: 'DESCRPROD', label: 'Descrição' },
@@ -49,7 +49,7 @@ const PREVIEW_COLUMNS: { field: string; label: string }[] = [
 const MAX_PREVIEW_ROWS = 50
 
 /**
- * Fluxo de importação da PLANILHA TÉCNICA Sankhya: 1ª aba com colunas técnicas
+ * Fluxo de importação da PLANILHA TÉCNICA SK: 1ª aba com colunas técnicas
  * (CODPROD, DESCRPROD, ATIVO, MARCA...), chave de idempotência CODPROD, gabarito
  * para download e gravação pass-through na coleção products.
  */
@@ -108,7 +108,7 @@ export function ProductsImportSankhyaFlow({ onBack }: { onBack?: () => void }) {
       toast({
         title: 'Formato inválido',
         description:
-          'Selecione um arquivo Excel (.xlsx) ou CSV — planilha técnica com cabeçalhos Sankhya (CODPROD, DESCRPROD...).',
+          'Selecione um arquivo Excel (.xlsx) ou CSV — planilha técnica com cabeçalhos SK (CODPROD, DESCRPROD...).',
         variant: 'destructive',
       })
       return
@@ -193,7 +193,7 @@ export function ProductsImportSankhyaFlow({ onBack }: { onBack?: () => void }) {
         type="file"
         accept=".xlsx,.xlsm,.xls,.csv"
         className="hidden"
-        aria-label="Selecionar planilha técnica Sankhya de produtos"
+        aria-label="Selecionar planilha técnica SK de produtos"
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (file) handleFile(file)
@@ -205,12 +205,12 @@ export function ProductsImportSankhyaFlow({ onBack }: { onBack?: () => void }) {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Upload className="h-4 w-4" /> Anexar planilha técnica Sankhya
+                <Upload className="h-4 w-4" /> Anexar planilha técnica SK
               </CardTitle>
               <CardDescription>
-                Planilha .xlsx/.csv com os cabeçalhos técnicos Sankhya na 1ª aba (CODPROD,
-                DESCRPROD, ATIVO, MARCA, NCM...). A leitura acontece no navegador — nada é gravado
-                antes da sua confirmação na prévia.
+                Planilha .xlsx/.csv com os cabeçalhos técnicos SK na 1ª aba (CODPROD, DESCRPROD,
+                ATIVO, MARCA, NCM...). A leitura acontece no navegador — nada é gravado antes da sua
+                confirmação na prévia.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -259,7 +259,7 @@ export function ProductsImportSankhyaFlow({ onBack }: { onBack?: () => void }) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p>1. Anexe o XLSX/CSV (1ª aba, colunas técnicas Sankhya) ou baixe o gabarito.</p>
+              <p>1. Anexe o XLSX/CSV (1ª aba, colunas técnicas SK) ou baixe o gabarito.</p>
               <p>2. Confira a prévia: colunas reconhecidas, não mapeadas e erros por linha.</p>
               <p>3. Confirme: grava na coleção products, vinculado às empresas selecionadas.</p>
               <p>4. CODPROD já existente = atualização (campos em branco não apagam valores).</p>
@@ -302,8 +302,8 @@ export function ProductsImportSankhyaFlow({ onBack }: { onBack?: () => void }) {
               </CardTitle>
               <CardDescription>
                 Cabeçalho detectado na linha {parsed.headerRowIndex}. Colunas reconhecidas gravam os
-                campos Sankhya de mesmo nome na coleção products; colunas não reconhecidas são
-                apenas reportadas.
+                campos SK de mesmo nome na coleção products; colunas não reconhecidas são apenas
+                reportadas.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">

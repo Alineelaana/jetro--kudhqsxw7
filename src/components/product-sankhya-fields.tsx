@@ -57,7 +57,7 @@ interface SankhyaSectionGridProps {
   columns?: 2 | 3 | 4
 }
 
-/** Grade responsiva dos campos Sankhya de uma subseção. */
+/** Grade responsiva dos campos SK de uma subseção. */
 export function SankhyaSectionGrid({
   fields,
   values,

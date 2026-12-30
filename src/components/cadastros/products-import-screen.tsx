@@ -58,7 +58,7 @@ export function ProductsImportScreen() {
 }
 
 /**
- * Escolha do padrão de planilha: técnica Sankhya (1ª aba, CODPROD, pass-through)
+ * Escolha do padrão de planilha: técnica SK (1ª aba, CODPROD, pass-through)
  * ou fiscal TGFPRO (2ª aba, REFERENCIA, validação fiscal) — o fluxo antigo.
  */
 function ModeChooser({ onChoose }: { onChoose: (mode: 'sankhya' | 'fiscal') => void }) {
@@ -148,7 +148,7 @@ function ModeChooser({ onChoose }: { onChoose: (mode: 'sankhya' | 'fiscal') => v
     if (!/\.(xlsx|xlsm|xls)$/i.test(file.name)) {
       toast({
         title: 'Formato inválido',
-        description: 'Selecione um arquivo Excel (.xlsx) — planilha padrão Sankhya/TGFPRO.',
+        description: 'Selecione um arquivo Excel (.xlsx) — planilha padrão SK/TGFPRO.',
         variant: 'destructive',
       })
       return
@@ -205,14 +205,14 @@ function ModeChooser({ onChoose }: { onChoose: (mode: 'sankhya' | 'fiscal') => v
     <div className="space-y-4">
       <div>
         <Button variant="ghost" onClick={() => onChoose('sankhya')} className="mb-2">
-          <ArrowLeft className="mr-2 h-4 w-4" /> Usar padrão técnico Sankhya (recomendado)
+          <ArrowLeft className="mr-2 h-4 w-4" /> Usar padrão técnico SK (recomendado)
         </Button>
         <h1 className="text-2xl font-bold">Importação de Produtos — padrão fiscal (2ª aba)</h1>
         <p className="text-sm text-muted-foreground">
-          Cadastro em lote a partir de planilha Excel no padrão Sankhya/TGFPRO (dados de cadastro na
-          2ª aba). O código/REFERENCIA da planilha é gravado exatamente igual no Huram — produto
+          Cadastro em lote a partir de planilha Excel no padrão SK/TGFPRO (dados de cadastro na 2ª
+          aba). O código/REFERENCIA da planilha é gravado exatamente igual no Huram — produto
           existente com o mesmo código é atualizado, nunca duplicado. Para a planilha técnica de 1ª
-          aba com cabeçalhos Sankhya, use o padrão técnico no botão acima.
+          aba com cabeçalhos SK, use o padrão técnico no botão acima.
         </p>
       </div>
 
@@ -236,8 +236,8 @@ function ModeChooser({ onChoose }: { onChoose: (mode: 'sankhya' | 'fiscal') => v
                 <Upload className="h-4 w-4" /> Anexar planilha
               </CardTitle>
               <CardDescription>
-                Planilha .xlsx com os produtos na 2ª aba (padrão Sankhya/TGFPRO). A leitura e a
-                validação acontecem no navegador — o arquivo não é enviado a lugar nenhum antes da
+                Planilha .xlsx com os produtos na 2ª aba (padrão SK/TGFPRO). A leitura e a validação
+                acontecem no navegador — o arquivo não é enviado a lugar nenhum antes da
                 confirmação.
               </CardDescription>
             </CardHeader>

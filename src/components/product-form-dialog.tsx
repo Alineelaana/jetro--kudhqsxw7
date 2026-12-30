@@ -188,7 +188,7 @@ export function ProductFormDialog({
       .map(({ size, color, price }) => ({ size, color, price }))
     fd.append('variations', JSON.stringify(varsToSave))
 
-    // Campos Sankhya (migração 0417): só os preenchidos; todos opcionais.
+    // Campos SK (migração 0417): só os preenchidos; todos opcionais.
     for (const name of ALL_SANKHYA_FIELDS) {
       const v = sankhya[name]
       if (v !== undefined && v !== '') fd.append(name, v)
@@ -378,7 +378,7 @@ export function ProductFormDialog({
                 value="integracoes"
                 className="data-[state=active]:bg-transparent data-[state=active]:text-[#005B2E] data-[state=active]:border-b-2 data-[state=active]:border-[#005B2E] rounded-none px-3 text-xs font-semibold flex items-center gap-1.5"
               >
-                <Plug className="w-3.5 h-3.5" /> Integrações Sankhya
+                <Plug className="w-3.5 h-3.5" /> Integrações SK
               </TabsTrigger>
             </TabsList>
           </div>

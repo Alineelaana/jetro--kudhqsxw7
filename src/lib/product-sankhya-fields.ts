@@ -1,5 +1,5 @@
 /**
- * Catálogo das 459 colunas Sankhya do cadastro de produtos (migração 0417).
+ * Catálogo das 459 colunas SK do cadastro de produtos (migração 0417).
  *
  * Fonte dos nomes = exatamente as listas da migração 0417_products_sankhya_459.js
  * (fidelidade total à planilha futura de importação, cujo cabeçalho usa os nomes
@@ -139,7 +139,7 @@ function makeGroups(): SankhyaGroup[] {
   const grupos: SankhyaGroup[] = [
     {
       id: 'identificacao',
-      title: 'Identificação Sankhya',
+      title: 'Identificação SK',
       description:
         'Código, descrição, marca, grupo, família, uso, origem, país, fabricante/CNPJ, fornecedor preferencial, substituto e situação.',
       fields: split(
@@ -148,7 +148,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'codigos',
-      title: 'EAN e Códigos de Barras Sankhya',
+      title: 'EAN e Códigos de Barras SK',
       description:
         'EAN por unidade e por caixa, DUM-14 e códigos de barras auxiliares (balança, compra, tributável e dif. GTIN).',
       fields: split(
@@ -157,7 +157,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'classificacao',
-      title: 'Classificação Fiscal Sankhya',
+      title: 'Classificação Fiscal SK',
       description:
         'NCM/CEST ficam na aba Fiscal Geral; aqui ficam origem fiscal, ST, escala, SPED, FCI, descrição da NF-e e correlatos.',
       fields: split(
@@ -166,7 +166,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'tributos',
-      title: 'Tributos Sankhya',
+      title: 'Tributos SK',
       description:
         'Grupos ICMS/PIS/COFINS/CSLL/IBS-CBS, IPI compra/venda, alíquotas, reduções, MVA, DIFAL, FECOP e benefícios fiscais.',
       fields: split(
@@ -175,7 +175,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'estoque_wms',
-      title: 'Estoque, Validade e WMS Sankhya',
+      title: 'Estoque, Validade e WMS SK',
       description:
         'Mín/máx/segurança, lote, série, validade, localização, endereçamento, contagem, pesagem e rastreabilidade.',
       fields: split(
@@ -184,7 +184,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'comercial_contabil',
-      title: 'Comercial, Preços e Contabilidade Sankhya',
+      title: 'Comercial, Preços e Contabilidade SK',
       description:
         'Prazo, fórmula de precificação, margem, descontos, comissões, moeda, bloqueio de venda fracionada, contas contábeis, natureza, centro de resultado e projeto.',
       fields: split(
@@ -193,7 +193,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'embalagem',
-      title: 'Embalagem e Paletização Sankhya',
+      title: 'Embalagem e Paletização SK',
       description:
         'Unidades por embalagem, quantidades, dimensões, pesos, M3, lastro, camadas, capacidades e tolerâncias.',
       fields: split(
@@ -202,7 +202,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'integracoes',
-      title: 'Integrações e Campos AD_ Sankhya',
+      title: 'Integrações e Campos AD_ SK',
       description:
         'Máxima, Corpem (AD_*), EConect, e-commerce/web, API, imagem, filtro Gran Romano e flags de integração.',
       fields: split(
@@ -211,7 +211,7 @@ function makeGroups(): SankhyaGroup[] {
     },
     {
       id: 'especificos',
-      title: 'Setores Específicos Sankhya',
+      title: 'Setores Específicos SK',
       description:
         'Medicamentos, agronegócio, combustíveis, serviços, telecom, imobilizado, kits e obras.',
       fields: split(
@@ -227,7 +227,7 @@ function makeGroups(): SankhyaGroup[] {
   const outros = ALL_SANKHYA_FIELDS.filter((f) => !atribuidos.has(f.toLowerCase()))
   grupos.push({
     id: 'outros',
-    title: 'Outros Campos Sankhya',
+    title: 'Outros Campos SK',
     description:
       'Demais colunas do sistema de origem presentes no cadastro (fidelidade total à planilha de importação).',
     fields: outros,
@@ -257,7 +257,7 @@ export const SANKHYA_LABELS: Record<string, string> = {
   REFERENCIA: 'Referência',
   REFFORN: 'Referência do Fornecedor',
   CNPJFABRICANTE: 'CNPJ do Fabricante',
-  CODFAB: 'Cód. Fabricante (Sankhya)',
+  CODFAB: 'Cód. Fabricante (SK)',
   CODPARCFORN: 'Fornecedor Preferencial',
   CODPRODSUBST: 'Produto Substituto',
   STATUSINCEXC: 'Status Inclusão/Exclusão',
@@ -317,14 +317,14 @@ export const SANKHYA_LABELS: Record<string, string> = {
   AD_INTWEB: 'AD Integra Web',
   AD_INTCORP: 'AD Integra Corpem',
   DESCRPRODNFE: 'Descrição NF-e',
-  UNIDADE: 'Unidade (Sankhya)',
+  UNIDADE: 'Unidade (SK)',
   CODVOL: 'Unidade de Volume',
   FLEX: 'Flex',
   PRODINTERNO: 'Produto Interno',
   SHELFLIFE: 'Shelf Life (dias)',
 }
 
-/** Lê um campo Sankhya de um registro Product carregado do backend. */
+/** Lê um campo SK de um registro Product carregado do backend. */
 export function getProductSankhyaValue(product: unknown, name: string): string {
   if (!product || typeof product !== 'object') return ''
   const v = (product as Record<string, unknown>)[name]
@@ -333,7 +333,7 @@ export function getProductSankhyaValue(product: unknown, name: string): string {
   return String(v)
 }
 
-/** Estado inicial do grupo Sankhya a partir do registro do produto. */
+/** Estado inicial do grupo SK a partir do registro do produto. */
 export function buildSankhyaInitial(product?: unknown): Record<string, string> {
   const state: Record<string, string> = {}
   for (const name of ALL_SANKHYA_FIELDS) {
